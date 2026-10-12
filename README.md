@@ -8,13 +8,16 @@ Annoyingly simple failure modes of time-series foundation models.
 ## The claim
 
 Pretrained time-series foundation models (TSFMs) generalize smoothly across the continuum of
-input frequencies — except on a **measure-zero lattice aligned with their own patch grid**, where
-they fail catastrophically on inputs that a one-line baseline (repeat the last patch) solves
-perfectly. The failure is not a gradual degradation: it is a **pole**, invisible to random
-sampling and therefore to every aggregate benchmark. We trace the mechanism end to end: the
-failure lives in the representation geometry of a measure-zero, untrained slice of input space,
-its seed is generic to the architecture's initialization, and its amplification and routing are
-trained.
+input frequencies — except on a razor-thin lattice aligned with their own patch grid, where they
+fail catastrophically on inputs that a one-line baseline (repeat the last patch) solves perfectly.
+This is **at least one failure mode — a surprisingly simple one**, tightly coupled to the
+patch-based architecture shared by modern TSFMs. The lesson is broader than the failure itself:
+the representation space induced by patching is **not as dense as is commonly assumed** — its
+coverage has lattice-shaped holes, and interpolation across them breaks. A second, orthogonal
+factor compounds the picture: **target-function complexity can disagree with performance even
+where coverage is dense**. The prediction mechanism of a forecasting network is therefore an
+interaction of architecture, dataset, and learning dynamics — and coverage should be scrutinized
+on the discretization lattice, not in frequency mass.
 
 ## The phenomenon in one table
 
@@ -81,14 +84,20 @@ One sentence per link; each is backed by experiments (ported into `experiments/`
 ## Planned paper structure (4–7 pages)
 
 1. Intro — the claim; the rational/irrational reframing: the model is smooth on the continuum
-   but has **poles on the patch lattice**, a few of which training has filled in.
+   but has razor-thin failures on the patch lattice, a few of which training has filled in —
+   **at least one failure mode, surprisingly simple**; coverage/interpolation as the framing.
 2. The phenomenon — sweep figures, robustness checks, the Bolt cross-check (lattice follows the
    patch), the infectious mixtures.
 3. The mechanism — degenerate slice → position invariance → readout-side mismatch → carrier tax
-   → the geometric boundary.
-4. The origin — rock vs carving (untrained-network comparison, honestly framed as an endpoint
+   → the geometric boundary (with the keep/collapse discriminator honestly open).
+4. A second axis (controlled, short) — target-function complexity writes the learning schedule,
+   representation-side and signal-frequency-invariant (the PM-graft experiments): coverage is not
+   the only factor.
+5. The origin — rock vs carving (untrained-network comparison, honestly framed as an endpoint
    comparison).
-5. Implications — weak-spot recipe, benchmark blindness, OOD/coverage measurement.
+6. Implications — weak-spot recipe, benchmark blindness, OOD/coverage measurement; the
+   conclusion: forecasting behavior is an interaction of architecture, dataset, and learning
+   dynamics.
 
 ## Repository structure
 
