@@ -53,6 +53,13 @@ unit power, median forecast. `r` = per-band energy retention (1 = perfect contin
 - **The failures occupy razor-thin frequency bands**, so a random test set is unlikely to land on
   them — one way aggregate benchmarks can miss them entirely. Persistence beats the
   200M-parameter model on them.
+- **A controlled analogue, with a graded law.** In a small transformer trained on single-tone
+  corpora, the surviving set reproduces exactly (diet ∩ patch divisors, flipping under both diet
+  and patch-size manipulations), and unsupported bands degrade to a level that tracks their
+  distance to the nearest trained drifting tone — a **distance-to-support law**. The toy model
+  does NOT reproduce the razor depth: its notches at unsupported integers are shallow. The
+  catastrophic collapse therefore requires the scale or data diversity of the FMs — an honest
+  scale gap (§5).
 
 ## The mechanism chain
 
@@ -60,11 +67,13 @@ One sentence per link; each is backed by experiments (ported into `experiments/`
 
 1. **The degenerate slice.** Integer cycles per patch ⇒ every patch is bit-identical ⇒ a
    razor-thin slice of input space where the context carries no drift information.
-2. **Sparse support (a falsifiable hypothesis).** TimesFM's published data recipe draws integer
-   periods, so only periods that divide the patch size can produce bit-identical patches — which
-   matches the surviving set exactly. Real-world series are never exactly periodic, so they
-   contribute no support either. We therefore hypothesize the rest of the slice is untrained
-   (near-zero loss share); the controlled experiment in the roadmap (§4) is the test.
+2. **Sparse support (causally confirmed in a controlled model).** TimesFM's published data
+   recipe draws integer periods, so only periods that divide the patch size can produce
+   bit-identical patches — which matches the surviving set exactly. A controlled experiment (a
+   small transformer, single-tone corpora) confirms the causal claim: the surviving set equals
+   diet ∩ divisors(patch) and flips under BOTH manipulations — removing a divisor's period from
+   the diet degrades that band, and changing the patch size shifts the surviving set with it.
+   Real-world series are never exactly periodic, so they contribute no support either.
 3. **Position invariance.** On the slice, the 20-block stack collapses to a single-patch
    function: first- and last-token states are bit-identical at every layer (RoPE rotates only
    queries/keys; attention over identical values is count-invariant).
@@ -79,10 +88,13 @@ One sentence per link; each is backed by experiments (ported into `experiments/`
    flipped out; nulls arrive deep and stay. The tax is not the whole story — noise is taxed
    harder than tones, so a content-sensitive discriminator remains, and we have not located it
    (it lives in an out-of-plane feature carrying ≈1 % of the variance).
-6. **The rock and the carving.** An untrained network shows the same qualitative structure (a
-   shared drift direction, monotone norm growth) but a much weaker one; its direction is
-   seed-dependent and unrelated to the trained carrier. The carrier's *dominance* and the routing
-   are trained. How the init-generic axis relates to the trained carrier is an open question.
+6. **The rock and the carving — at FM scale.** An untrained network shows the same qualitative
+   structure (a shared drift direction, monotone norm growth) but a much weaker one; its direction
+   is seed-dependent and unrelated to the trained carrier. The carrier's *dominance* and the
+   routing are trained. This picture is scale-dependent: in the controlled toy model, training
+   REDUCES the shared direction (PC1 share falls 0.153 → 0.122) — specialization, not
+   concentration. The amplification of the carrier to dominance is an FM-scale phenomenon, not a
+   universal training dynamic.
 
 ## Why this matters
 
@@ -105,14 +117,16 @@ One sentence per link; each is backed by experiments (ported into `experiments/`
    trained on O(100B) timepoints gets catastrophically wrong; the rational/irrational
    reframing (interpolation works at the probed off-grid points, breaks at lattice points).
 2. The phenomenon — sweep figures, robustness checks, the Bolt cross-check (lattice follows the
-   patch), the infectious mixtures (with their partner-specific exceptions reported honestly).
+   patch), the infectious mixtures (with their partner-specific exceptions reported honestly),
+   and the controlled analogue (surviving set flips under diet and patch-size manipulations;
+   graded distance-to-support law).
 3. The mechanism — degenerate slice → position invariance → readout-side mismatch → carrier tax
    → the geometric boundary (with the keep/collapse discriminator honestly open).
 4. A second axis (controlled, short) — target-function complexity writes the learning schedule,
    representation-side and signal-frequency-invariant (the PM-graft experiments): coverage is not
    the only factor.
-5. The origin — rock vs carving (untrained-network comparison, honestly framed as an endpoint
-   comparison).
+5. The origin — rock vs carving at FM scale, with the toy-scale reversal (training specializes,
+   not concentrates) reported honestly as a scale gap.
 6. Implications — weak-spot recipe, benchmark blindness, OOD/coverage measurement; the
    conclusion: forecasting behavior is an interaction of architecture, dataset, and learning
    dynamics.
@@ -135,9 +149,9 @@ Ordered by leverage; deadline 2026-11-20.
    under injected noise; R2's decisive experiment, also serving R1's manipulation demand.
 3. **On-lattice real-data case** (minutes) — resample the electricity corpus to 45-min sampling so
    the daily cycle lands at b=1; report MASE vs seasonal naive/ETS (R2).
-4. **Controlled SimTFM diet × patch experiment** (the one training run) — the causal anchor for
-   "training support → surviving set" (R1 critical, R3); also the empirical base of §4's second
-   axis.
+4. **Controlled SimTFM diet × patch experiment** — **DONE (preliminary)**: surviving set =
+   diet ∩ divisors(patch) under both manipulations; graded distance-to-support law; carrier
+   dominance does NOT emerge at toy scale (scale gap documented).
 5. **Claim reframing** (writing) — three-class taxonomy (survivors/partials/nulls), finite-width
    nulls, noise-robustness as the practitioner hook, the recipe restated as `k·Δt/n` with a
    physical-unit lookup table, demote the tax to "explains the graded part" with the keep/collapse
