@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from tsfm_event_horizon import probe
+from horizon import probe
 
 K = 32
 
@@ -42,7 +42,7 @@ def test_retention_undefined_on_zero_target():
 
 
 def test_graft_constant_envelope_and_roundtrip():
-    from tsfm_event_horizon import data
+    from horizon import data
 
     bands, omega, gamma = [4], np.pi / 3, 0.6
     x, z = data.make_coeff_recurrence(
@@ -57,7 +57,7 @@ def test_graft_constant_envelope_and_roundtrip():
 
 
 def test_graft_rejects_nyquist():
-    from tsfm_event_horizon import data
+    from horizon import data
 
     with pytest.raises(ValueError):
         data.make_coeff_recurrence([16], data.circle_rule(0, 0), [1.0], 4, 64)

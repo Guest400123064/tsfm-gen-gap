@@ -92,16 +92,28 @@ One sentence per link; each is backed by experiments (ported into `experiments/`
 
 ## Repository structure
 
-- `src/tsfm_event_horizon/` — the probe harness (`probe.py`, `data.py`, `utils.py`, `model.py`).
+- `src/horizon/` — the probe harness (`probe.py`, `data.py`, `utils.py`, `model.py`).
 - `tests/` — round-trip and metric sanity tests for the harness.
 - `experiments/` — numbered, one folder per experiment; every figure is reproducible with one
   command.
 - `docs/` — related work, reviewer notes, the paper draft.
 
-## Roadmap
+## Roadmap (reviewer-driven, pre-submission)
 
-- [ ] Port the probe harness and figure scripts (clean rewrite of the parent project's machinery).
-- [ ] SimTFM training-dynamics experiment — does the carrier's dominance grow during training?
-- [ ] Fine dose grid — critical null-share per band.
-- [ ] Yu et al. 2×2 — patch alignment vs motif periodicity (related-work adjudication).
-- [ ] Paper draft.
+Ordered by leverage; deadline 2026-11-20.
+
+1. **Causal block-20 intervention** (minutes, inference) — zero the carrier subtraction; does the
+   readout recover? Upgrades the "carrier tax" from decomposition to mechanism (R1/R3).
+2. **Detuning × noise basin in physical units** (minutes, inference) — the null's basin boundary
+   under injected noise; R2's decisive experiment, also serving R1's manipulation demand.
+3. **On-lattice real-data case** (minutes) — resample the electricity corpus to 45-min sampling so
+   the daily cycle lands at b=1; report MASE vs seasonal naive/ETS (R2).
+4. **Controlled SimTFM diet × patch experiment** (the one training run) — the causal anchor for
+   "training support → surviving set" (R1 critical, R3).
+5. **Claim reframing** (writing) — three-class taxonomy (survivors/partials/poles), finite-width
+   nulls instead of "measure-zero poles", noise-robustness as the practitioner hook, the recipe
+   restated as `k/P ∈ ℤ` with a physical-unit lookup table, drop "rescale" from the init claim,
+   demote the tax to "explains the graded part" with the keep/collapse discriminator as an open
+   out-of-plane question.
+
+Full reviewer reports: `docs/reviews/`. Related-work draft: `docs/related_work_draft.md`.
