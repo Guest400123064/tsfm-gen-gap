@@ -303,7 +303,63 @@ trained. Standard in deep-learning theory, never applied to a deployed TSFM fail
 
 ---
 
+## The Shape of Addition — the granularity benchmark we adopt
+
+[arXiv:2606.03645](https://arxiv.org/html/2606.03645v1) (ICML 2026), *The Shape of Addition*,
+RL-MIND et al. The closest methodological template for our mechanism section, and the paper we
+hold our granularity against.
+
+**What it does, move by move.** (1) Task choice: multi-operand addition — trivially algorithmic,
+systematically failed by LLMs with off-by-one errors (our pure-tone copy: trivially optimal
+baseline, systematically failed). (2) The paradox observation: lightweight probes decode the
+ground truth from the *failing* model's residual stream — "the model internally encodes the
+correct information, yet fails to output it" (our ring/value survives: the radius never
+collapses, the readout is mis-fed). (3) Geometry: UMAP reveals Iso-Raw-Sum Trajectories —
+continuous fibers of constant raw sum threading through digit basins (our band rings / readout
+planes). (4) **The key move — an analytically task-derived latent**: the Carry Potential
+Φ = Σ r_{p+j}/10^j is defined from the *task's own mathematics*, then the network's geometry is
+shown to be organized by it (smooth Φ-gradient along the fibers). Our analogue is already in
+place: the phase coordinate (Fourier basis) and the readout plane R_b (head weights) are both
+analytically defined. (5) **A quantitative falsifiable prediction**: Φ + Gaussian noise → floor
+quantization ⇒ a periodic *bathtub* error-rate curve; fitted to data with R² = 0.80, extracting
+σ ≈ 0.05. This is the move we lack and are adopting: a fitted quantitative error model over the
+geometry. (6) Causal steering with a differential threshold: steering along the anchor-centroid
+direction flips *boundary-adjacent* states at smaller perturbation than deep-basin states
+(α ≈ 0.1–0.3 vs 0.5) — the continuous direction governs the decision (our plane re-embedding
+intervention, plus a dose-response variant); and an inference-time dual-stream consistency check
+that corrects errors — "causal validation of the geometry rather than a performance boost"
+(our re-embedding-into-R_5 rescue).
+
+**Its explicit limitations (and why they matter to us).** Their own conclusion: "our current
+evidence still combines UMAP visualization and probe-based decoding **rather than a full
+circuit-level localization** … and our empirical focus remains mainly on addition." No
+component-level mechanism, no explanation of how training produced the geometry (they gesture at
+attention dilution / superposition precision) — and it was accepted. **Verdict for our scope:
+we do not need circuit-level localization or a training-generation mechanism for the paper.**
+Our evidence (per-layer traces, head-plane inversion from weights, same-input causal
+interventions, LOBO) already matches or exceeds their granularity; our SimTFM diet experiments
+already go further than they do on the generation side.
+
+**The structural mapping** (one sentence each): their "internally correct but mis-output" = our
+"ring survives, readout mis-fed"; IRST fibers = band rings; digit anchors = R_b planes; Carry
+Potential = phase coordinate + plane routing; geometric slippage = trajectory missing R_b;
+bathtub = our graded r-vs-alignment axis; steering = plane re-embedding; dual-stream correction
+= re-embedding rescue. Same story shape — *continuous internal representation is right, the
+discrete output step fails* — they study the output-side quantization, we study the input-side
+transport. Complementary, not conflicting; and our support-gap structure (degenerate slices
+outside the training support) is the transport-side counterpart of their quantization-boundary
+noise.
+
+**What we borrow:** (a) the task-derived latent as the backbone of the analysis (already have);
+(b) one quantitative prediction with a fit and an R² — our candidate: r(b) = f(plane alignment
+to R_b, in-plane angular fidelity) across 17 bands; (c) the differential-threshold steering test
+(partials should flip at smaller intervention dose than deep nulls); (d) the honest-limitations
+paragraph format, scoping out circuit-level localization explicitly.
+
+---
+
 ## What the literature is missing
+
 
 Read together, the groups leave a specific gap rather than a general "nobody studied frequency bias"
 claim: the frequency literature measures the wrong object (F6 while claiming F1 and citing F2); the

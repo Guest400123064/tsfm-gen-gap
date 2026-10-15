@@ -61,40 +61,82 @@ unit power, median forecast. `r` = per-band energy retention (1 = perfect contin
   catastrophic collapse therefore requires the scale or data diversity of the FMs — an honest
   scale gap (§5).
 
-## The mechanism chain
+## The mechanism chain (current: confirmed claims, then open gaps)
 
-One sentence per link; each is backed by experiments (ported into `experiments/`).
+One question organizes this section: **how does TimesFM 2.5 forecast a pure tone, and which
+component breaks when it fails.** Everything below is measured on the 200M checkpoint (journal
+P17–P26); each claim is stated in the necessity/sufficiency language of the final review.
 
-1. **The degenerate slice.** Integer cycles per patch ⇒ every patch is bit-identical ⇒ a
-   razor-thin slice of input space where the context carries no drift information.
-2. **Sparse support (causally confirmed in a controlled model).** TimesFM's published data
-   recipe draws integer periods, so only periods that divide the patch size can produce
-   bit-identical patches — which matches the surviving set exactly. A controlled experiment (a
-   small transformer, single-tone corpora) confirms the causal claim: the surviving set equals
-   diet ∩ divisors(patch) and flips under BOTH manipulations — removing a divisor's period from
-   the diet degrades that band, and changing the patch size shifts the surviving set with it.
-   Real-world series are never exactly periodic, so they contribute no support either.
-3. **Position invariance.** On the slice, the 20-block stack collapses to a single-patch
-   function: first- and last-token states are bit-identical at every layer (RoPE rotates only
-   queries/keys; attention over identical values is count-invariant).
-4. **Readout-side failure.** The tone information survives to the last block (linearly
-   recoverable at every layer). The failure is directional: the failing states point along a
-   common "carrier" direction (b = 5 and b = 6 align at cos 0.84), the head's band synthesis
-   directions barely overlap it (cos ≈ 0.01–0.10), and trained-tone states avoid it at the final
-   block.
-5. **A tax, not a gate — partially.** Block 20 implements the graded part of the routing as a
-   mostly content-blind, proportional "carrier tax" (≈45 % of the norm subtracted along the
-   carrier by the FFN, ≈14 % by attention). Trained tones arrive shallow in the carrier and get
-   flipped out; nulls arrive deep and stay. The tax is not the whole story — noise is taxed
-   harder than tones, so a content-sensitive discriminator remains, and we have not located it
-   (it lives in an out-of-plane feature carrying ≈1 % of the variance).
-6. **The rock and the carving — at FM scale.** An untrained network shows the same qualitative
-   structure (a shared drift direction, monotone norm growth) but a much weaker one; its direction
-   is seed-dependent and unrelated to the trained carrier. The carrier's *dominance* and the
-   routing are trained. This picture is scale-dependent: in the controlled toy model, training
-   REDUCES the shared direction (PC1 share falls 0.153 → 0.122) — specialization, not
-   concentration. The amplification of the carrier to dominance is an FM-scale phenomenon, not a
-   universal training dynamic.
+**Confirmed.**
+
+1. **The transport is trajectory-conditional; there is no shared linear map — not even among
+   working bands.** The forecast is computed by a shared nonlinear chain (tokenizer → 20 blocks →
+   pointwise head) that maps each band's input ring along that band's own trajectory. Every
+   working band's transport is well approximated by its *own* linearization J_b (in-sample
+   3–16 %; in-plane angular residual 0.01–0.05), but the linearizations are not shared:
+   leave-one-band-out across working bands fails 20–50× worse than in-sample, and a
+   working-fitted J predicts every held-out band lands nowhere near its readout plane.
+   "Frequency-dependent" is accurate only as shorthand for trajectory-dependence indexed by the
+   waveform.
+2. **For degenerate content, all nonlinearity is the FFN gates.** Integer cycles/patch ⇒
+   identical patches ⇒ attention mixing is a mathematical no-op (verified to 1e-5; RoPE touches
+   only q/k, and a weighted average of identical values is the value) and the OV path is a shared
+   linear map. The only content-dependent nonlinearity is the 20 FFNs' SiLU gates. For
+   non-integer content attention participates (zeroing it kills drifting-band performance).
+3. **The head reads one 2-D plane per band, recoverable from weights alone.** The band-b readout
+   is R_b, the (exactly rank-2) top eigenspace of the weight-derived quadratic form
+   Q_b = (MW)ᵀB(MW). No input data needed. (Sphere-constrained optimization does NOT recover it
+   — energy maximization saturates gates; the small-signal quadratic form is the correct
+   inverse.)
+4. **Success = the trajectory lands the ring on R_b.** cos(P₂₀, R_b) is the graded axis:
+   survivors 0.52–0.83, partials 0.41–0.84, nulls 0.05–0.31. The ring itself never collapses —
+   the "carrier collapse" of earlier drafts was an origin-based measurement artifact: the
+   centred ring radius survives at every layer for every band; what grows mid-stack is the
+   family's centre offset (re-centred by the last block — shared machinery, not the
+   differentiator).
+5. **The failure decomposes into two components.** Partials (b = 3, 5, 9, 12, 13): tokenizer
+   ring clean, in-plane angular map clean (residual 0.04–0.17), readout plane exists — the
+   failure is routing only (the plane misses R_b). Deep nulls (b = 6, 7, 10, 11, 14, 15):
+   routing fails AND the tail representation breaks (angular map distorted 0.34–1.8; states in
+   the head's saturated regime).
+6. **The failure structure is a support gap, not a smoothness gap.** The off-grid continuum
+   routes fine (b = 5.3 is the cleanest band measured); failures concentrate at degenerate-slice
+   points outside the training support. "The router interpolates badly" is the wrong metaphor:
+   it generalizes along the drifting continuum and has holes on the lattice.
+
+**Causal anchors.** The plane misalignment is causal: same-input re-embedding of the ring into
+R_b lifts r at any stage ≥ 1 (0.13 → 0.44–0.49; never re-corrupted downstream; the tokenizer
+stage cannot be re-pointed — the early blocks must do the rotation); destroying a working band's
+plane alignment kills it (1.02 → 0.005); a deterministic per-patch phase advance rescues the
+null (0.13 → 0.67) while white noise at any SNR below dominance does nothing.
+
+**Open gaps (each with its intended experiment).**
+
+- **G1 — block-level localization.** The plane-rotation divergence appears by stage ≤ 5
+  (correlational trace); no per-block causal evidence. → per-block 2×2 plane-JVP chain +
+  intervention at the identified block.
+- **G2 — gate-level selectivity.** "The router decides" is an interpretation; the alternative is
+  passive nonlinear dynamics. → FFN gate census: which gates respond band-selectively along the
+  collapsed curves.
+- **G3 — training-side closure.** "Training support" for the FM is inferred (data recipe +
+  controlled-model causality); the FM's training distribution is unobserved. → SimTFM
+  controlled-diet reproduction of the routing structure.
+- **G4 — advancement decomposition (non-integer bands).** The isomorphism and the band-specific
+  phase advancement 2πb are confounded in the φ-parameterization (the advancement hides in the
+  angular-map intercept). → ψ-parameterization (last-patch phase) + intercept sequence vs b.
+
+## Scope and granularity (the Shape-of-Addition benchmark)
+
+We scope the paper at the granularity of *The Shape of Addition* (ICML 2026,
+arXiv 2606.03645): a representation-geometry analysis with an analytically task-derived latent
+(the phase coordinate; the weight-derived readout plane), **one quantitative falsifiable
+prediction with a fitted R²** (our bathtub analogue: r(b) = f(plane alignment, in-plane angular
+fidelity) across 17 bands), causal steering with a differential threshold (partials should flip
+at smaller intervention dose than deep nulls), and an honest limitations paragraph that
+explicitly scopes OUT circuit-level localization and the training-generation mechanism. Their
+accepted paper does exactly this; our evidence already matches or exceeds their granularity, and
+our controlled-model experiments cover the generation side they left open. Detailed mapping:
+`docs/related_work_draft.md`.
 
 ## Why this matters
 
@@ -120,13 +162,16 @@ One sentence per link; each is backed by experiments (ported into `experiments/`
    patch), the infectious mixtures (with their partner-specific exceptions reported honestly),
    and the controlled analogue (surviving set flips under diet and patch-size manipulations;
    graded distance-to-support law).
-3. The mechanism — degenerate slice → position invariance → readout-side mismatch → carrier tax
-   → the geometric boundary (with the keep/collapse discriminator honestly open).
+3. The mechanism — degenerate slice → position invariance (attention no-op, FFN-only
+   nonlinearity) → trajectory-conditional transport (no shared linear map) → the weight-derived
+   readout plane R_b → graded alignment axis → partials vs deep nulls decomposition, with causal
+   anchors (re-embedding rescue, knockout, coherent-vs-incoherent perturbation) and the open
+   gaps G1–G4 stated honestly.
 4. A second axis (controlled, short) — target-function complexity writes the learning schedule,
    representation-side and signal-frequency-invariant (the PM-graft experiments): coverage is not
    the only factor.
-5. The origin — rock vs carving at FM scale, with the toy-scale reversal (training specializes,
-   not concentrates) reported honestly as a scale gap.
+5. The origin — training-support inference (diet recipe + controlled-model causality) as the
+   generation-side story; scoped per the Shape-of-Addition granularity benchmark.
 6. Implications — weak-spot recipe, benchmark blindness, OOD/coverage measurement; the
    conclusion: forecasting behavior is an interaction of architecture, dataset, and learning
    dynamics.
@@ -143,18 +188,21 @@ One sentence per link; each is backed by experiments (ported into `experiments/`
 
 Ordered by leverage; deadline 2026-11-20.
 
-1. **Causal block-20 intervention** (minutes, inference) — zero the carrier subtraction; does the
-   readout recover? Upgrades the "carrier tax" from decomposition to mechanism (R1/R3).
-2. **Detuning × noise basin in physical units** (minutes, inference) — the null's basin boundary
-   under injected noise; R2's decisive experiment, also serving R1's manipulation demand.
-3. **On-lattice real-data case** (minutes) — resample the electricity corpus to 45-min sampling so
-   the daily cycle lands at b=1; report MASE vs seasonal naive/ETS (R2).
-4. **Controlled SimTFM diet × patch experiment** — **DONE (preliminary)**: surviving set =
-   diet ∩ divisors(patch) under both manipulations; graded distance-to-support law; carrier
-   dominance does NOT emerge at toy scale (scale gap documented).
-5. **Claim reframing** (writing) — three-class taxonomy (survivors/partials/nulls), finite-width
-   nulls, noise-robustness as the practitioner hook, the recipe restated as `k·Δt/n` with a
-   physical-unit lookup table, demote the tax to "explains the graded part" with the keep/collapse
-   discriminator as an open out-of-plane question.
+1. **Quantitative error model** (minutes, offline) — fit r(b) = f(cos(P₂₀, R_b), g_resid) over
+   17 bands; the bathtub analogue, with an R². Turns the descriptive graded axis into a
+   falsifiable prediction (Shape-of-Addition move 5).
+2. **Dose-response steering** (minutes, offline) — plane re-embedding at interpolated doses;
+   partials must flip at smaller dose than deep nulls (the differential-threshold test).
+3. **G1 block-level localization** (minutes, inference) — per-block 2×2 plane-JVP chain over
+   stages 0–5 + same-input intervention at the identified block; which early block is the
+   rotator.
+4. **G2 gate census** (minutes, inference) — SiLU gate pre-activations along the collapsed
+   curves, band-selectivity signature (explicit routing vs passive dynamics).
+5. **G3 training-side closure** (SimTFM, controlled) — reproduce the routing structure under
+   controlled diets (preliminary diet×patch causality already in place).
+6. **On-lattice real-data case** (minutes) — resample electricity to 45-min sampling so the
+   daily cycle lands at b=1; MASE vs seasonal naive/ETS (R2).
+7. **G4 advancement decomposition** (optional) — ψ-parameterization; where the band-specific
+   2πb advancement lives (chain vs readout convention).
 
 Full reviewer reports: `docs/reviews/`. Related-work draft: `docs/related_work_draft.md`.
