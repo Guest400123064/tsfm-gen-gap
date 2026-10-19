@@ -204,7 +204,11 @@ left open. Detailed mapping in `docs/related_work_draft.md`.
    three axes + the advancement term.
 4. **Advancement accuracy** (upgraded G4, minutes) — where the 2πb advancement lives and why
    its accuracy degrades with b: ψ-parameterization + the off-grid envelope fit.
-5. **G1** block-level localization → **G2** gate census → **G3** SimTFM closure → **G5**
-   mixtures, as writing budget allows.
-6. **Writing** — draft sections 1–7 of the paper skeleton above; the limitations paragraph per
+5. **G3 SimTFM closure** — **DONE (P31)**: the alignment law transfers quantitatively
+   (toy r ≈ 1.36·cos, R² = 0.958 vs FM 1.38·cos, 0.891) and causally (diet C flips band 4's
+   alignment and retention together); scale gaps localized (the toy's linear head tolerates
+   broken rings — candidate explanation for the absent razor).
+6. **G1** block-level localization → **G2** gate census → **G5** mixtures, as writing budget
+   allows.
+7. **Writing** — draft sections 1–7 of the paper skeleton above; the limitations paragraph per
    the Shape-of-Addition format.
