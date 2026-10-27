@@ -1,40 +1,44 @@
 # Docs index and status
 
-Top-level summary of the `tsfm-event-horizon` repository (working paper, double-blind;
-target AI4TS @ AAAI-27, submissions due 2026-11-20).
+Top-level summary of the `tsfm-gen-gap` repository (working paper, double-blind; target
+AI4TS @ AAAI-27, submissions due 2026-11-20).
 
 ## What this repository is
 
-- **Paper skeleton**: `../README.md` — the working-paper skeleton: the story in one paragraph,
-  then the observation → question → representation → readout → transport → failure axes →
-  causal anchors → scope → open gaps, plus the roadmap.
-- **Related work**: `related_work_draft.md` — the literature survey: the frequency-bias /
-  aliasing / mechanistic groups, the "what the literature is missing" synthesis, and the
-  Shape-of-Addition granularity benchmark with the structural mapping to our story.
-- **Tooling review**: `interp_tools_review.md` — which interpretability tools exist, which we
-  borrow (EAP-style pre-screening, IOI patching protocol, Elhage path view, DAS as optional),
-  and which we deliberately skip (SAEs, external libraries).
+- **Paper skeleton**: `../README.md` — the working-paper skeleton for the single question:
+  *do TSFMs fail on a pure tone because they memorize, or because a rule-like mechanism has an
+  unpinned token→readout mapping?*
+- **Experiment design**: `../PLAN.md` — the contracts, controls, alternative explanations, and
+  priorities. The causal work is the toy model; FM results motivate and replicate.
+- **Related work**: `related_work_draft.md` — the literature survey (frequency bias, aliasing,
+  mechanistic interpretability, Shape of Addition). It predates the scope change and is being
+  pruned to what the paper actually cites.
+- **Tooling review**: `interp_tools_review.md` — which interpretability tools we borrow and
+  which we skip.
 
-## Current status (2026-10-16)
+## Current status (2026-10-27)
 
-**Mechanism: converged to a stable chain.** Pure tones are encoded as 2-D rings (one plane per
-band) surviving the whole stack; the head reads one weight-derivable plane R_b per band; the
-transport is trajectory-conditional (per-band clean linear isomorphisms, no shared map); the
-failure is a support gap with four graded axes (routing / in-plane map / readout convention /
-amplitude), quantitatively located (R² = 0.891) and causally anchored (re-embedding rescue,
-knockout, coherent-vs-incoherent perturbation, dose-response).
+**Scope change.** The paper is no longer a broad frequency-bias synthesis. It answers one
+question: is the pure-tone failure evidence of memorization? The current evidence says no in
+the lookup-table sense: the model learns a 2-D phase ring and a phase-advancement operation,
+and the failure is downstream, in the token→readout transport/gain.
 
-**Open**: G1 block-level localization, G2 gate census, G3 SimTFM training closure,
-G4 advancement decomposition, G5 mixtures in the new vocabulary. In-flight: readout-plane
-continuity (weight-only), off-grid census, P₂₀→R_b convention rotation.
+**Established**: the phenomenon (razor-thin lattice failures; off-grid success), the ring
+representation at every band, the rank-2 readout plane `R_b`, the trajectory-conditional
+transport, the alignment–retention law, the FM causal anchors, and the toy diet causality.
 
-**Writing**: not started at paragraph level; the skeleton in `../README.md` is the outline.
+**Open**: the ultimate cause of the unpinned mapping (data diet vs optimization/capacity/head/
+depth/patch size); the nonlinear-head toy and whether it reproduces the razor; the cross-model
+census (TimesFM, Chronos-Bolt, Timestral, Toto, TimeFM); learning dynamics.
+
+**Explicit non-claim**: no distance-based novelty metric. The causal evidence is
+interventional, not a similarity measure.
 
 ## Conventions
 
 - Experiment reports and the journal are in English; discussion with the author in Chinese.
-- The FM-side analysis and its journal live in the parent project
-  (`tsfm-freq-bias/experiments/16_fm_census/`); this repository holds the paper assets and the
+- The FM-side raw results and the running lab journal live in the parent project
+  (`tsfm-freq-bias/experiments/`); this repository holds the paper assets and the rewritten
   controlled-model harness.
-- Commits are made with the anonymous identity (`tsfm-event-horizon
+- Commits are made with the anonymous identity (`tsfm-gen-gap
   <anonymous@example.invalid>`) while the paper is under review.
