@@ -67,8 +67,9 @@ native context in the appendix), horizon 32. Metrics:
   of the residual stream — at the tokenizer and after every block. The centred ring survives;
   the origin-based “carrier collapse” of earlier drafts was a measurement artifact. What grows
   mid-stack is a common offset, which the last block partly re-centres.
-- **A rank-2 readout plane per band.** The head is pointwise (`silu(W h)`, no bias). In the
-  small-signal regime the band-b energy is `¼ hᵀQ_b h` with `Q_b = (MW)ᵀB(MW)`, exactly rank 2.
+- **A rank-2 readout plane per band.** The head is a pointwise residual MLP
+  (`out(silu(hidden(h))) + residual(h)`, no bias). In the small-signal regime the band-b
+  energy is `¼ hᵀQ_b h` with `Q_b = (MW)ᵀB(MW)`, exactly rank 2.
   Its top eigenspace `R_b` is the plane the head reads; it is recoverable from the head weights
   alone. `R_b` varies smoothly over frequency — the lattice structure is not in the readout.
 - **A trajectory-conditional transport.** Each working band's tokenizer ring is mapped onto
@@ -117,10 +118,10 @@ The toy is the causal workhorse; the FM analysis is reverse-engineering.
 - **Diet manipulations** flip the failure: a local drifting support pins the degenerate fixed
   point (r ≈ 0.94–0.95) in a fully converged model; sparse integer-only diets leave it
   unpinned. The earlier one-layer failures were capacity/underfit artifacts.
-- **The head nonlinearity** is the main architectural gap: the current toy's linear head reads
-  any plane and therefore tolerates a broken ring. The rewrite matches the FM's `silu(W h)`
-  head and tests whether the nonlinear head reproduces the razor; if it does not, that is a
-  reported limitation, not a hidden assumption.
+- **The head nonlinearity** is configurable: the default is a residual SiLU head
+  (`out(silu(hidden(h))) + residual(h)`), matching the FM output block; `linear` is the
+  ablation. The open question is whether the nonlinear head reproduces the razor; if it does
+  not, that is a reported limitation, not a hidden assumption.
 - **Alternative explanations are tested, not assumed.** Data diet, capacity/optimization,
   head nonlinearity, depth, and patch size are separate knobs in the toy. The paper does not
   claim a data-side cause until those knobs separate it from the alternatives.
@@ -158,7 +159,7 @@ phenomenon and the ring are model-specific.
 ## Repository layout
 
 - `README.md` — the paper skeleton (this document).
-- `PLAN.md` — the experiment design: contracts, controls, priorities.
+- `.agents/PLAN.md` — the experiment design: contracts, controls, priorities.
 - `docs/README.md` — document inventory and status.
 - `docs/related_work_draft.md` — related-work survey.
 - `docs/interp_tools_review.md` — interpretability-tooling review.
@@ -167,9 +168,8 @@ phenomenon and the ring are model-specific.
 
 ## Roadmap (pre-submission, deadline 2026-11-20)
 
-1. **Harness rewrite** — `data.py` (pure-tone + diet generator), `model.py` (toy SimTFM,
-   configurable head/depth), `probe.py` (retention, ring, readout plane, transport), `utils.py`;
-   tests for every metric.
+1. **Harness rewrite** — **core done**: `data.py`, `model.py`, `probe.py`, `utils.py`, and
+   tests. Still to add: the diet sampler and the ring/readout/transport probes.
 2. **Toy causal suite** — diet, per-patch advancement, nonlinear head, depth/capacity, causal
    interventions. This is the main experiment set.
 3. **Cross-model census** — TimesFM, Chronos-Bolt, Timestral, Toto, TimeFM; same probe, same

@@ -8,7 +8,7 @@ AI4TS @ AAAI-27, submissions due 2026-11-20).
 - **Paper skeleton**: `../README.md` — the working-paper skeleton for the single question:
   *do TSFMs fail on a pure tone because they memorize, or because a rule-like mechanism has an
   unpinned token→readout mapping?*
-- **Experiment design**: `../PLAN.md` — the contracts, controls, alternative explanations, and
+- **Experiment design**: `../.agents/PLAN.md` — the contracts, controls, alternative explanations, and
   priorities. The causal work is the toy model; FM results motivate and replicate.
 - **Related work**: `related_work_draft.md` — the literature survey (frequency bias, aliasing,
   mechanistic interpretability, Shape of Addition). It predates the scope change and is being

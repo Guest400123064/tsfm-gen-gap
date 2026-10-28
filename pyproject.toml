@@ -44,5 +44,9 @@ line-ending = "lf"
 [tool.ty.environment]
 python-version = "3.12"
 
+[tool.ty.rules]
+# torch types Module.forward as (...) -> Any; narrowed overrides are intentional.
+invalid-mutable-override = "ignore"
+
 [tool.ty.src]
 include = ["src", "tests"]

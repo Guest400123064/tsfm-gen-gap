@@ -1,0 +1,110 @@
+import numpy as np
+import pytest
+
+from gap import data, probe
+
+K = 32
+
+
+def test_tone_matches_cosine():
+    n, b, a, phi = 65, 5.3, 2.0, 0.7
+    t = np.arange(n)
+    expected = a * np.cos(2 * np.pi * b * t / K + phi)
+    np.testing.assert_allclose(data.tone(n, b, a, phi), expected, atol=1e-12)
+
+
+def test_tone_power():
+    n = 10 * K
+    for b in [2.0, 4.0, 5.3]:
+        x = data.tone(n, b, a=np.sqrt(2))
+        assert np.mean(x**2) == pytest.approx(1.0, abs=1e-9)
+
+
+def test_tone_rejects_bad_shape():
+    with pytest.raises(ValueError):
+        data.tone(-1, 2.0)
+    with pytest.raises(ValueError):
+        data.tone(8, 2.0, k=0)
+
+
+def test_circle_rule_preserves_modulus():
+    rng = np.random.default_rng(0)
+    z = rng.normal(size=32) + 1j * rng.normal(size=32)
+    out = data.circle_rule(0.3, 0.7)(z)
+    np.testing.assert_allclose(np.abs(out), np.abs(z), atol=1e-12)
+
+
+def test_circle_rule_zero_is_identity():
+    z = np.array([1.0 + 2.0j, -0.5 + 0.1j])
+    np.testing.assert_allclose(data.circle_rule(0.0, 0.0)(z), z, atol=1e-12)
+
+
+def test_circle_rule_phase():
+    z = np.array([1.0 + 2.0j, -0.5 + 0.1j])
+    omega, gamma = 0.3, 0.4
+    expected = z * np.exp(1j * (omega + gamma * np.sin(np.angle(z))))
+    np.testing.assert_allclose(data.circle_rule(omega, gamma)(z), expected, atol=1e-12)
+
+
+def test_make_coeff_recurrence_shapes():
+    bands = [4.0, 5.3]
+    powers = [1.0, 0.5]
+    x, z = data.make_coeff_recurrence(
+        bands, data.circle_rule(0.0, 0.0), powers, n_per=3, ctx=64, seed=1
+    )
+    assert x.shape == (3, 96)
+    assert z.shape == (3, 3, 2)
+
+
+def test_make_coeff_recurrence_power():
+    x, _ = data.make_coeff_recurrence(
+        [4.0], data.circle_rule(0.0, 0.0), [1.0], n_per=3, ctx=64, seed=1
+    )
+    xp = x.reshape(3, -1, K)
+    np.testing.assert_allclose(np.mean(xp[0, 0] ** 2), 1.0, atol=1e-12)
+
+
+def test_make_coeff_recurrence_multi_band_power():
+    x, _ = data.make_coeff_recurrence(
+        [4.0, 8.0], data.circle_rule(0.0, 0.0), [1.0, 0.5], n_per=3, ctx=64, seed=1
+    )
+    xp = x.reshape(3, -1, K)
+    np.testing.assert_allclose(np.mean(xp[0, 0] ** 2), 1.5, atol=1e-12)
+
+
+def test_make_coeff_recurrence_roundtrip():
+    bands = [4.0, 8.0]
+    x, z = data.make_coeff_recurrence(
+        bands, data.circle_rule(0.2, 0.1), [1.0, 0.25], n_per=2, ctx=64, seed=2
+    )
+    xp = x.reshape(2, -1, K)
+    for i, b in enumerate(bands):
+        for j in range(xp.shape[1]):
+            assert abs(probe.project(xp[0, j], b) - z[0, j, i]) < 1e-6
+
+
+def test_make_coeff_recurrence_is_deterministic():
+    args = ([4.0], data.circle_rule(0.3, 0.2), [1.0], 4, 64)
+    x1, z1 = data.make_coeff_recurrence(*args, seed=3)
+    x2, z2 = data.make_coeff_recurrence(*args, seed=3)
+    x3, _z3 = data.make_coeff_recurrence(*args, seed=4)
+    np.testing.assert_array_equal(x1, x2)
+    np.testing.assert_array_equal(z1, z2)
+    assert not np.array_equal(x1, x3)
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"bands": [16.0], "powers": [1.0], "ctx": 64},
+        {"bands": [4.0], "powers": [1.0], "ctx": 65},
+        {"bands": [4.0, 5.0], "powers": [1.0], "ctx": 64},
+        {"bands": [4.0, 4.0], "powers": [1.0, 1.0], "ctx": 64},
+        {"bands": [4.0], "powers": [-1.0], "ctx": 64},
+    ],
+)
+def test_make_coeff_recurrence_rejects_invalid_input(kwargs):
+    with pytest.raises(ValueError):
+        data.make_coeff_recurrence(
+            kwargs["bands"], data.circle_rule(0, 0), kwargs["powers"], 2, kwargs["ctx"]
+        )

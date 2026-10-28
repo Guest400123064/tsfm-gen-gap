@@ -6,21 +6,30 @@ import numpy as np
 
 
 def carrier(states: np.ndarray) -> np.ndarray:
-    """The shared "carrier" direction of a stack of states.
+    r"""The shared carrier direction of a stack of states.
 
-    Uncentered PC1 (the dominant common component); the sign is fixed so that
-    the direction has a positive projection onto the states' mean.
+    The uncentred first principal component is the dominant common component.
+    Its sign is fixed so that it has a positive projection onto the states'
+    mean.
     """
     states = np.asarray(states, dtype=float)
+    if states.ndim != 2 or states.shape[0] == 0:
+        raise ValueError("states must be a non-empty 2-D array")
     _, _, vt = np.linalg.svd(states, full_matrices=False)
-    n = vt[0].copy()
-    if n @ states.mean(axis=0) < 0:
-        n = -n
-    return n
+    direction = vt[0].copy()
+    if direction @ states.mean(axis=0) < 0:
+        direction = -direction
+    return direction
 
 
 def cos(a: np.ndarray, b: np.ndarray) -> float:
     """Cosine similarity of two vectors."""
     a = np.asarray(a, dtype=float)
     b = np.asarray(b, dtype=float)
-    return float(a @ b / (np.linalg.norm(a) * np.linalg.norm(b)))
+    if a.shape != b.shape:
+        raise ValueError("a and b must have the same shape")
+    na = np.linalg.norm(a)
+    nb = np.linalg.norm(b)
+    if na == 0 or nb == 0:
+        raise ValueError("cosine is undefined for a zero vector")
+    return float(a @ b / (na * nb))

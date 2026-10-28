@@ -104,7 +104,7 @@ Files: `src/gap/data.py`, `model.py`, `probe.py`, `utils.py`; `tests/`.
 - `data.py`: pure tone `(b, φ, A, k, n)`; per-patch advancement `Δφ`; diet sampler over
   `(b, Δφ, A)`; mixture/noise only if needed; deterministic seeds.
 - `model.py`: toy SimTFM (patch 32, context 512, configurable depth 1–4, hidden 128–256,
-  4 heads, SiLU MLP, **configurable head: linear vs `silu(W h)`**); checkpoint save/load.
+  4 heads, SiLU MLP, **configurable head: linear vs residual SiLU**); checkpoint save/load.
 - `probe.py`: retention, complex amplitude, ring census, readout plane inversion, transport
   fit, intervention hooks.
 - `utils.py`: SVD/plane metrics, checkpoint I/O, plotting.
@@ -153,7 +153,7 @@ metric depends on the old ad-hoc scripts.
 
 1. **Diet**: integer-only vs dense drifting vs mixed; measure ring, alignment, retention.
 2. **Advancement**: train with `Δφ=0` only, `Δφ≠0` only, mixed; test the degenerate slice.
-3. **Head**: linear vs `silu(W h)`; does the razor appear?
+3. **Head**: linear vs residual SiLU; does the razor appear?
 4. **Depth/width**: 1–4 layers, 128–256 hidden; is the failure a capacity artifact?
 5. **Patch size**: 16 vs 32; does the surviving set follow the patch lattice?
 6. **Interventions**: re-embedding / knockout / phase advance in the toy.
