@@ -17,7 +17,6 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
-from gap.data import tone  # noqa: E402
 from gap.plotting import (  # noqa: E402
     ACCENT,
     INK,
@@ -58,15 +57,16 @@ def forecast_figure(data: dict, arrays: np.lib.npyio.NpzFile) -> plt.Figure:
         for row, (kind, b) in enumerate(examples):
             ax = axes[row, col]
             index = bands.index(b) * n_phase
-            truth = arrays["truth"][index]
             forecast = pred[index]
-            context = tone(ctx, b, a=np.sqrt(2.0))
-            t = np.arange(-n_context, horizon)
+            t = np.arange(horizon)
+            dense_t = np.linspace(-n_context, horizon, 2000)
+            actual = np.sqrt(2.0) * np.cos(2 * np.pi * b * (dense_t + ctx) / 32)
+            is_context = dense_t < 0
 
             ax.axvspan(-0.5, horizon, color="#F5F5F5", zorder=0)
-            ax.plot(t[:n_context], context[-n_context:], color=MUTED, lw=1.1)
-            ax.plot(t[n_context:], truth, color=INK, lw=1.7)
-            ax.plot(t[n_context:], forecast, color=color, lw=1.5)
+            ax.plot(dense_t[is_context], actual[is_context], color=MUTED, lw=1.1)
+            ax.plot(dense_t[~is_context], actual[~is_context], color=INK, lw=1.7)
+            ax.plot(t, forecast, color=color, lw=1.5)
             ax.axvline(0, color=MUTED, lw=0.7, ls=(0, (2, 2)), zorder=1)
             ax.set_title(MODEL_LABELS[name] if row == 0 else "")
             ax.set_ylabel(f"{kind} · b = {b}\namplitude" if col == 0 else "")

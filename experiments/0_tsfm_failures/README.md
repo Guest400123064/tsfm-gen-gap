@@ -20,6 +20,7 @@ collapse and phase errors; the failure set is model-specific rather than univers
 
 Representative working/failing pairs use phase zero: TimesFM b4/b5, Bolt b2/b5, and
 Timestral b4/b10. Grey traces are context, black is actual, and color is forecast.
+Context/actual show the analytic continuous tone; forecasts join the discrete model outputs.
 
 ![forecast examples](figs/forecast_examples.png)
 
