@@ -1,0 +1,5 @@
+- ALWAYS ask clarification questions if the intent is unclear before action.
+- PREFER planning before action. Use [`.agents/PLAN.md`](./PLAN.md) as a scratch pad.
+- PREFER concise code that fail fast.
+- PREFER minimal comment because the code should be self-explanatory.
+- PREFER the NumpyDoc documentation style.

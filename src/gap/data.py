@@ -66,7 +66,5 @@ def make_coeff_recurrence(
     u = np.arange(k)
     x = np.zeros((n_per, n_patch, k))
     for i, b in enumerate(bands):
-        x += np.real(
-            z[:, :, i, None] * np.exp(2j * np.pi * b * u[None, None, :] / k)
-        )
+        x += np.real(z[:, :, i, None] * np.exp(2j * np.pi * b * u[None, None, :] / k))
     return x.reshape(n_per, -1), z
