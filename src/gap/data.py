@@ -6,10 +6,16 @@ from collections.abc import Callable, Sequence
 
 import numpy as np
 
-K = 32
+DEFAULT_PERIOD = 32
 
 
-def tone(n: int, b: float, a: float = 1.0, phi: float = 0.0, k: int = K) -> np.ndarray:
+def tone(
+    n: int,
+    b: float,
+    a: float = 1.0,
+    phi: float = 0.0,
+    k: int = DEFAULT_PERIOD,
+) -> np.ndarray:
     r"""A pure tone :math:`x(t) = a\cos(2\pi b t/k + \phi)`.
 
     Parameters
@@ -58,7 +64,7 @@ def make_coeff_recurrence(
     powers: Sequence[float],
     n_per: int,
     ctx: int,
-    k: int = K,
+    k: int = DEFAULT_PERIOD,
     seed: int = 0,
 ) -> tuple[np.ndarray, np.ndarray]:
     r"""Build a graft corpus from per-patch complex coefficients.

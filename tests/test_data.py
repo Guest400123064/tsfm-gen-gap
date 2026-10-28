@@ -3,18 +3,18 @@ import pytest
 
 from gap import data, probe
 
-K = 32
+PERIOD = data.DEFAULT_PERIOD
 
 
 def test_tone_matches_cosine():
     n, b, a, phi = 65, 5.3, 2.0, 0.7
     t = np.arange(n)
-    expected = a * np.cos(2 * np.pi * b * t / K + phi)
+    expected = a * np.cos(2 * np.pi * b * t / PERIOD + phi)
     np.testing.assert_allclose(data.tone(n, b, a, phi), expected, atol=1e-12)
 
 
 def test_tone_power():
-    n = 10 * K
+    n = 10 * PERIOD
     for b in [2.0, 4.0, 5.3]:
         x = data.tone(n, b, a=np.sqrt(2))
         assert np.mean(x**2) == pytest.approx(1.0, abs=1e-9)
@@ -60,7 +60,7 @@ def test_make_coeff_recurrence_power():
     x, _ = data.make_coeff_recurrence(
         [4.0], data.circle_rule(0.0, 0.0), [1.0], n_per=3, ctx=64, seed=1
     )
-    xp = x.reshape(3, -1, K)
+    xp = x.reshape(3, -1, PERIOD)
     np.testing.assert_allclose(np.mean(xp[0, 0] ** 2), 1.0, atol=1e-12)
 
 
@@ -68,7 +68,7 @@ def test_make_coeff_recurrence_multi_band_power():
     x, _ = data.make_coeff_recurrence(
         [4.0, 8.0], data.circle_rule(0.0, 0.0), [1.0, 0.5], n_per=3, ctx=64, seed=1
     )
-    xp = x.reshape(3, -1, K)
+    xp = x.reshape(3, -1, PERIOD)
     np.testing.assert_allclose(np.mean(xp[0, 0] ** 2), 1.5, atol=1e-12)
 
 
@@ -77,7 +77,7 @@ def test_make_coeff_recurrence_roundtrip():
     x, z = data.make_coeff_recurrence(
         bands, data.circle_rule(0.2, 0.1), [1.0, 0.25], n_per=2, ctx=64, seed=2
     )
-    xp = x.reshape(2, -1, K)
+    xp = x.reshape(2, -1, PERIOD)
     for i, b in enumerate(bands):
         for j in range(xp.shape[1]):
             assert abs(probe.project(xp[0, j], b) - z[0, j, i]) < 1e-6

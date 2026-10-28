@@ -20,9 +20,17 @@ from __future__ import annotations
 
 import numpy as np
 
-from .data import K, tone
+from .data import DEFAULT_PERIOD, tone
 
-__all__ = ["K", "delta_k", "khat", "project", "retention", "spectrum", "tone"]
+__all__ = [
+    "DEFAULT_PERIOD",
+    "delta_k",
+    "khat",
+    "project",
+    "retention",
+    "spectrum",
+    "tone",
+]
 
 
 def _as_1d(x: np.ndarray) -> np.ndarray:
@@ -36,7 +44,7 @@ def _as_1d(x: np.ndarray) -> np.ndarray:
     return arr
 
 
-def project(x: np.ndarray, b: float, k: int = K) -> complex:
+def project(x: np.ndarray, b: float, k: int = DEFAULT_PERIOD) -> complex:
     r"""Least-squares complex coefficient of ``x`` at band ``b``.
 
     Projects onto the exact ``cos/sin`` basis. The fit is exact for a tone at
@@ -63,7 +71,9 @@ def _check_pair(y_hat: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarra
     return y_hat, y
 
 
-def retention(y_hat: np.ndarray, y: np.ndarray, b: float, k: int = K) -> float:
+def retention(
+    y_hat: np.ndarray, y: np.ndarray, b: float, k: int = DEFAULT_PERIOD
+) -> float:
     r"""``r = |z(y_hat)|^2 / |z(y)|^2`` at band ``b`` (phase-blind)."""
     y_hat, y = _check_pair(y_hat, y)
     zy = project(y, b, k)
@@ -72,7 +82,9 @@ def retention(y_hat: np.ndarray, y: np.ndarray, b: float, k: int = K) -> float:
     return abs(project(y_hat, b, k)) ** 2 / abs(zy) ** 2
 
 
-def khat(y_hat: np.ndarray, y: np.ndarray, b: float, k: int = K) -> complex:
+def khat(
+    y_hat: np.ndarray, y: np.ndarray, b: float, k: int = DEFAULT_PERIOD
+) -> complex:
     r"""``khat = z(y_hat) / z(y)`` -- phase-aligned complex amplitude ratio."""
     y_hat, y = _check_pair(y_hat, y)
     zy = project(y, b, k)
@@ -81,12 +93,14 @@ def khat(y_hat: np.ndarray, y: np.ndarray, b: float, k: int = K) -> complex:
     return project(y_hat, b, k) / zy
 
 
-def delta_k(y_hat: np.ndarray, y: np.ndarray, b: float, k: int = K) -> float:
+def delta_k(
+    y_hat: np.ndarray, y: np.ndarray, b: float, k: int = DEFAULT_PERIOD
+) -> float:
     r"""``|khat - 1|`` -- relative error carrying the phase error (0 = perfect)."""
     return abs(khat(y_hat, y, b, k) - 1.0)
 
 
-def spectrum(x: np.ndarray, b_grid: np.ndarray, k: int = K) -> np.ndarray:
+def spectrum(x: np.ndarray, b_grid: np.ndarray, k: int = DEFAULT_PERIOD) -> np.ndarray:
     r"""Power per frequency over a grid: ``S(b) = |z_b|^2 / 2``.
 
     A unit-power tone (amplitude ``sqrt(2)``) reads 1.0 at its own band.
