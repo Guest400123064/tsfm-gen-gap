@@ -1,7 +1,7 @@
 r"""Pure-tone failure census on pretrained forecasters.
 
-Probes each model with 16 phases of every integer band, context 512, horizon 32,
-and scores the median forecast with the project's ``r`` / ``khat`` / ``delta_k``
+Probes each model with 16 phases per integer/off-grid band and scores the median
+forecast with the project's ``r`` / ``khat`` / ``delta_k``
 metrics. Writes ``outputs/census.json`` and ``outputs/census.npz``.
 
 Run from the experiment directory:
@@ -31,21 +31,22 @@ from models import MODEL_IDS, forecast, load_model  # noqa: E402
 
 from gap import probe  # noqa: E402
 
-DEFAULT_BANDS = "1-15"
+DEFAULT_BANDS = "1,2,3,4,4.5,5,5.3,6,6.5,7,8,9,10,10.3,11,12,13,14,15"
 DEFAULT_MODELS = "timesfm,bolt,timestral"
 
 
-def parse_bands(text: str) -> list[int]:
-    """Parse ``"1-15"`` or ``"1,3,5"`` into a sorted list of bands."""
+def parse_bands(text: str) -> list[float]:
+    """Parse ``"1-15"`` or ``"1,3,5.3"`` into a sorted list of bands."""
     if "-" in text:
         lo, hi = text.split("-")
         return list(range(int(lo), int(hi) + 1))
-    return [int(x) for x in text.split(",")]
+    bands = [float(x) for x in text.split(",")]
+    return [int(b) if b.is_integer() else b for b in bands]
 
 
 def make_probe(
-    bands: list[int], n_phase: int, ctx: int, horizon: int
-) -> tuple[np.ndarray, np.ndarray, list[tuple[int, float]]]:
+    bands: list[float], n_phase: int, ctx: int, horizon: int
+) -> tuple[np.ndarray, np.ndarray, list[tuple[float, float]]]:
     """Build the phase-resolved context/truth grid."""
     phases = 2 * np.pi * np.arange(n_phase) / n_phase
     u = np.arange(ctx + horizon)
@@ -63,7 +64,7 @@ def make_probe(
 
 
 def score_cells(
-    pred: np.ndarray, truth: np.ndarray, keys: list[tuple[int, float]]
+    pred: np.ndarray, truth: np.ndarray, keys: list[tuple[float, float]]
 ) -> list[dict]:
     """Per-(band, phase) retention and complex amplitude ratio."""
     cells = []

@@ -56,8 +56,6 @@ STYLE: dict[str, Any] = {
     "savefig.dpi": 300,
     "savefig.bbox": "tight",
     "savefig.pad_inches": 0.03,
-    "pdf.fonttype": 42,
-    "ps.fonttype": 42,
 }
 
 
@@ -67,9 +65,8 @@ def apply_style() -> None:
 
 
 def save_figure(fig: plt.Figure, path: Path) -> None:
-    """Save a README image and its vector counterpart."""
+    """Save a figure and close it."""
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path)
-    fig.savefig(path.with_suffix(".pdf"))
     plt.close(fig)
-    print(f"wrote {path} and {path.with_suffix('.pdf')}")
+    print(f"wrote {path}")
