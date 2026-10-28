@@ -1,5 +1,64 @@
-- ALWAYS ask clarification questions if the intent is unclear before action.
-- PREFER planning before action. Use [`.agents/PLAN.md`](./PLAN.md) as a scratch pad.
-- PREFER concise code that fail fast.
-- PREFER minimal comment because the code should be self-explanatory.
-- PREFER the NumpyDoc documentation style.
+# Agent guidance
+
+- Ask clarification questions if the intent is unclear before acting.
+- Prefer planning before action; use [`.agents/PLAN.md`](./PLAN.md) as a scratch pad.
+- Prefer concise code that fails fast.
+- Prefer minimal comments; code should be self-explanatory.
+- Prefer NumpyDoc docstrings.
+
+## Experiment layout
+
+Every experiment lives in `experiments/<NN>_<slug>/` and keeps this structure:
+
+```text
+<NN>_<slug>/
+├── README.md
+├── Makefile
+├── scripts/
+├── outputs/
+├── figs/
+└── notebooks/   # optional; only for interactive exploration
+```
+
+- `scripts/`: runnable Python entry points. No result should exist only in a notebook.
+- `outputs/`: metrics, JSON/NPZ, logs, tables. `figs/`: figures only.
+- `notebooks/`: add only when interactive inspection is genuinely needed. Any result
+  shown in the README must also be reproducible from `scripts/` + `Makefile`.
+- Keep raw data out of git; put it in an ignored path or outside the repo.
+- Never leave an empty README or Makefile; fill it or omit the experiment.
+
+## Makefile
+
+- `make` (default target) runs the experiment end to end.
+- Every file in `outputs/` or `figs/` is produced by a Makefile target; no manual steps.
+- Pass parameters as Make variables or CLI flags; document the defaults in the README.
+- Fix seeds. A rerun should produce the same or quantitatively similar results.
+- Keep one target per script with explicit inputs and outputs.
+
+Minimal skeleton:
+
+```make
+.PHONY: all clean
+all: outputs/metrics.json figs/result.png
+
+outputs/metrics.json: scripts/run.py
+	.venv/bin/python $< --seed 0 > $@
+
+figs/result.png: scripts/plot.py outputs/metrics.json
+	.venv/bin/python $< --input outputs/metrics.json --output $@
+
+clean:
+	rm -rf outputs/* figs/*
+```
+
+## Experiment README
+
+Every experiment README starts with `## TLDR` and always contains `## How to run`.
+Keep the prose short (target: under ~300 words excluding code, tables, and figures).
+
+- `## TLDR`: 1–3 sentences: what the experiment tests and the main result.
+- `## What it does`: brief design, controls, and metrics.
+- `## Results`: after the run, a short material summary; replace placeholders.
+- `## How to run`: exact `make` commands, key parameters, and where artifacts land.
+- Embed figures inline with relative paths, e.g. `![retention](figs/retention.png)`.
+- Prefer bullets and one small table over paragraphs.
