@@ -2,60 +2,56 @@
 
 ## TLDR
 
-Reproduce the band-selective pure-tone failure on TimesFM 2.5, Chronos-Bolt, and
-Timestral. All three models lose most of the tone energy at some integer bands while
-off-grid neighbors remain predictable; the failure set follows each model's own patch
-lattice / training recipe rather than a universal frequency law.
+TimesFM 2.5, Chronos-Bolt, and Timestral all lose most of the tone energy at some
+integer bands while other bands remain predictable. Forecast traces show both energy
+collapse and phase errors; the failure set is model-specific rather than universal.
 
 ## What it does
 
-- Probes integer bands `b = 1..15`, 16 evenly spaced phases each.
-- Tone: `x(t) = sqrt(2) cos(2π b t / 32 + φ)`, unit power.
-- Context 512 for TimesFM and Bolt; 8192 for Timestral (its pretraining context; at 512
-  its failure is much weaker). Horizon 32.
-- Scores the median forecast with `r` (energy retention), `khat` (complex amplitude ratio),
-  and `delta_k = |khat - 1|` (phase-aware error).
-- Models: `google/timesfm-2.5-200m-pytorch` (patch 32),
-  `amazon/chronos-bolt-base` (patch 16), `mistralai/Timestral-209M` (patch 32).
-
-TimesFM and Bolt use a short context to match the earlier probe batteries; Timestral needs
-its native long context to expose the failure. This is a model-specific protocol, not a
-claim that context length is irrelevant.
+- Probes integer bands `b = 1..15`, 16 phases each, with unit-power tones
+  `x(t) = sqrt(2) cos(2π b t / 32 + φ)`; horizon 32.
+- Context 512 for TimesFM and Bolt, 8192 for Timestral (its native pretraining context).
+- Scores median forecasts with energy retention `r = |khat|²`, complex amplitude ratio
+  `khat`, and phase-aware error `delta_k = |khat - 1|`.
+- Models: `google/timesfm-2.5-200m-pytorch`, `amazon/chronos-bolt-base`, and
+  `mistralai/Timestral-209M`.
 
 ## Results
 
-Run `make` to regenerate. The main output is the retention curve:
+Representative working/failing pairs use phase zero: TimesFM b4/b5, Bolt b2/b5, and
+Timestral b4/b10. Grey traces are context, black is actual, and color is forecast.
+
+![forecast examples](figs/forecast_examples.png)
+
+The second view separates energy retention from mean absolute phase error
+`mean |arg(khat)|`. Phase is weakly identified when `r < 0.05`, so those points are open
+grey markers rather than emphasized results.
+
+![energy and phase errors](figs/error_decomposition.png)
+
+The full census includes phase variation (error bars) and `delta_k`:
 
 ![pure-tone retention](figs/retention_vs_band.png)
 
-Key numbers are written to `outputs/census.json`; the short version:
-
-- **TimesFM 2.5 (ctx 512)**: b4 1.015, b8 0.996; b5 0.135, b6 0.007, b10 0.007,
-  b15 0.007.
-- **Chronos-Bolt (ctx 512)**: b2 0.997, b8 0.973; b3 0.082, b5 0.075, b7 0.005,
-  b9–b11 and b13–b15 ≈ 0.
-- **Timestral-209M (ctx 8192)**: b8 1.002, b4 0.959; b15 0.056, b10 0.223, b7 0.226,
-  b13 0.255, b11 0.322, b14 0.458, b5 0.560.
-
-The TimesFM and Bolt numbers reproduce the earlier census; the Timestral 8192 result matches
-the earlier 209M run. The failure is model-specific and graded, not one universal law.
+Examples: TimesFM retains 1.015 at b4 but 0.135 at b5; Bolt retains 0.997 at b2 but
+0.075 at b5; Timestral retains 0.959 at b4 but 0.223 at b10. Full numbers are in
+`outputs/census.json`.
 
 ## How to run
 
-From this directory:
-
 ```bash
-make checkpoints   # hf download the three model repos into the HF cache
-make               # run the census and build figs/retention_vs_band.png
+make checkpoints   # download model repos into the HF cache
+make               # census + all figures (300 dpi PNG and vector PDF)
 ```
 
-Useful overrides:
+Overrides:
 
 ```bash
 make MODELS=timesfm BANDS=4-6 N_PHASE=4 BATCH=4
-make CTX_TIMESTRAL=512            # shorter Timestral context
+make CTX_TIMESTRAL=512
 make clean
 ```
 
-Artifacts: `outputs/census.json`, `outputs/census.npz`, `figs/retention_vs_band.png`.
-`make` assumes the repo virtualenv at `../../.venv`; run `uv sync` first if it is missing.
+Raw predictions are in `outputs/census.npz`; diagnostics replot them without rerunning
+inference. Shared AAAI column sizes, colors, and typography live in
+`src/gap/plotting.py`. Run `uv sync` first if `../../.venv` is missing.

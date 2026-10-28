@@ -13,7 +13,7 @@ BATCH ?= 16
 
 .PHONY: all checkpoints run clean
 
-all: figs/retention_vs_band.png
+all: figs/retention_vs_band.png figs/forecast_examples.png figs/error_decomposition.png
 
 # Populate the Hugging Face cache; the loaders read the same cache.
 checkpoints:
@@ -21,7 +21,7 @@ checkpoints:
 	$(HF) download amazon/chronos-bolt-base
 	$(HF) download mistralai/Timestral-209M
 
-outputs/census.json: scripts/run.py scripts/models.py $(wildcard $(ROOT)/src/gap/*.py)
+outputs/census.json outputs/census.npz &: scripts/run.py scripts/models.py $(ROOT)/src/gap/data.py $(ROOT)/src/gap/probe.py
 	$(PY) scripts/run.py \
 		--models $(MODELS) \
 		--bands $(BANDS) \
@@ -32,8 +32,11 @@ outputs/census.json: scripts/run.py scripts/models.py $(wildcard $(ROOT)/src/gap
 		--horizon $(HORIZON) \
 		--batch $(BATCH)
 
-figs/retention_vs_band.png: outputs/census.json scripts/plot.py
+figs/retention_vs_band.png: outputs/census.json scripts/plot.py $(ROOT)/src/gap/plotting.py
 	$(PY) scripts/plot.py --input $< --output $@
+
+figs/forecast_examples.png figs/error_decomposition.png &: outputs/census.json outputs/census.npz scripts/diagnostics.py $(ROOT)/src/gap/plotting.py
+	$(PY) scripts/diagnostics.py
 
 run: outputs/census.json
 
