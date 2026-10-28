@@ -124,6 +124,10 @@ Report per model: patch size, `r(b)`, surviving set, failure width, ring presenc
 replication table, not a causal claim. Expected: a competent TSFM predicts a pure tone
 near-perfectly everywhere; failures follow the model's own patch lattice / recipe.
 
+**Status**: done for TimesFM 2.5 (ctx 512), Chronos-Bolt (ctx 512), and Timestral-209M
+(ctx 8192), integer bands 1–15, 16 phases. Outputs in `experiments/0_tsfm_failures/`.
+Toto/TimeFM skipped for environment reasons.
+
 ### E2 — Representation (FM + toy; week 2)
 
 - Ring census: tokenizer + every block; top-2 share, s1/s2, angle coherence, radius, centre.

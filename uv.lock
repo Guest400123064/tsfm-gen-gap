@@ -1572,6 +1572,17 @@ torch = [
 ]
 
 [[package]]
+name = "timestral"
+version = "1.0.0"
+source = { git = "https://github.com/mistralai/timestral.git#a534bdbd244d64f3d9d743f46c7bf6fc330ed4ff" }
+dependencies = [
+    { name = "huggingface-hub" },
+    { name = "numpy" },
+    { name = "safetensors" },
+    { name = "torch" },
+]
+
+[[package]]
 name = "tokenizers"
 version = "0.23.3"
 source = { registry = "https://pypi.org/simple" }
@@ -1706,9 +1717,11 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "chronos-forecasting" },
+    { name = "huggingface-hub" },
     { name = "matplotlib" },
     { name = "numpy" },
     { name = "timesfm", extra = ["torch"] },
+    { name = "timestral" },
     { name = "torch" },
 ]
 
@@ -1723,9 +1736,11 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "chronos-forecasting" },
+    { name = "huggingface-hub", specifier = ">=2.2.0" },
     { name = "matplotlib" },
     { name = "numpy" },
     { name = "timesfm", extras = ["torch"] },
+    { name = "timestral", git = "https://github.com/mistralai/timestral.git" },
     { name = "torch", specifier = ">=2.0" },
 ]
 

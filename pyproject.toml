@@ -10,6 +10,8 @@ dependencies = [
     "matplotlib",
     "timesfm[torch]",
     "chronos-forecasting",
+    "huggingface-hub>=2.2.0",
+    "timestral @ git+https://github.com/mistralai/timestral.git",
 ]
 
 [dependency-groups]
@@ -26,6 +28,9 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/gap"]
+
+[tool.hatch.metadata]
+allow-direct-references = true
 
 [tool.ruff]
 line-length = 88
@@ -50,3 +55,6 @@ invalid-mutable-override = "ignore"
 
 [tool.ty.src]
 include = ["src", "tests"]
+
+[tool.uv.sources]
+timestral = { git = "https://github.com/mistralai/timestral.git" }

@@ -172,8 +172,8 @@ phenomenon and the ring are model-specific.
    tests. Still to add: the diet sampler and the ring/readout/transport probes.
 2. **Toy causal suite** — diet, per-patch advancement, nonlinear head, depth/capacity, causal
    interventions. This is the main experiment set.
-3. **Cross-model census** — TimesFM, Chronos-Bolt, Timestral, Toto, TimeFM; same probe, same
-   metrics; appendix table/figure.
+3. **Cross-model census** — **done for TimesFM, Chronos-Bolt, Timestral**; same probe, same
+   metrics (`experiments/0_tsfm_failures/`). Toto/TimeFM skipped for environment reasons.
 4. **FM replication** — alignment law and causal anchors on TimesFM; re-run the key numbers
    through the new harness.
 5. **Learning dynamics (optional)** — ring emergence and transport alignment over training;
