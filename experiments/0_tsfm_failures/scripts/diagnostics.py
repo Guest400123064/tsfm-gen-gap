@@ -68,8 +68,9 @@ def forecast_figure(data: dict, arrays: np.lib.npyio.NpzFile) -> plt.Figure:
             ax.plot(dense_t[~is_context], actual[~is_context], color=INK, lw=1.7)
             ax.plot(t, forecast, color=color, lw=1.5)
             ax.axvline(0, color=MUTED, lw=0.7, ls=(0, (2, 2)), zorder=1)
-            ax.set_title(MODEL_LABELS[name] if row == 0 else "")
-            ax.set_ylabel(f"{kind} · b = {b}\namplitude" if col == 0 else "")
+            title = f"{MODEL_LABELS[name]}\n" if row == 0 else ""
+            ax.set_title(f"{title}{kind} · b = {b}")
+            ax.set_ylabel("amplitude" if col == 0 else "")
             ax.text(
                 0.03,
                 0.04,
