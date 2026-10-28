@@ -3,6 +3,8 @@
 - Ask clarification questions if the intent is unclear before acting.
 - Prefer planning before action; use [`.agents/PLAN.md`](./PLAN.md) as a scratch pad.
 - Prefer concise code that fails fast.
+- Before finishing a code change, run the `ponytail` skill as a self-review: question
+  whether the code needs to exist, reuse existing helpers, and keep the diff minimal.
 - Prefer minimal comments; code should be self-explanatory.
 - Prefer NumpyDoc docstrings.
 
