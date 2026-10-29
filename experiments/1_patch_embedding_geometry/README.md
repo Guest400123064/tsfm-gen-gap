@@ -14,6 +14,9 @@ continuity. At the tokenizer, power primarily scales ring radius as `sqrt(power)
   the final patch has the same local phase as the tokenizer input.
 - Solves `h(phi) = c + a*cos(phi) + b*sin(phi)` from phases `0`, `pi/2`, and `pi`.
   Tests reconstruction on every other phase, including `3pi/2`; no regression is fit.
+  `R²=1` is a perfect ring, `R²=0` is no better than predicting the ring center, and
+  negative values are worse. Plane agreement is the principal cosine between two fitted
+  harmonic planes: `1` is the same plane, `0` is orthogonal.
 - Measures held-out harmonic `R²`, top-two variance share, radius, center/landmark path
   continuity, adjacent-plane agreement, and tokenizer-to-last plane agreement.
 - Separately sweeps nine bands over powers `1e-4..1e2` at the tokenizer.

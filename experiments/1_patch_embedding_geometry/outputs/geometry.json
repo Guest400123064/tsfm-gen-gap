@@ -13,7 +13,7 @@
     "harmonic_fit": "landmarks 0, pi/2, pi; all other phases held out"
   },
   "tokenizer_capture_error": 0.0,
-  "elapsed_s": 351.1739501953125,
+  "elapsed_s": 358.5339775085449,
   "summary": {
     "top2_share_min": 0.9881332512010426,
     "top2_share_median": 0.9990680562417679,
