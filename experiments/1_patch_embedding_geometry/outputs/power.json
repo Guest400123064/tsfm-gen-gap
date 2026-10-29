@@ -1,0 +1,88 @@
+{
+  "design": {
+    "layer": "tokenizer",
+    "powers": [
+      0.0001,
+      100.0,
+      25
+    ],
+    "power_definition": "P = amplitude^2 / 2",
+    "bands": [
+      1.0,
+      4.0,
+      4.5,
+      5.0,
+      5.3,
+      7.0,
+      8.0,
+      11.0,
+      15.0
+    ],
+    "n_phase": 32
+  },
+  "per_band": {
+    "1": {
+      "radius_loglog_slope": 0.4998644751403973,
+      "center_norm_at_unit_power": 30.5400428527293,
+      "radius_at_unit_power": 42.31095530923163,
+      "plane_cos_min": 0.997059381984025,
+      "harmonic_r2_min": 0.976468744592516
+    },
+    "4": {
+      "radius_loglog_slope": 0.49979787085143057,
+      "center_norm_at_unit_power": 33.50786639662627,
+      "radius_at_unit_power": 64.50688980901565,
+      "plane_cos_min": 0.998152029870606,
+      "harmonic_r2_min": 0.9832880754102837
+    },
+    "4.5": {
+      "radius_loglog_slope": 0.5003080043317114,
+      "center_norm_at_unit_power": 32.60321772883697,
+      "radius_at_unit_power": 65.10387211777501,
+      "plane_cos_min": 0.998368146179772,
+      "harmonic_r2_min": 0.9830037310358399
+    },
+    "5": {
+      "radius_loglog_slope": 0.5001691818011952,
+      "center_norm_at_unit_power": 31.732101021543134,
+      "radius_at_unit_power": 62.915144782573286,
+      "plane_cos_min": 0.9978793068767466,
+      "harmonic_r2_min": 0.9796943838402179
+    },
+    "5.3": {
+      "radius_loglog_slope": 0.5003467853459407,
+      "center_norm_at_unit_power": 31.499203844075222,
+      "radius_at_unit_power": 61.62403393283949,
+      "plane_cos_min": 0.9982606116749073,
+      "harmonic_r2_min": 0.984103334890886
+    },
+    "7": {
+      "radius_loglog_slope": 0.5001852883719977,
+      "center_norm_at_unit_power": 33.37254953420452,
+      "radius_at_unit_power": 63.33499093582334,
+      "plane_cos_min": 0.9978309114961885,
+      "harmonic_r2_min": 0.9740683568255705
+    },
+    "8": {
+      "radius_loglog_slope": 0.4997650175765385,
+      "center_norm_at_unit_power": 29.64316509736281,
+      "radius_at_unit_power": 59.08912980349811,
+      "plane_cos_min": 0.9978182550677194,
+      "harmonic_r2_min": 0.979228696110179
+    },
+    "11": {
+      "radius_loglog_slope": 0.5009552950686262,
+      "center_norm_at_unit_power": 34.01406303524373,
+      "radius_at_unit_power": 66.96395830240351,
+      "plane_cos_min": 0.9977770852099819,
+      "harmonic_r2_min": 0.9742346528753913
+    },
+    "15": {
+      "radius_loglog_slope": 0.5011671739194619,
+      "center_norm_at_unit_power": 36.158467729937165,
+      "radius_at_unit_power": 78.94473119412461,
+      "plane_cos_min": 0.9974357626929312,
+      "harmonic_r2_min": 0.9692931762813545
+    }
+  }
+}

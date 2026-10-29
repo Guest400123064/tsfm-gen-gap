@@ -64,3 +64,21 @@ Keep the prose short (target: under ~300 words excluding code, tables, and figur
 - `## How to run`: exact `make` commands, key parameters, and where artifacts land.
 - Embed figures inline with relative paths, e.g. `![retention](figs/retention.png)`.
 - Prefer bullets and one small table over paragraphs.
+
+## Visualization
+
+- Reuse `src/gap/plotting.py`; do not create per-experiment styles or add plotting
+  dependencies without a demonstrated need.
+- Use AAAI dimensions: 3.25 inches for one column and 7 inches for full width. Keep
+  typography readable at final size (about 8 pt), with sans-serif fonts and a white background.
+- Use black for actual values, grey for context/auxiliary information, and the shared
+  model colors for forecasts. Emphasize the result; mute gridlines and weak evidence.
+- Label every panel explicitly when bands or conditions differ; never use a shared row
+  label that implies a shared condition.
+- Plot analytic continuous ground truth when appropriate, but leave model forecasts as
+  discrete outputs. Avoid straight-line rendering artifacts that resemble signal modulation.
+- Mark phase estimates as weakly identified when energy retention `r < 0.05` using open
+  grey markers; do not emphasize them as reliable results.
+- Generate 300 dpi PNG only, not PDF. Remove superseded or duplicate figures and their
+  Makefile/README references.
+- Inspect the rendered image before finishing; code running successfully is not enough.

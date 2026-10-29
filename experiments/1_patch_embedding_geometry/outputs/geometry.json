@@ -1,0 +1,44 @@
+{
+  "design": {
+    "model": "google/timesfm-2.5-200m-pytorch",
+    "tokenizer": "independent 32-sample patches; zero masks",
+    "last_layer": "stacked_xf[-1] last token; 512-sample continuous context",
+    "bands": [
+      0.1,
+      15.0,
+      0.05
+    ],
+    "n_phase": 32,
+    "power": 1.0,
+    "harmonic_fit": "landmarks 0, pi/2, pi; all other phases held out"
+  },
+  "tokenizer_capture_error": 0.0,
+  "elapsed_s": 351.1739501953125,
+  "summary": {
+    "top2_share_min": 0.9881332512010426,
+    "top2_share_median": 0.9990680562417679,
+    "harmonic_r2_min": 0.9414849733443883,
+    "harmonic_r2_median": 0.9958364355152493,
+    "radius_median": 62.638341613173246,
+    "center_adjacent": 1.0,
+    "center_tangent_median": 0.9153097791820541,
+    "landmark_adjacent_min": 1.0,
+    "landmark_tangent_median": 0.9676132424420673,
+    "plane_cos_median": 0.99571112883869,
+    "plane_cos_q10": 0.9952353985625285
+  },
+  "last_summary": {
+    "top2_share_min": 0.7046233164473833,
+    "top2_share_median": 0.9898233025873843,
+    "harmonic_r2_min": -1.0330196846509523,
+    "harmonic_r2_median": 0.9591508407471594,
+    "radius_median": 39.480311831837135,
+    "center_adjacent": 0.5719063545150501,
+    "center_tangent_median": -0.2799832135860597,
+    "landmark_adjacent_min": 0.8327759197324415,
+    "landmark_tangent_median": 0.17476744932092908,
+    "plane_cos_median": 0.8217646471235803,
+    "plane_cos_q10": 0.5471914006089869
+  },
+  "cross_plane_cos_median": 0.13856213734061507
+}
