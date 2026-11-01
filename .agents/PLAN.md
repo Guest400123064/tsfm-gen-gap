@@ -9,11 +9,41 @@ paper (4 pages + optional appendix; double-blind). This document replaces the ea
 
 ## 0. Thesis and narrative
 
-> **TSFMs learn useful low-dimensional phase geometry, but not a stable conditional
-> circle map.** The current phase is decodable; the phase advance is only partially
-> decodable; the `Δ → next patch` map does not generalize across frequencies. Competence
-> covers a small island of an elementary function class, while aggregate benchmarks such
-> as GIFT-Eval remain high.
+> **TSFMs learn useful low-dimensional phase geometry, but not a stable
+> context-conditioned rotation family.** The current phase is decodable; the phase
+> advance is only partially decodable; the `Δ → next patch` map does not generalize
+> across frequencies. Competence covers a small island of an elementary function class,
+> while aggregate benchmarks such as GIFT-Eval remain high.
+
+**Formalization (use this, not "circle map" without qualification).** Let `x_j ∈ R^k`,
+`k=32`, be the `j`-th input patch. For a pure tone,
+`x_j(τ)=A cos(2πbτ/k+φ_j)`, `φ_j=φ_0+jΔ`. The model predicts the next **patch**
+`x_{T+1} ∈ R^k` — horizon `k=32`, not one scalar. In phasor coordinates,
+`z_{T+1}=e^{iΔ}z_T`. The basic **continuation** case is `Δ=2πb (mod 2π)`; the general
+family allows `Δ` independent of `b`. This is a **context-conditioned rotation family**
+on a 2-D phasor with a `k`-sample waveform readout. "Circle map" is the phase-only
+reduction and is used as shorthand in the title.
+
+**Narrative order.**
+
+1. Formalize the family and ask whether TSFMs learn it.
+2. Start from pure-tone continuation; show catastrophic failure; then show that working
+   bands are not safe either (`b=4` fails under a non-trivial per-patch advance). Admit
+   the OOD caveat, but argue that a foundation model with sufficient context should learn
+   the simplest induction; a small transformer trained on the task should too.
+3. Anatomy: analyzer/tokenizer → context aggregation + routing/transport → readout head.
+   Cite TimesFM, Chronos, and frequency-domain forecasters such as TinyCast and Reverso.
+   Focus on TimesFM 2.5 (standard architecture, basic patch-level next-patch training;
+   verify the exact output-patch length).
+4. Probing: are the sufficient statistics decodable? Phase is; Δ is partial; the target
+   map does not generalize across held-out advances. The collapse is not purely
+   informational, but representation alone is not sufficient.
+5. Wrap-up: the generalization gap not seen in aggregate evaluation; open questions
+   (no circuits, no cause of distortion/misalignment); no complete theory.
+
+**Toy-model slot (appendix).** Train `SimTFM` on next-patch prediction over this family
+and test held-out frequencies/advances; the sparse-diet toy already reproduces the
+"ring present, readout fails" pattern. The full grid is appendix material.
 
 The paper is a **diagnosis**, not a fix. The earlier plan tried to locate and repair a
 frequency-specific bug. The current evidence says the gap is broader and more structural:
@@ -38,16 +68,20 @@ full circuit-level mechanism. The contribution is the gap and its measurement.
 
 | # | Claim | Evidence | Status | Paper slot |
 |---|---|---|---|---|
+| C0 | The object is a context-conditioned rotation family, not a circle map; target is the next patch (`k=32`), continuation is the basic case | formalization in §0; `Δ=2πb` continuation, independent `Δ` in general | done (conceptual) | §1 |
 | C1 | Pure-tone failure is selective and structured, not generic OOD | E0 census: TimesFM fails at b=5,6,7,9,10,11,13,14,15 but works at b=4,8 and off-grid 5.3/10.3 | done | Fig. 1 |
 | C2 | The model learns a low-dimensional phase code, but not all rings are clean | E1: tokenizer harmonic R² median 0.996; last-layer median 0.959, min -1.033; b7 0.252 vs b8 0.995 | done | Fig. 2 |
 | C3 | Distortion and readout misalignment are separable axes | E1/E4: harmonic R² / angular residual vs P20–R_b principal angles and energy in R_b | done | Fig. 2/3 |
 | C4 | Token→last mapping is band-specific; no shared linear transport | E1 per-band 2×2 fits; LOBO far worse than in-sample | done (old LOBO number to be re-checked) | Fig. 2 |
 | C5 | Phase is decodable; Δ is partial; target map is not generalizable | E8: phase R²≈1; Δ cosine 0.62–0.80 (b5.3 0.43); target R² b5 -0.106, b5.3 -0.238 | done | Fig. 3/Table 1 |
 | C6 | Advance response is band-specific and non-monotonic | E2 broad sweep 31 bands ×12 advances; preferred Δ varies by band; working bands also fragile | done | Fig. 3 |
+| C6b | Working bands are not safe under a controlled phase advance | E2: b4 pure r≈1.01; PM4 r≈0.68; alignment 0.72→0.33; plane cos 0.25 | done | Fig. 1/§1 |
 | C7 | Preserved code is ~4D while head readout is rank-2 | E3 capacity control: PCA2 enough on working bands; PCA4 >0.94 on failures; head small-signal rank 2 | done | Fig. 3/appendix |
 | C8 | Sparse frequency diet reproduces ring-present/readout-fail | E7: train {4,8}; b5/6/7 r≈0.004–0.009, ring R² 0.85–0.96; window α no rescue | done | Table 1/appendix |
 | C9 | Transport alone is not the failure | E6: DFT-input fixed-analysis/synthesis model solves copy at all α | done (null result) | appendix |
 | C10 | The phenomenon replicates across model families | E0: Chronos-Bolt, Timestral-209M census | done | appendix |
+| C15 | Analyzer → context/routing → readout is a shared structure | TimesFM, Chronos, TinyCast, Reverso | done (literature) | §2 |
+| C16 | TimesFM 2.5 is a standard patched decoder trained on next-patch prediction; exact output-patch length verified | model card: input patch 32, output patch 128; ICML 2024 decoder-only patched model | **TODO verify exact objective/length** | §2 |
 | C11 | The sufficient-statistics conclusion survives the deployed revin path | U1 | **TODO** | Fig. 3 robustness |
 | C12 | Probe/toy patterns survive multiple seeds | U2 | **TODO** | appendix |
 | C13 | Cross-model sufficient-statistics probe | U4 | **TODO** | appendix |
@@ -101,9 +135,12 @@ full circuit-level mechanism. The contribution is the gap and its measurement.
 - Broad sweep: 15 integer + 16 half-integer bands (`0.5..15.5`), 12 advances (`π/6`
   steps), 8 phases; optional 16 phases for selected bands.
 - Metrics: `r`, `Δk`, `Δ_out = Δ_in + arg(khat)`, ring R², alignment.
+- Working-band stress test: `b=4` pure `r≈1.01`; PM4 `r≈0.68`, alignment `0.72→0.33`,
+  plane cosine `0.25`.
 - Outputs: `experiments/2_pm_geometry/{outputs,figs}`.
 - Status: done.
-- Paper slot: Fig. 3a (broad heatmap); PM/lock/same-target/advance curves appendix.
+- Paper slot: Fig. 1 (working-band stress test) and Fig. 3a (broad heatmap);
+  PM/lock/same-target/advance curves appendix.
 
 ### E3 — P20 probe and capacity control (main)
 
@@ -181,6 +218,22 @@ full circuit-level mechanism. The contribution is the gap and its measurement.
 
 ## 4. Unfinished experiments (TODO)
 
+### U0 — Verify TimesFM 2.5 training task and output patch length
+
+**Why.** The anatomy section claims a standard patched decoder trained on patch-level
+next-patch prediction, with input patch 32 and output patch 128. Verify before writing.
+
+**Protocol.**
+
+1. Check the model card (`google/timesfm-2.5-200m-pytorch`) and the ICML 2024 paper
+   (arXiv:2310.10688) for the pretraining objective.
+2. Check `timesfm_2p5_base.py`: `p`, `o`, `output_patch_len`, `max_horizon`.
+3. Record: input patch length, output patch length, context length, normalization,
+   training data mixture.
+4. Update README §2 with a citation and the exact numbers.
+
+**Output.** One paragraph in the paper; no experiment.
+
 ### U1 — Revin-aligned sufficient-statistics probe (highest priority)
 
 **Why.** E8 captures P20 from a direct forward pass. The deployed TimesFM forecast applies
@@ -250,10 +303,13 @@ No new inference; build from E0–E4/E8 outputs.
 ### U6 — Writing
 
 - 4 pages + appendix; AAAI template; double-blind.
-- Page budget: intro 0.75; geometry 0.75; map 1.25; implications/limitations 0.75;
-  figures/references 0.5.
+- Page budget: formalization/phenomenon 1.0; anatomy 1.0; probing 1.25;
+  implications/limitations 0.75; figures/references 0.5.
 - Title: *Time Series Foundation Models Struggle on Circle Maps*.
-- Abstract: 4 sentences (phenomenon, geometry, map, implication).
+- Abstract: 4 sentences (formalization/phenomenon, anatomy, probing, implication).
+- Citations to add: TimesFM (Das et al., 2024), Chronos (Ansari et al., 2024), TinyCast,
+  Reverso.
+- Verify TimesFM 2.5 objective/output length (U0) before the anatomy paragraph is final.
 - Limitations: pure tones, TimesFM main, linear probes, revin TODO, toy scale, no full
   circuit, no data-side causal claim.
 
@@ -295,16 +351,21 @@ No new inference; build from E0–E4/E8 outputs.
 
 ## 7. Paper outline (4 pages)
 
-1. **Introduction** — GIFT-Eval vs pure-tone failure; conditional circle map; the gap;
-   contributions.
-2. **What the model does learn** — tokenizer ring; last-layer phase code with distortion;
-   distortion vs misalignment; band-specific map.
-3. **What the structure is not sufficient for** — phase/Δ/target probes; band-specific
-   advance; rank-2 readout vs ~4D code; toy/DFT controls.
+1. **Introduction** — formalize the context-conditioned rotation family (next patch,
+   `k=32`; continuation as the basic case); GIFT-Eval vs pure-tone failure; working
+   bands fail under a controlled phase advance; the gap; contributions.
+2. **Anatomy** — analyzer/tokenizer → context aggregation/routing → readout; shared by
+   patched and frequency-domain TSFMs; focus TimesFM 2.5; tokenizer ring; last-layer
+   phase code with distortion; distortion vs misalignment; band-specific map.
+3. **Probing** — phase/Δ/target probes; phase decodable, Δ partial, target map not
+   generalizable; rank-2 readout vs ~4D code; toy/DFT controls; representation alone is
+   not sufficient.
 4. **Implications** — benchmark blindness; local interpolation vs frequency
-   generalization; evaluation of conditional-map competence; limitations.
+   generalization; open questions (no circuits, no cause of distortion/misalignment);
+   limitations.
 
-Figures: Fig. 1 phenomenon/schematic; Fig. 2 geometry; Fig. 3 map; Table 1 summary.
+Figures: Fig. 1 phenomenon/formalization; Fig. 2 anatomy/geometry; Fig. 3 probing/map;
+Table 1 summary.
 
 ---
 
@@ -315,7 +376,10 @@ Figures: Fig. 1 phenomenon/schematic; Fig. 2 geometry; Fig. 3 map; Table 1 summa
 - No distance-based novelty metric.
 - No data-side causal claim from the FM alone; the toy is the controlled evidence.
 - No claim that the model has no circle map; the claim is **no stable, general
-  conditional map**.
+  context-conditioned rotation family**. "Circle map" is shorthand for the phase-only
+  reduction.
+- No claim that all OOD inputs must work; PM is a controlled, information-sufficient
+  stress test, and we state the OOD caveat.
 - Risk: revin may change the probe numbers; if so, report both and narrow the claim.
 - Risk: linear probes may understate information; phase probe is near-perfect, so target
   failure is not a generic capacity artifact.
@@ -325,9 +389,10 @@ Figures: Fig. 1 phenomenon/schematic; Fig. 2 geometry; Fig. 3 map; Table 1 summa
 
 ## 9. Order of work
 
-1. **U1 revin-aligned E8** — protects the main claim.
-2. **U2 multi-seed** — protects E7/E8.
-3. **U3 consolidate figures/table** — no new inference.
-4. **U6 write 4-page draft** — use current numbers; mark U1/U2 as robustness.
-5. **U4/U5 optional appendix** — only if time and space.
-6. Final: pre-commit, pytest, anonymous release.
+1. **U0 verify TimesFM objective/length** — protects the anatomy paragraph.
+2. **U1 revin-aligned E8** — protects the main claim.
+3. **U2 multi-seed** — protects E7/E8.
+4. **U3 consolidate figures/table** — no new inference.
+5. **U6 write 4-page draft** — use current numbers; mark U1/U2 as robustness.
+6. **U4/U5 optional appendix** — only if time and space.
+7. Final: pre-commit, pytest, anonymous release.
