@@ -1,181 +1,219 @@
-# Time Series Foundation Models Generalize with Holes
+# The Map Is Not the Geometry
 
-A pure-tone probe of memorization, representation, and the token→readout mapping.
+### Frequency generalization gaps in time series foundation models
 
-**Status**: working paper — target: AI4TS workshop @ AAAI-27 (submissions due 2026-11-20;
-4–7 pages + optional appendix, double-blind). This repository is kept anonymous during review.
+**Status**: 4-page workshop paper (AI4TS @ AAAI-27; 4 pages + optional appendix;
+anonymous during review).
 
-## The question
+**TLDR**: Time series foundation models score highly on aggregate benchmarks, yet fail
+catastrophically on a one-parameter family of conditional circle maps. They learn useful
+low-dimensional phase geometry, but the geometry is neither clean nor sufficient: the
+current phase is decodable, the phase advance is only partially decodable, and the
+`Δ → next patch` map does not generalize across frequencies. Competence is a small
+island. This is a generalization gap, not a capacity gap.
 
-Do time-series foundation models fail on a pure tone because they have memorized training
-patterns rather than learned a rule that generalizes?
+## 1. The question
 
-The probe is the simplest forecasting task there is: continue a pure tone. A competent
-forecaster should be near-perfect everywhere on this input. TimesFM 2.5 instead has
-razor-thin catastrophic failures at integer cycles per patch, while a tone 0.3 cycles/patch
-away is forecast almost perfectly. That pattern is easy to read as memorization: the model
-works near training patterns and fails elsewhere.
+A pure tone is the simplest forecasting task there is. Given a clean context, continuing
+it is a rotation in a two-dimensional phasor space. A competent model should be
+near-perfect everywhere on this input. Instead, current TSFMs score highly on GIFT-Eval
+and fail catastrophically on pure tones at bands such as `b=5,6,7,9,10,11,13,14,15`,
+while nearby off-grid tones (`b=5.3,10.3`) and some integer bands (`b=4,8`) work.
 
-## The short answer
+The task is a **conditional circle map**:
 
-**No — not in the lookup-table sense.** The model learns a rule-like representation: every
-band's phase family is a 2-D ring, the head reads a rank-2 plane per band, and off-grid tones
-are continued by a phase-advancement operation. The failure is downstream of the ring, in the
-token→readout transport: for some bands the ring is present and the phase is coherent, but the
-mapping or its gain is wrong.
+```text
+z_{t+1} = e^{iΔ} z_t,        Δ = 2πb (mod 2π)
+```
 
-Two cautions:
+A pure tone is parameterized by band `b` (cycles per 32 samples), amplitude `A`, phase
+`φ`, and per-patch advance `Δ`. The sufficient statistics for forecasting are
+`(A, φ, Δ)`; two consecutive patches are enough to identify them in principle. Learning
+the task therefore requires two things:
 
-- This is not a claim that the model generalizes uniformly. It generalizes along trajectories
-  it represents well and fails where the mapping is not pinned.
-- We do **not** claim a distance-based novelty metric. The data-side explanation is a
-  hypothesis; the causal evidence comes from controlled diet and intervention experiments in
-  the toy model, not from a similarity measure.
+1. a **geometry** that represents the phasor state, and
+2. a **map** that extracts `Δ` from context and applies it to the next patch.
 
-## What we observe
+This paper asks which of the two fails. The short answer is: the model learns a useful
+but imperfect geometry, and the geometry is not sufficient for a stable conditional map.
+The working set is a small island inside an elementary function class; aggregate
+benchmarks do not expose the gap.
 
-| b (cycles / 32 samples) | 4.0 | 5.0 | 5.3 | 6.0 | 8.0 |
-|---|---|---|---|---|---|
-| retention `r` | 1.01 | 0.14 | 0.99 | 0.006 | 1.00 |
+**Contributions**
 
-TimesFM 2.5 (patch 32), context 512, horizon 32, median forecast. `r` = per-band energy
-retention (1 = perfect continuation).
+- A band- and advance-resolved census of the failure on TimesFM 2.5.
+- Evidence that the model learns a low-dimensional phase geometry, but not a clean one:
+  phase order often survives while the ring shape is distorted.
+- A separation of two failure axes: **in-plane distortion** and **readout misalignment**.
+- Sufficient-statistics probes showing that phase is decodable, `Δ` is only partially
+  decodable, and the `Δ → target` map does not generalize to held-out advances.
+- A controlled toy showing that a sparse frequency diet reproduces
+  "ring present, readout fails," and that transport-only DFT models solve the copy task.
 
-- **Razor-thin nulls.** `r(6.0)=0.006` but `r(5.9)=0.60`; the failure is 0.02–0.06 band units
-  wide. The surviving set is the dyadic patch-divisor set `{1,2,4,8,16}`.
-- **The failure is a misrouting, not a blanking.** At b=5 the forecast keeps roughly half the
-  energy at the wrong frequency; at b=6 the output is phase-bistable.
-- **It is not generic OOD.** Off-grid tones (5.3, 5.5, …) are forecast well. The failure is
-  specific to the degenerate integer-cycle slice.
-- **Benchmark blindness.** The failure occupies razor-thin bands, so aggregate evaluation can
-  miss it entirely; persistence beats the 200M model there.
+## 2. What the model does learn
 
-## The probe
+### 2.1 A low-dimensional phase code, with distortions
 
-A pure tone is parameterized by band `b` (cycles per 32 samples), phase `φ`, amplitude `A`,
-and the per-patch phase advance `Δφ = 2πb (mod 2π)`. Integer `b` means `Δφ = 0`: the next
-patch is a copy of the current one. We probe 16 phases per band, context 512 (or the model's
-native context in the appendix), horizon 32. Metrics:
+The tokenizer is close to a clean 2-D phasor analyzer. Across the 299-band sweep, the
+held-out harmonic `R²` of the 32-phase family has median `0.996` and minimum `0.941`.
 
-- `r` — band-energy retention (phase-blind);
-- `k̂` — complex amplitude ratio (phase-aligned);
-- `Δk = |k̂ − 1|` — phase error included.
+The last layer is more interesting. It retains a low-dimensional phase code, and on many
+bands the phase order is preserved, but **not all rings are well learned**. The
+last-layer harmonic `R²` has median `0.959` but minimum `-1.033`; `b=7` is `0.252` while
+`b=8` is `0.995`. At some failures the phase family still has a well-defined order while
+the ring is visibly distorted; at others the angular map itself is broken.
 
-## The representation
+The right statement is therefore not "every band has a clean ring." It is:
 
-- **A 2-D ring per band.** For every band, the 16-phase family traces a circle in a 2-D plane
-  of the residual stream — at the tokenizer and after every block. The centred ring survives;
-  the origin-based “carrier collapse” of earlier drafts was a measurement artifact. What grows
-  mid-stack is a common offset, which the last block partly re-centres.
-- **A rank-2 readout plane per band.** The head is a pointwise residual MLP
-  (`out(silu(hidden(h))) + residual(h)`, no bias). In the small-signal regime the band-b
-  energy is `¼ hᵀQ_b h` with `Q_b = (MW)ᵀB(MW)`, exactly rank 2.
-  Its top eigenspace `R_b` is the plane the head reads; it is recoverable from the head weights
-  alone. `R_b` varies smoothly over frequency — the lattice structure is not in the readout.
-- **A trajectory-conditional transport.** Each working band's tokenizer ring is mapped onto
-  `R_b` by its own linear isomorphism `J_b`, but there is no shared linear map — not even among
-  working bands. For degenerate integer-b content, attention mixing is a mathematical no-op
-  (identical patches); the only nonlinearity is the FFN gate. For drifting content, attention
-  participates.
-- **The task's intrinsic geometry.** A pure-tone forecast is a circle map `S¹ → S¹`; the
-  minimal faithful representation of a circle under a linear readout is 2-D. The ring is the
-  network's minimal model of that topology. This is a task-derived argument, not a theorem
-  about SGD.
+> The model learns a useful low-dimensional phase code, but the code is distorted at a
+> subset of bands; a clean ring is not guaranteed.
 
-## Where it breaks
+### 2.2 Distortion and misalignment are different axes
 
-- **A quantitative alignment law.** Across 17 TimesFM bands, `r ≈ 1.38·cos(P₂₀, R_b) + 0.05·g`,
-  `R² = 0.891`; the controlled model gives `r ≈ 1.36·cos`, `R² = 0.958`. The geometry locates
-  the failure, it is not merely correlated with it.
-- **The ring is not the failure.** Working and failing bands both have rings; the difference is
-  whether the transport lands the ring on `R_b`. The deepest nulls additionally distort the
-  in-plane angular map, but that is a secondary axis.
-- **The failure axes are graded.** Plane routing (partials such as b=5/9/12/13), in-plane map
-  distortion (deep nulls), and amplitude calibration (b=12) are different ways the same
-  downstream mapping can fail. A fourth candidate axis measured out as a basis artifact.
-- **The model's own degenerate state is special.** At an unsupported integer, the fixed-point
-  state sits off the smooth drifting arc (a representational cusp), yet the head can still read
-  it; the failure is what the model's own trajectory produces, not a missing representation.
-  At a supported integer (b=4), the state follows the smooth drifting arc.
+Two failure modes must not be conflated:
 
-## Causal anchors (TimesFM)
+- **In-plane distortion.** The last-layer phase family is not a clean harmonic circle:
+  the angular map is warped, the radius varies with phase, or the code expands beyond
+  two dimensions. This mainly hurts **phase readout** (`arg(khat)`, `Δk`) and the
+  harmonic `R²`.
+- **Readout misalignment.** The last-layer ring plane `P20` is not the plane the head
+  reads, `R_b`. Energy is projected outside the head's rank-2 subspace. This mainly
+  hurts **energy retention** `r`.
 
-- **Re-embedding the ring onto `R_b`** at any stage ≥ 1 rescues the readout: `r 0.13 → 0.44–0.49`;
-  the tokenizer stage cannot be re-pointed, so the early blocks must do the rotation.
-- **Knockout** of a working band's plane alignment kills it: `1.02 → 0.005`.
-- **A deterministic per-patch phase advance** rescues a null (`0.13 → 0.67`, peaked at
-  `π/8–π/4` rad/patch). White noise at any SNR below dominance does nothing; at dominant SNR it
-  only destroys the tone. The failure is specific to coherently degenerate history.
-- **Dose–response**: the rescue threshold is graded with null depth; b=11 never flips, so plane
-  rotation alone cannot fix multi-component failures.
+The two can co-occur; a band can have a clean ring and still be misaligned, or a
+distorted ring that is still readable. The geometry is useful, but "the ring exists" is
+not sufficient for a good forecast.
 
-## The controlled model
+### 2.3 The tokenizer-to-last-layer map is band-specific
 
-The toy is the causal workhorse; the FM analysis is reverse-engineering.
+For each working band, a 2×2 linear map from tokenizer ring coordinates to last-layer
+ring coordinates fits well. But there is no shared linear map across bands: even among
+working bands, leave-one-band-out prediction is far worse than in-sample (20–50× in the
+earlier analysis). The map is trajectory-dependent and frequency-conditioned.
 
-- A minimal patch transformer (patch 32, context 512, 2–3 layers, SiLU MLP, configurable head)
-  trained on controlled pure-tone diets.
-- **Diet manipulations** flip the failure: a local drifting support pins the degenerate fixed
-  point (r ≈ 0.94–0.95) in a fully converged model; sparse integer-only diets leave it
-  unpinned. The earlier one-layer failures were capacity/underfit artifacts.
-- **The head nonlinearity** is configurable: the default is a residual SiLU head
-  (`out(silu(hidden(h))) + residual(h)`), matching the FM output block; `linear` is the
-  ablation. The open question is whether the nonlinear head reproduces the razor; if it does
-  not, that is a reported limitation, not a hidden assumption.
-- **Alternative explanations are tested, not assumed.** Data diet, capacity/optimization,
-  head nonlinearity, depth, and patch size are separate knobs in the toy. The paper does not
-  claim a data-side cause until those knobs separate it from the alternatives.
+Takeaway: the model does learn useful structure — a low-dimensional phase code and a
+band-specific transport — but the geometry is not uniformly clean. This sets up the
+central question: are these structures sufficient for the map?
 
-## Cross-model census (appendix)
+## 3. What the structure is not sufficient for
 
-The main claims stay on TimesFM + the controlled model. The appendix checks whether the
-phenomenon and the ring are model-specific.
+### 3.1 Phase is there; `Δ` is partial; the map is not
 
-- **Chronos-Bolt** (patch 16, T5 encoder-decoder): the centred phase family is a clean 2-D ring
-  at every band, working and failing (top-2 variance 0.946–0.981, s1/s2 1.01–1.12, angle
-  coherence 0.999–1.000). Encoder-side only.
-- **Timestral** (Mistral; patch 32; 209M, 24 blocks): the forecast-query (decoder) token is a
-  clean 2-D ring at every band; the late context token develops a large common offset. The
-  failure axis is phase **gain** — across integer bands, retention vs
-  `log(ring_radius / total_norm)` at decoder block 22 has Pearson **+0.928** (angle coherence
-  +0.465). The 5M model has a flatter profile and a weak gain axis.
-- **Toto / TimeFM / other open checkpoints**: census in progress. The expectation is that a
-  competent TSFM predicts a pure tone near-perfectly everywhere; any failure should follow the
-  model's own patch lattice / training recipe, not a universal frequency law.
+Probing the last-block state `P20` (TimesFM 2.5, bands `4,5,8,5.3`, advances
+`0,π/6,...,π`, 16 phases):
 
-## Scope and limitations
+| band | phase `R²` | advance cosine | target `R²` |
+|---|---:|---:|---:|
+| b4 | 0.999 | 0.745 | 0.619 |
+| b5 | 0.999 | 0.624 | **-0.106** |
+| b8 | 0.999 | 0.802 | 0.643 |
+| b5.3 | 1.000 | 0.433 | **-0.238** |
 
-- We study pure tones, not real-world series; the probe is deliberately minimal, not a
-  benchmark claim.
-- The FM training distribution is unobserved. Statements about the data side are inferences;
-  the causal evidence is in the controlled model.
-- The toy is small and does not yet reproduce the razor with a nonlinear head. The paper will
-  state which claims are established in the toy and which are FM-side observations.
-- We do not claim circuit-level localization, a formal memorization test, or a distance-based
-  novelty metric.
-- The blog-side frequency-bias synthesis lives in the parent project (`tsfm-freq-bias`); this
-  repository is the workshop paper.
+- The **current phase** is almost perfectly decodable from `P20`.
+- The **advance** is only partially decodable; the probe is leave-one-advance-out, so
+  this is not memorization of a seen `Δ`.
+- The **target coefficient** does not generalize to a held-out advance at `b=5` or
+  `b=5.3`; the map `Δ → next patch` is not linearly recoverable.
 
-## Repository layout
+This is the precise sense in which the internal mapping is broken: the state contains
+phase and partial advance information, but not a stable conditional map.
+
+### 3.2 The advance response is band-specific
+
+A broad sweep of 15 integer plus 16 half-integer bands against 12 advances shows that
+the model does not implement a single `Δ → output` function:
+
+- At `Δ=0`, the integer working bands are bright and the integer failures are dark.
+- Each failing band has its own preferred advance: `b5` peaks near `2π/3`, `b6` near
+  `5π/3`, `b10` near `π/6`, `b14` near `π/2`; no single advance rescues all bands.
+- Working bands `b4/b8` also lose retention at intermediate advances.
+- Natural off-grid tones and artificial phase-modulated contexts with the same `Δ`
+  can behave differently; the intra-patch frequency/leakage matters.
+
+The response is band-specific and non-monotonic. It is a learned phase-advance response,
+not a generic real-time estimate of `Δ` from context.
+
+### 3.3 The readout uses a rank-2 slice of a higher-dimensional code
+
+A full linear probe can decode the target coefficient from the 1280-dimensional `P20`
+state at every band, but this is an oracle. Capacity-controlled probes show:
+
+- working bands: two principal components suffice;
+- failing bands: two components are not enough, and four recover most of the target
+  (`PCA4 R² > 0.94`), with eight close to the full probe.
+
+The preserved phase code at failures is therefore roughly four-dimensional, while the
+head's small-signal readout is rank-2. The head sees only a slice. This is consistent
+with the misalignment axis and with many-to-one readout: different states can map to
+similar outputs, but the head does not have access to the full preserved code.
+
+### 3.4 Controlled evidence
+
+- A raw-waveform toy trained on the sparse diet `{4,8}` reproduces the pattern:
+  `b=4,8` forecast near-perfectly, `b=5,6,7` collapse (`r≈0.004`) while the last-layer
+  ring `R²` stays high (`0.85–0.96`). A rectangular-to-Hann input window does not rescue
+  the unsupported bands.
+- A transport-only DFT model (fixed analysis/synthesis, learnable transformer) solves the
+  copy task perfectly at every coupling strength. The failure is therefore not in the
+  transport alone; learned analysis/synthesis or coverage is involved.
+
+Takeaway: the model's structures are real and useful, but they are not sufficient for a
+stable conditional circle map. The failure is a map/generalization failure, not a
+missing representation.
+
+## 4. Implications
+
+- **Benchmark blindness.** The failure occupies a structured subset of an elementary
+  function class (specific bands and advances), not a generic OOD region. Aggregate
+  scores such as GIFT-Eval can be high while the conditional map is not learned.
+- **Local interpolation is not generalization.** The model works for seen bands and
+  advances, but its response is band-specific; the probes do not support a smooth map
+  to unseen frequencies. "Works on the benchmark" and "learned the map" are different
+  claims.
+- **Evaluate conditional-map competence.** A useful evaluation should probe state
+  readability and frequency extrapolation directly, not only average forecast error.
+- **This is a diagnosis, not a fix.** We do not propose a repair; the point is that the
+  gap is larger and more structured than a single bad frequency or a single bad
+  architecture choice.
+
+## 5. Scope and limitations
+
+- We study pure tones, not real-world series; the probe is deliberately minimal and is
+  not a benchmark claim.
+- The main FM evidence is TimesFM 2.5; the cross-model census is appendix material.
+- The probes are linear; a nonlinear probe could recover more, but the phase probe is
+  already near-perfect, so the target failure is not a generic capacity artifact.
+- The FM probe uses a direct forward pass; the deployed forecast applies internal revin.
+  The sufficient-statistics numbers should be replicated on the revin-aligned path.
+- The toy is small; it demonstrates the ring-present/readout-fail pattern, not a full
+  mechanism.
+- We do not claim circuit-level localization or a data-side causal explanation for the
+  FM's training distribution.
+
+## 6. Figures and experiment map
+
+| Slot | Claim | Experiments |
+|---|---|---|
+| Fig. 1 | Phenomenon: high benchmark scores, catastrophic pure-tone failure; conditional circle map schematic | E0 |
+| Fig. 2 | Geometry is there but distorted; distortion vs misalignment; band-specific map | E1 |
+| Fig. 3 | Map is not: sufficient statistics, band-specific advance, rank-2 readout | E2, E8, E3/E4 |
+| Table 1 | Summary of probe/toy evidence | E7, E8 |
+| Appendix | Full census, atlas, PM controls, probe capacity, readout geometry, spectral/DFT controls | E0–E8 |
+
+## 7. Repository layout
 
 - `README.md` — the paper skeleton (this document).
-- `.agents/PLAN.md` — the experiment design: contracts, controls, priorities.
 - `docs/README.md` — document inventory and status.
 - `docs/related_work_draft.md` — related-work survey.
 - `docs/interp_tools_review.md` — interpretability-tooling review.
 - `src/gap/` — the probe harness (`data.py`, `model.py`, `probe.py`, `utils.py`).
-- `experiments/` — numbered, one folder per experiment; figures reproducible with one command.
+- `experiments/` — numbered experiments; each subfolder has a README, Makefile, scripts,
+  outputs, and figures.
 
-## Roadmap (pre-submission, deadline 2026-11-20)
+## 8. Roadmap
 
-1. **Harness rewrite** — **core done**: `data.py`, `model.py`, `probe.py`, `utils.py`, and
-   tests. Still to add: the diet sampler and the ring/readout/transport probes.
-2. **Toy causal suite** — diet, per-patch advancement, nonlinear head, depth/capacity, causal
-   interventions. This is the main experiment set.
-3. **Cross-model census** — **done for TimesFM, Chronos-Bolt, Timestral**; same probe, same
-   metrics (`experiments/0_tsfm_failures/`). Toto/TimeFM skipped for environment reasons.
-4. **FM replication** — alignment law and causal anchors on TimesFM; re-run the key numbers
-   through the new harness.
-5. **Learning dynamics (optional)** — ring emergence and transport alignment over training;
-   strengthens “learned rule” vs “lookup”.
-6. **Writing** — sections 1–7; limitations and appendix.
+1. Consolidate E1/E2/E3/E4/E8 into the three main figures and one table.
+2. Replicate the sufficient-statistics probe on the revin-aligned forecast path.
+3. Add multi-seed robustness for the probe and toy numbers.
+4. Write the 4-page main text; move controls to the appendix.
+5. Cross-model appendix: TimesFM main, Chronos-Bolt/Timestral supporting.
