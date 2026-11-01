@@ -1,4 +1,4 @@
-# The Map Is Not the Geometry
+# Time Series Foundation Models Struggle on Circle Maps
 
 ### Frequency generalization gaps in time series foundation models
 
@@ -11,6 +11,18 @@ low-dimensional phase geometry, but the geometry is neither clean nor sufficient
 current phase is decodable, the phase advance is only partially decodable, and the
 `Δ → next patch` map does not generalize across frequencies. Competence is a small
 island. This is a generalization gap, not a capacity gap.
+
+## Status
+
+**Done**: E0 pure-tone census; E1 tokenizer/last-layer geometry; E2 broad advance sweep;
+E3 P20 probe with capacity controls; E4 readout-subspace/many-to-one analysis; E7
+sparse-diet raw toy; E8 sufficient-statistics probe. E5 (spectral sanity) and E6 (DFT
+transport-only control) are appendix controls.
+
+**Not done**: revin-aligned replication of E8; multi-seed robustness for E7/E8;
+consolidated main figures; cross-model sufficient-statistics appendix; final writing.
+
+**Exploratory, not in the paper**: the two-patch minimal-map experiment (E9).
 
 ## 1. The question
 
@@ -192,13 +204,13 @@ missing representation.
 
 ## 6. Figures and experiment map
 
-| Slot | Claim | Experiments |
-|---|---|---|
-| Fig. 1 | Phenomenon: high benchmark scores, catastrophic pure-tone failure; conditional circle map schematic | E0 |
-| Fig. 2 | Geometry is there but distorted; distortion vs misalignment; band-specific map | E1 |
-| Fig. 3 | Map is not: sufficient statistics, band-specific advance, rank-2 readout | E2, E8, E3/E4 |
-| Table 1 | Summary of probe/toy evidence | E7, E8 |
-| Appendix | Full census, atlas, PM controls, probe capacity, readout geometry, spectral/DFT controls | E0–E8 |
+| Slot | Claim | Experiments | Status |
+|---|---|---|---|
+| Fig. 1 | Phenomenon: high benchmark scores, catastrophic pure-tone failure; conditional circle map schematic | E0 | data done; assembly TODO |
+| Fig. 2 | Geometry is there but distorted; distortion vs misalignment; band-specific map | E1 | data done; consolidation TODO |
+| Fig. 3 | Map is not: sufficient statistics, band-specific advance, rank-2 readout | E2, E8, E3/E4 | data done; consolidation TODO |
+| Table 1 | Summary of probe/toy evidence | E7, E8 | data done; formatting TODO |
+| Appendix | Full census, atlas, PM controls, probe capacity, readout geometry, spectral/DFT controls | E0–E8 | mostly done; cross-model TODO |
 
 ## 7. Repository layout
 

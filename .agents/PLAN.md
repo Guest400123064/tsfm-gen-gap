@@ -1,227 +1,333 @@
-# PLAN — Time Series Foundation Models Generalize with Holes
+# PLAN — Time Series Foundation Models Struggle on Circle Maps
 
-**Status**: experiment design for the AI4TS @ AAAI-27 workshop paper (due 2026-11-20;
-4–7 pages + appendix, double-blind). This document replaces the earlier broad
-frequency-bias programme for the paper; the lab journal and the FM-side raw results remain in
-`../tsfm-freq-bias/experiments/`.
-
----
-
-## 0. The one question
-
-> When a time-series foundation model fails on a trivially simple pure-tone continuation, is
-> the failure explained by memorization (a lookup table over training patterns), or by a
-> rule-like mechanism whose input→readout mapping is not pinned?
-
-The paper answers: **not a lookup table**. The model learns a 2-D phase ring and a per-patch
-phase-advancement operation; the failure is downstream, in the token→readout transport/gain.
-The ultimate cause of the unpinned mapping is still open; the paper tests candidate causes
-causally in a controlled model rather than asserting a data-side story.
-
-**Explicit non-claim.** We do not use a distance-based novelty metric. No such metric is
-claimed to explain the failure. The causal evidence is interventional: diet, head, depth,
-capacity, and activation interventions in the toy.
+**Status**: experiment design and execution plan for the 4-page AI4TS @ AAAI-27 workshop
+paper (4 pages + optional appendix; double-blind). This document replaces the earlier
+"Generalize with Holes" plan. The lab journal and the raw FM runs remain in
+`../tsfm-freq-bias/experiments/`; this repository is the paper.
 
 ---
 
-## 1. What is established, and what is not
+## 0. Thesis and narrative
 
-### Established (with existing evidence)
+> **TSFMs learn useful low-dimensional phase geometry, but not a stable conditional
+> circle map.** The current phase is decodable; the phase advance is only partially
+> decodable; the `Δ → next patch` map does not generalize across frequencies. Competence
+> covers a small island of an elementary function class, while aggregate benchmarks such
+> as GIFT-Eval remain high.
 
-1. **The phenomenon is real and selective.** TimesFM 2.5 fails at integer cycles/patch
-   (b=5,6: r 0.14, 0.006) while off-grid neighbours work (b=5.3: r 0.99). The surviving set is
-   the dyadic patch-divisor set; the failure is razor-thin.
-2. **The representation is rule-like.** Every band's 16-phase family is a 2-D ring at the
-   tokenizer and through the stack; the head reads a rank-2 plane `R_b` per band, recoverable
-   from weights; the ring survives in working and failing bands.
-3. **The transport is trajectory-conditional.** Each working band has its own linear
-   isomorphism `J_b`; there is no shared linear map across bands. For degenerate integer-b
-   content, attention is a mathematical no-op and the FFN gate is the only nonlinearity.
-4. **The failure is located by geometry.** `r ≈ 1.38·cos(P₂₀, R_b) + 0.05·g`, `R² = 0.891`
-   across 17 TimesFM bands; the toy gives `r ≈ 1.36·cos`, `R² = 0.958`.
-5. **Causal anchors in the FM.** Re-embedding the ring onto `R_b` rescues (0.13 → 0.44–0.49);
-   plane knockout kills a working band (1.02 → 0.005); a deterministic phase advance rescues a
-   null (0.13 → 0.67); white noise does not.
-6. **Diet causality in the toy.** A local drifting diet pins the degenerate fixed point
-   (r ≈ 0.94–0.95) in a converged small model; sparse integer-only diets leave it unpinned.
-7. **Cross-architecture replication (appendix).** Chronos-Bolt and Timestral also carry 2-D
-   phase rings at working and failing bands. Timestral's failure is a decoder-token phase-gain
-   collapse (retention vs log ring-radius/total-norm, Pearson +0.928 at 209M).
+The paper is a **diagnosis**, not a fix. The earlier plan tried to locate and repair a
+frequency-specific bug. The current evidence says the gap is broader and more structural:
+the model can learn a reasonable manifold/phase code, but the internal mapping from
+context to the next phasor is not a stable function of frequency and advance.
 
-### Not established
+Three consequences:
 
-- The **ultimate cause** of the unpinned mapping. Candidate causes: data diet, optimization,
-  capacity, head nonlinearity, depth, patch size, normalization. The paper does not choose one
-  without a controlled test.
-- A validated **distance/novelty metric**. We deliberately do not introduce one.
-- The **razor in the toy**. The current linear head tolerates broken rings; the nonlinear-head
-  experiment is the missing causal link.
-- The FM's **training distribution**. Data-side statements about the FM are inferences; the
-  causal evidence is in the toy.
-- **Generality across all TSFMs**. The census is a replication, not a universal law.
+1. **Do not conflate geometry and map.** A clean ring is neither necessary nor sufficient
+   for a good forecast; distortion and readout misalignment are separate axes.
+2. **Do not conflate local interpolation with generalization.** The model can work on seen
+   bands/advances while failing on held-out frequencies.
+3. **Do not use aggregate benchmark scores as evidence of a learned rule.** The failure is
+   a structured subset of the function class, not generic OOD.
+
+**Explicit non-claim.** We do not propose a repair, a distance-based novelty metric, or a
+full circuit-level mechanism. The contribution is the gap and its measurement.
 
 ---
 
-## 2. Hypotheses and alternatives
+## 1. Claims and evidence status
 
-| ID | Hypothesis | What would support it | What would falsify it |
-|---|---|---|---|
-| H1 | The model learns a shared rule (ring + rotation + advancement), not a lookup table. | Ring at every band; linear angle map; off-grid continuation; held-out toy frequencies work. | Failing bands lack rings; performance tracks training-pattern identity only. |
-| H2 | The failure is downstream of the ring, in the token→readout mapping/gain. | Ring survives failing bands; alignment/gain predicts retention; re-embedding rescues. | Ring itself deforms before the readout in most failures. |
-| H3 | The data diet can pin/unpin the mapping. | Diet flips alignment and retention in the toy; local drifting diet pins the fixed point. | Diet changes do not move alignment/retention. |
-| H4 | Capacity/optimization, not diet, explains the holes. | Underfit/overfit controls; depth/width sweeps; convergence checks. | A converged model with the same diet still fails. |
-| H5 | The head nonlinearity amplifies a small mapping error into a razor. | Linear vs SiLU head ablation; SiLU reproduces the razor. | Both heads behave the same. |
-| H6 | Patch size / architecture sets the failure lattice. | Patch-size sweep in the toy; cross-model lattice follows patch size. | Failure lattice is invariant to patch size. |
-
-These are not mutually exclusive. The paper's job is to separate them, not to declare one.
-
----
-
-## 3. Experimental principles
-
-1. **Toy causal first, FM descriptive second.** Every causal claim must come from a controlled
-   manipulation; FM results motivate and replicate, they do not establish causation.
-2. **One variable at a time.** Diet, head, depth, width, patch size, and advancement are
-   separate knobs. No confounded sweeps.
-3. **Same metrics everywhere.** `r`, `k̂`, `Δk`; ring top-2 share, s1/s2, angle coherence;
-   readout-plane alignment; transport residual. The toy and FM use the same code path where
-   possible.
-4. **Convergence is a precondition.** Report variance explained / train loss; do not interpret
-   an underfit model's failure as a mechanism.
-5. **No distance-based novelty metric.** Do not add one post hoc. If one is ever introduced, it
-   must be validated independently before it appears in a claim.
-6. **Negative results are results.** If the nonlinear-head toy does not reproduce the razor,
-   report it and narrow the claim.
+| # | Claim | Evidence | Status | Paper slot |
+|---|---|---|---|---|
+| C1 | Pure-tone failure is selective and structured, not generic OOD | E0 census: TimesFM fails at b=5,6,7,9,10,11,13,14,15 but works at b=4,8 and off-grid 5.3/10.3 | done | Fig. 1 |
+| C2 | The model learns a low-dimensional phase code, but not all rings are clean | E1: tokenizer harmonic R² median 0.996; last-layer median 0.959, min -1.033; b7 0.252 vs b8 0.995 | done | Fig. 2 |
+| C3 | Distortion and readout misalignment are separable axes | E1/E4: harmonic R² / angular residual vs P20–R_b principal angles and energy in R_b | done | Fig. 2/3 |
+| C4 | Token→last mapping is band-specific; no shared linear transport | E1 per-band 2×2 fits; LOBO far worse than in-sample | done (old LOBO number to be re-checked) | Fig. 2 |
+| C5 | Phase is decodable; Δ is partial; target map is not generalizable | E8: phase R²≈1; Δ cosine 0.62–0.80 (b5.3 0.43); target R² b5 -0.106, b5.3 -0.238 | done | Fig. 3/Table 1 |
+| C6 | Advance response is band-specific and non-monotonic | E2 broad sweep 31 bands ×12 advances; preferred Δ varies by band; working bands also fragile | done | Fig. 3 |
+| C7 | Preserved code is ~4D while head readout is rank-2 | E3 capacity control: PCA2 enough on working bands; PCA4 >0.94 on failures; head small-signal rank 2 | done | Fig. 3/appendix |
+| C8 | Sparse frequency diet reproduces ring-present/readout-fail | E7: train {4,8}; b5/6/7 r≈0.004–0.009, ring R² 0.85–0.96; window α no rescue | done | Table 1/appendix |
+| C9 | Transport alone is not the failure | E6: DFT-input fixed-analysis/synthesis model solves copy at all α | done (null result) | appendix |
+| C10 | The phenomenon replicates across model families | E0: Chronos-Bolt, Timestral-209M census | done | appendix |
+| C11 | The sufficient-statistics conclusion survives the deployed revin path | U1 | **TODO** | Fig. 3 robustness |
+| C12 | Probe/toy patterns survive multiple seeds | U2 | **TODO** | appendix |
+| C13 | Cross-model sufficient-statistics probe | U4 | **TODO** | appendix |
+| C14 | Two-patch minimal map | E9 | exploratory; **not in paper** | — |
 
 ---
 
-## 4. Experiment contracts
+## 2. Experimental principles
 
-### E0 — Harness rewrite (week 1)
-
-Files: `src/gap/data.py`, `model.py`, `probe.py`, `utils.py`; `tests/`.
-
-- `data.py`: pure tone `(b, φ, A, k, n)`; per-patch advancement `Δφ`; diet sampler over
-  `(b, Δφ, A)`; mixture/noise only if needed; deterministic seeds.
-- `model.py`: toy SimTFM (patch 32, context 512, configurable depth 1–4, hidden 128–256,
-  4 heads, SiLU MLP, **configurable head: linear vs residual SiLU**); checkpoint save/load.
-- `probe.py`: retention, complex amplitude, ring census, readout plane inversion, transport
-  fit, intervention hooks.
-- `utils.py`: SVD/plane metrics, checkpoint I/O, plotting.
-- Tests: tone round-trip, retention edge cases, ring on synthetic circle, readout plane on a
-  synthetic rank-2 head, diet determinism, model forward shapes.
-
-**Exit criterion**: `pytest` green; a toy trained on a dense drifting diet reaches
-var_expl > 0.99; the new harness reproduces the P31 alignment law within noise.
-
-### E1 — Phenomenon census (FM; week 2)
-
-Models: TimesFM 2.5, Chronos-Bolt, Timestral 209M (5M size control), Toto, TimeFM/Moirai if
-available. Probe integer bands 1–16 + off-grid neighbours, 16 phases, native context where
-possible, horizon 32.
-
-Report per model: patch size, `r(b)`, surviving set, failure width, ring presence. This is a
-replication table, not a causal claim. Expected: a competent TSFM predicts a pure tone
-near-perfectly everywhere; failures follow the model's own patch lattice / recipe.
-
-**Status**: done for TimesFM 2.5 (ctx 512), Chronos-Bolt (ctx 512), and Timestral-209M
-(ctx 8192), integer bands 1–15, 16 phases. Outputs in `experiments/0_tsfm_failures/`.
-Toto/TimeFM skipped for environment reasons.
-
-### E2 — Representation (FM + toy; week 2)
-
-- Ring census: tokenizer + every block; top-2 share, s1/s2, angle coherence, radius, centre.
-- Readout plane `R_b`: weight-only inversion; smoothness over frequency.
-- Transport `J_b`: per-band fit; leave-one-band-out; attention no-op check for integer b.
-- Toy: same metrics; compare ring/readout/transport to the FM.
-
-**Exit criterion**: the ring/readout/transport story is reproduced in the new harness; no
-metric depends on the old ad-hoc scripts.
-
-### E3 — Generalization to off-grid / held-out frequencies (week 2)
-
-- FM: off-grid bands (5.1, 5.3, 5.5, 6.5, 10.3, 14.5), retention and advancement accuracy.
-- Toy: train on a diet that excludes a target frequency; test on it; compare to a diet that
-  includes it.
-- **This is the direct test of “lookup table vs rule”**: a lookup table should fail between
-  training points; a rule should continue off-grid.
-
-### E4 — Failure locus (week 2–3)
-
-- Alignment/gain vs retention: FM `cos(P₂₀, R_b)`; Timestral decoder-token gain; toy alignment.
-- Ring vs mapping: for each failing band, is the ring clean and the mapping wrong, or is the
-  ring itself deformed? Report both axes.
-- Interventions: re-embedding, plane knockout, phase advance, noise; toy equivalents.
-
-### E5 — Toy causal suite (week 3; main experiments)
-
-1. **Diet**: integer-only vs dense drifting vs mixed; measure ring, alignment, retention.
-2. **Advancement**: train with `Δφ=0` only, `Δφ≠0` only, mixed; test the degenerate slice.
-3. **Head**: linear vs residual SiLU; does the razor appear?
-4. **Depth/width**: 1–4 layers, 128–256 hidden; is the failure a capacity artifact?
-5. **Patch size**: 16 vs 32; does the surviving set follow the patch lattice?
-6. **Interventions**: re-embedding / knockout / phase advance in the toy.
-7. **Positive control**: a diet that explicitly covers the degenerate slice at the failing
-   frequency. If a converged model still fails, the data-side hypothesis is rejected.
-8. **Crossed controls**: diet × capacity (2×2) and diet × head (2×2), both converged, to
-   separate H3 (data) from H4 (capacity) and H5 (head nonlinearity).
-
-Each experiment: 2–3 seeds, convergence check, same metrics, report negative results.
-
-### E6 — Learning dynamics (optional, week 3–4)
-
-Checkpoint every 250 steps; measure ringness, angle linearity, readout alignment, retention.
-Question: does the rule form before the mapping? If the ring emerges early and alignment later,
-that supports “learned rule, not lookup”. If the ring is present at init, the claim weakens.
-
-### E7 — Writing and figures (week 4)
-
-- Main figures: phenomenon; ring at working vs failing band; alignment law; toy diet causal
-  flip; head ablation.
-- Appendix: cross-model census, Timestral gain, implementation details, negative results.
+1. **TimesFM main, cross-model appendix.** The 4-page paper does not claim universality
+   across all TSFMs; E0 is a replication table, not a law.
+2. **Same metrics everywhere.** `r`, `khat`, `Δk`; harmonic R², top-2 share, phase
+   coherence; principal angles, energy in `R_b`, PCA-k probe. No ad-hoc metric.
+3. **Separate the axes.** Report in-plane distortion and readout misalignment separately;
+   do not use "the ring exists" as evidence of success.
+4. **Respect the deployed path.** The FM probe must be replicated with internal revin
+   before the sufficient-statistics claim is final.
+5. **Convergence and seeds.** Toy claims require converged runs and ≥2 seeds; probes
+   report seed variability.
+6. **No fixing language.** PM, re-embedding, and window interventions are probes, not
+   proposed repairs.
+7. **Negative results are results.** E6 is a null result; report it.
 
 ---
 
-## 5. Paper outline (4–7 pages)
+## 3. Experiment inventory
 
-1. **Introduction** — the puzzle; the memorization reading; the answer; contributions.
-2. **The probe** — pure-tone next-patch prediction; metrics; models.
-3. **The failure is selective** — lattice razor vs off-grid; not generic OOD.
-4. **The rule** — ring, readout plane, phase advancement; evidence against lookup.
-5. **The hole** — ring survives; transport/gain fails; toy diet causality; interventions.
-6. **What kind of generalization?** — rule-like but not uniform; alternative explanations;
-   implications for evaluation.
-7. **Limitations** — no distance metric; FM data unobserved; toy scale; pure tones.
+### E0 — Pure-tone census (main hook)
 
-Appendix: cross-architecture census, Timestral gain, implementation, negative results.
+- Models: TimesFM 2.5 (ctx 512), Chronos-Bolt (ctx 512), Timestral-209M (ctx 8192).
+- Bands: integer 1–15 + off-grid 4.5, 5.3, 6.5, 10.3; 16 phases; horizon 32.
+- Metrics: `r`, `khat`, `Δk`; median over phases.
+- Outputs: `experiments/0_tsfm_failures/{outputs,figs}`.
+- Status: done.
+- Paper slot: Fig. 1a (TimesFM examples + census); full galleries appendix.
+
+### E1 — Tokenizer/last-layer geometry (main)
+
+- Bands: 299 bands `0.1..15`, step `0.05`; 32 phases; context 512; tokenizer and last
+  block.
+- Metrics: harmonic `R²`, top-2 share, ring radius, center/landmark path continuity,
+  adjacent-plane cosine, tokenizer-to-last plane cosine, carrier projection/coplanarity.
+- Outputs: `experiments/1_patch_embedding_geometry/{outputs,figs}`.
+- Status: done.
+- Paper slot: Fig. 2 (tokenizer vs last ring; distortion vs misalignment; band-specific
+  map); full atlas/continuity/power/coplanarity appendix.
+
+### E2 — Phase-advance sweep (main)
+
+- Conditions: PM, phase-locked non-integer, same-target PM, natural drift.
+- Broad sweep: 15 integer + 16 half-integer bands (`0.5..15.5`), 12 advances (`π/6`
+  steps), 8 phases; optional 16 phases for selected bands.
+- Metrics: `r`, `Δk`, `Δ_out = Δ_in + arg(khat)`, ring R², alignment.
+- Outputs: `experiments/2_pm_geometry/{outputs,figs}`.
+- Status: done.
+- Paper slot: Fig. 3a (broad heatmap); PM/lock/same-target/advance curves appendix.
+
+### E3 — P20 probe and capacity control (main)
+
+- Bands: 19 bands (integer 1–15 + 4.5, 5.3, 6.5, 10.3); 32 phases.
+- Probe: leave-one-phase-out ridge from P20 to the target 2-D Fourier coefficient;
+  full/PCA2/PCA4/PCA8/PCA16; shuffled-target control.
+- Metrics: held-out R², phase error, amplitude ratio.
+- Outputs: `experiments/3_p20_probe/{outputs,figs}`.
+- Status: done.
+- Paper slot: Fig. 3b/Table 1 (capacity-controlled probe; information present but
+  higher-dimensional); full probe/shuffled/PCA appendix.
+
+### E4 — Readout subspace and many-to-one (appendix/supporting)
+
+- Bands: 4,5,6,7,8,15; 16 phases.
+- Metrics: head Jacobian row space; principal angles between P20 and R_b; ring/PCA4
+  energy in R_b; null-space fraction of pure-vs-PM Δh; local row-space alignment.
+- Outputs: `experiments/4_readout_subspace/{outputs,figs}`.
+- Status: done.
+- Paper slot: one sentence/panel in Fig. 3; full Jacobian/null-space/principal-angle
+  details appendix.
+
+### E5 — Patched-tone spectral sanity (appendix)
+
+- 8192 samples; bands 4,5,5.3,6,8; 32-sample patches.
+- Metrics: integer-bin magnitude/phase; true-coefficient phase advance; leakage-bin beat.
+- Outputs: `experiments/5_spectral_sanity/{outputs,figs}`.
+- Status: done.
+- Paper slot: appendix motivation (integer single bin vs non-integer leakage beat).
+
+### E6 — DFT transport-only control (appendix)
+
+- Fixed DFT input, fixed inverse-DFT head; cross-bin coupling α = 0,0.1,0.2,0.3; bands
+  4–8; 1200 steps.
+- Result: `r≈1`, `dk≈0.001`, ring R²≈0.999 at all α; null result.
+- Outputs: `experiments/6_dft_coupling/{outputs,figs}`.
+- Status: done.
+- Paper slot: appendix attribution control: transport alone is not the failure.
+
+### E7 — Raw-waveform toy (main table/appendix)
+
+- `SimTFM`, hidden 64, 2 layers, patch 32, context 512, SiLU head.
+- Sparse diet: train `{4,8}`, test `4..8`; window α=0,0.5,1.0; 2000 steps.
+- Result: b4/b8 `r≈1`; b5/6/7 `r≈0.004–0.009`; ring R² 0.85–0.96; window no effect.
+- Outputs: `experiments/7_raw_leakage/{outputs,figs}`.
+- Status: sparse done; dense-diet control **TODO** (U5).
+- Paper slot: Table 1 / appendix.
+
+### E8 — Sufficient-statistics probe (main)
+
+- Bands: 4,5,8,5.3; advances 0,π/6,π/3,π/2,2π/3,π; 16 phases.
+- Probes: phase (LOO phase), Δ (leave-one-Δ-out), target coefficient
+  (leave-one-Δ-out); ridge.
+- Result: phase R²≈1; Δ cosine 0.62–0.80 (b5.3 0.43); target R² b4 0.619, b8 0.643,
+  b5 -0.106, b5.3 -0.238.
+- Outputs: `experiments/8_sufficient_stats/{outputs,figs}`.
+- Status: done (raw forward); revin-aligned replication **TODO** (U1); multi-seed
+  **TODO** (U2).
+- Paper slot: Fig. 3b/Table 1.
+
+### E9 — Two-patch minimal map (exploratory, not in paper)
+
+- Data: `b=1..15` step 0.5, `Δ=0..2π` step π/6, 8 phases; two-patch input, third-patch
+  target.
+- Models: GLU, 2-layer GLU, 2-token transformer, linear; factorized MLP frequency/phase
+  heads.
+- Result: GLU/GLU2 fail held-out bands; transformer interpolates Δ (~0.74) and local
+  pairs (~0.83) but not held-out bands (~0.3); factorized MLP local b MAE 0.06, held-out
+  band 0.8–1.5.
+- Outputs: `experiments/9_two_patch_map/`.
+- Status: exploratory; **not in current paper scope**. Keep local; do not cite in main
+  text.
 
 ---
 
-## 6. What we will not claim
+## 4. Unfinished experiments (TODO)
 
+### U1 — Revin-aligned sufficient-statistics probe (highest priority)
+
+**Why.** E8 captures P20 from a direct forward pass. The deployed TimesFM forecast applies
+internal revin to each patch and reverses it on the output. The sufficient-statistics
+numbers must be replicated on the actual path.
+
+**Protocol.**
+
+1. Use `model.forecast(horizon, contexts)` or `model.model.decode`; register a hook on
+   `stacked_xf[-1]` to capture the last-token state after revin.
+2. Same bands (`4,5,8,5.3`), advances (`0..π`, ≥6 values), phases (16).
+3. Same probes: phase, Δ, target; leave-one-Δ-out; ridge.
+4. Compare raw vs revin: phase R², Δ cosine, target R².
+5. Report whether the qualitative pattern (phase high, Δ partial, target negative at
+   b5/b5.3) survives.
+
+**Outputs.** `experiments/8_sufficient_stats/outputs/stats_revin.json`; a small table in
+the paper/appendix.
+
+**Success criterion.** The phase/Δ/target ordering is unchanged; if it changes, revise
+the claim and report both.
+
+### U2 — Multi-seed robustness
+
+- E8: seeds 0,1,2; same bands/advances/phases; report mean±std for phase R², Δ cosine,
+  target R².
+- E7: seeds 0,1,2; sparse diet `{4,8}`; window α=0,0.5,1.0; report `r` and ring R² at
+  b4–b8.
+- Convergence check: final train loss / variance explained; do not report underfit runs
+  as mechanism.
+
+**Outputs.** Updated JSON with `seed` arrays and a mean±std table.
+
+### U3 — Consolidated main figures and table
+
+No new inference; build from E0–E4/E8 outputs.
+
+- **Fig. 1** (2 panels): (a) TimesFM pure-tone examples/census (b5 vs b5.3 vs b7/b8);
+  (b) conditional circle-map schematic + sufficient statistics.
+- **Fig. 2** (2–3 panels): (a) tokenizer vs last-layer ring (working + failing);
+  (b) distortion vs misalignment scatter/table (harmonic R²/phase error vs alignment
+  `r`); (c) per-band map / LOBO residual.
+- **Fig. 3** (3 panels): (a) broad advance heatmap (subset of bands if needed);
+  (b) sufficient-statistics probe (phase/Δ/target); (c) capacity-controlled P20 probe
+  (full/PCA2/PCA4) and/or many-to-one null fraction.
+- **Table 1**: sparse-toy + probe summary, or experiment/claim matrix.
+
+### U4 — Cross-model sufficient-statistics appendix (optional)
+
+- Models: Chronos-Bolt (patch 16), Timestral-209M (patch 32).
+- Bands: representative working/failing per model; advances 0..π (≥6); 16 phases.
+- Probes: phase, Δ, target; same ridge protocol; adapt context/patch.
+- Expected: phase decodable; Δ partial; target map not generalizable. If a model differs,
+  report it as a scope limit, not a universal claim.
+
+**Outputs.** `experiments/8_sufficient_stats/` cross-model JSON or a new appendix script.
+
+### U5 — Dense-diet toy control (optional appendix)
+
+- Train `SimTFM` on all integer bands 1–15 (dense) vs sparse `{4,8}`; test 1–15.
+- Same window α=0; 2000–3000 steps; 2 seeds.
+- If dense removes the failure, the toy supports coverage; if not, the toy failure is
+  architectural/optimization. Report either.
+
+**Outputs.** `experiments/7_raw_leakage/` dense JSON/figure.
+
+### U6 — Writing
+
+- 4 pages + appendix; AAAI template; double-blind.
+- Page budget: intro 0.75; geometry 0.75; map 1.25; implications/limitations 0.75;
+  figures/references 0.5.
+- Title: *Time Series Foundation Models Struggle on Circle Maps*.
+- Abstract: 4 sentences (phenomenon, geometry, map, implication).
+- Limitations: pure tones, TimesFM main, linear probes, revin TODO, toy scale, no full
+  circuit, no data-side causal claim.
+
+---
+
+## 5. Appendix experiment list
+
+| Appendix item | Content | Settings / status |
+|---|---|---|
+| A1 | Full pure-tone census + galleries | E0; TimesFM/Bolt/Timestral; done |
+| A2 | Full ring atlas / continuity / power / coplanarity | E1; 299 bands, 32 phases; done |
+| A3 | PM / phase-locked / same-target / advance curves | E2; 31 bands ×12 advances + selected curves; done |
+| A4 | Full P20 probe / shuffled / PCA-k | E3; 19 bands; done |
+| A5 | Readout Jacobian / principal angles / many-to-one | E4; bands 4,5,6,7,8,15; done |
+| A6 | Spectral sanity: integer bin vs leakage beat | E5; 8192 samples; done |
+| A7 | DFT transport-only control | E6; α sweep; null result; done |
+| A8 | Raw toy: sparse + dense diet | E7; sparse done; dense TODO |
+| A9 | Cross-model sufficient statistics | U4; optional/TODO |
+| A10 | Revin vs raw forward | U1; TODO |
+
+---
+
+## 6. Metrics and protocols
+
+- **Forecast metrics.** `r = |z(pred)|²/|z(true)|²` (phase-blind); `khat = z(pred)/z(true)`;
+  `Δk = |khat-1|`. Median over phases.
+- **Ring metrics.** Harmonic fit from phases `0,π/2,π`; held-out `R²`; top-2 share;
+  radius; phase coherence; in-plane angular residual.
+- **Misalignment metrics.** Principal cosines between P20 and `R_b`; ring/PCA4 variance
+  captured by `R_b`; many-to-one null fraction (head Jacobian row space).
+- **Probe protocol.** Ridge; leave-one-phase-out for phase; leave-one-Δ-out for Δ/target;
+  standardize on train; alpha by inner LOO; shuffled-target control.
+- **Protocol constants.** Patch 32; context 512 (FM native context in appendix);
+  horizon 32; 16 or 32 phases; fixed seeds.
+- **Revin.** FM sufficient-statistics claims must be replicated with the deployed revin
+  path; raw-forward results are a caveat until U1 is done.
+
+---
+
+## 7. Paper outline (4 pages)
+
+1. **Introduction** — GIFT-Eval vs pure-tone failure; conditional circle map; the gap;
+   contributions.
+2. **What the model does learn** — tokenizer ring; last-layer phase code with distortion;
+   distortion vs misalignment; band-specific map.
+3. **What the structure is not sufficient for** — phase/Δ/target probes; band-specific
+   advance; rank-2 readout vs ~4D code; toy/DFT controls.
+4. **Implications** — benchmark blindness; local interpolation vs frequency
+   generalization; evaluation of conditional-map competence; limitations.
+
+Figures: Fig. 1 phenomenon/schematic; Fig. 2 geometry; Fig. 3 map; Table 1 summary.
+
+---
+
+## 8. Non-claims and risks
+
+- No "all TSFMs"; TimesFM main + cross-model appendix.
+- No full circuit localization; no formal memorization test.
 - No distance-based novelty metric.
-- No “the FM's training data caused this” without the toy intervention.
-- No circuit-level localization.
-- No universal law across all TSFMs; the census is a replication.
-- No claim that the model generalizes uniformly; the holes are part of the result.
-- No real-data intervention in this paper; the blog/lab covers that separately.
+- No data-side causal claim from the FM alone; the toy is the controlled evidence.
+- No claim that the model has no circle map; the claim is **no stable, general
+  conditional map**.
+- Risk: revin may change the probe numbers; if so, report both and narrow the claim.
+- Risk: linear probes may understate information; phase probe is near-perfect, so target
+  failure is not a generic capacity artifact.
+- Risk: toy scale; the toy demonstrates the pattern, not the full mechanism.
 
 ---
 
-## 7. Timeline (4 weeks)
+## 9. Order of work
 
-| Week | Work |
-|---|---|
-| 1 | E0 harness rewrite + tests; reproduce P31 alignment law |
-| 2 | E1 census, E2 representation, E3 off-grid |
-| 3 | E5 toy causal suite; E4 failure locus; E6 if time |
-| 4 | E7 writing, figures, appendix, anonymous release |
-
----
-
-## 8. Naming
-
-- Repository: `tsfm-gen-gap`
-- Python package: `gap`
-- Paper title: *Time Series Foundation Models Generalize with Holes*
-- Anonymous commit identity for the paper repo: `tsfm-gen-gap <anonymous@example.invalid>`
+1. **U1 revin-aligned E8** — protects the main claim.
+2. **U2 multi-seed** — protects E7/E8.
+3. **U3 consolidate figures/table** — no new inference.
+4. **U6 write 4-page draft** — use current numbers; mark U1/U2 as robustness.
+5. **U4/U5 optional appendix** — only if time and space.
+6. Final: pre-commit, pytest, anonymous release.
