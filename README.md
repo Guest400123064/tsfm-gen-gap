@@ -19,7 +19,13 @@ E3 P20 probe with capacity controls; E4 readout-subspace/many-to-one analysis; E
 sparse-diet raw toy; E8 sufficient-statistics probe. E5 (spectral sanity) and E6 (DFT
 transport-only control) are appendix controls.
 
-**Not done**: revin-aligned replication of E8; multi-seed robustness for E7/E8;
+**First run (inconclusive)**: E10 probe-based predictor. A linear probe decodes the last
+phase and advance from P20 and synthesizes the next patch. `r` is phase-blind (all 1.0),
+so `dk` is the relevant metric; the probe does not uniformly beat the model
+(`b5: 0.82 vs 0.41`; `b8: 0.43 vs 0.92`). A better (amplitude-aware / nonlinear /
+shared) probe is needed before this supports a strong sufficiency claim.
+
+**Not done**: improve E10; revin-aligned replication of E8/E10; multi-seed robustness;
 consolidated main figures; cross-model sufficient-statistics appendix; final writing.
 
 **Exploratory, not in the paper**: the two-patch minimal-map experiment (E9).
@@ -51,28 +57,37 @@ The sufficient statistics for the next patch are `(b, φ_T, Δ)`; two consecutiv
 identify them in principle. A model that learns this family should produce the next patch
 from context, not memorize a finite set of `(b, Δ)` pairs.
 
-### 1.2 The failure is broad and structured
+### 1.2 Pure-tone continuation fails
 
 TimesFM 2.5 scores highly on GIFT-Eval yet fails on pure-tone continuation at
 `b=5,6,7,9,10,11,13,14,15`, while `b=4,8` and nearby off-grid `b=5.3,10.3` work. The
 failure is not a simple high-frequency effect: `b=8` works and `b=7` fails; `b=5.3`
 works and `b=5` fails.
 
-The working set is not safe either. `b=4` continues almost perfectly (`r≈1.01`), but
+### 1.3 Working bands are not safe
+
+The working set is not a safe island. `b=4` continues almost perfectly (`r≈1.01`), but
 when we add a non-trivial per-patch phase advance (`Δ=π/4`), it degrades
 (`r≈0.68`, alignment `0.72→0.33`, plane cosine `0.25`). This is a controlled,
 information-sufficient shift: the context still contains the phase and the advance. It
-is partly OOD, but the point is that a foundation model with sufficient context should
-perform the simplest induction; a small transformer trained on this task should be able
-to. We use this as a stress test, not as a claim that all OOD must work.
+is partly OOD, but a foundation model with sufficient context should perform the
+simplest induction; a small transformer trained on this task should be able to.
 
-**Toy-model slot (appendix).** Train `SimTFM` on next-patch prediction over this family
-and test held-out frequencies/advances; the sparse-diet toy already reproduces the
-"ring present, readout fails" pattern (E7). The full generalization grid is appendix
-material.
+A broad sweep of 15 integer plus 16 half-integer bands against 12 advances shows the
+failure is broad and structured, not a single bad band:
 
-The stress test says the failure is not a property of a single bad frequency; it is in
-how the model uses the context. That motivates looking inside the model.
+- each failing band has its own preferred advance (`b5≈2π/3`, `b6≈5π/3`, `b10≈π/6`,
+  `b14≈π/2`); no single advance rescues all bands;
+- working bands `b4/b8` also lose retention at intermediate advances;
+- natural off-grid tones and artificial phase-modulated contexts with the same `Δ` can
+  behave differently.
+
+The behavioral conclusion is: the model does not implement a single stable `Δ → output`
+function. We use this as a stress test, not as a claim that all OOD must work.
+
+**Toy-model slot (appendix).** `SimTFM` trained on next-patch prediction over this family
+reproduces the "ring present, readout fails" pattern (E7); the full grid is appendix
+material. It does not carry the main claim.
 
 ## 2. Anatomy: analyzer, transport, readout
 
@@ -104,7 +119,7 @@ cross-model census is appendix material.
 - **Transport**: each working band has its own 2×2 tokenizer→last map; there is no
   shared linear map across bands (leave-one-band-out is far worse than in-sample).
 
-### 2.3 Two geometry features correlate with error
+### 2.3 Two error-correlated geometry axes
 
 - **In-plane distortion.** The last-layer phase family is not a clean harmonic circle:
   the angular map is warped, the radius varies with phase, or the code expands beyond
@@ -115,8 +130,16 @@ cross-model census is appendix material.
 
 These are separate axes; a band can have a clean ring and still be misaligned, or a
 distorted ring that remains readable. The geometry is useful, but "the ring exists" is
-not sufficient for a good forecast. The next question is whether the information needed
-for the map is present in the state at all.
+not sufficient for a good forecast.
+
+### 2.4 The head reads a rank-2 slice
+
+The head's small-signal readout is rank 2 (the `R_b` plane), and different states can
+reach the same output (many-to-one). This is the anatomy of the readout bottleneck;
+Section 3.2 quantifies how much of the preserved code the head can see.
+
+The next question is whether the information needed for the map is present in the state
+at all.
 
 ## 3. Probing the information
 
@@ -142,7 +165,7 @@ The collapse is therefore **not informational in the simple sense**: the state c
 phase and partial advance information. But representation alone is not enough: the
 conditional map is not a stable, generalizable function.
 
-### 3.2 The readout uses a rank-2 slice of a higher-dimensional code
+### 3.2 The full probe is an oracle; the head uses a slice
 
 A full linear probe decodes the target coefficient from the 1280-dimensional `P20` at
 every band, but this is an oracle. Capacity-controlled probes show:
@@ -155,32 +178,34 @@ The preserved code at failures is roughly four-dimensional, while the head's
 small-signal readout is rank-2. The head sees only a slice. This is consistent with
 many-to-one readout and with the misalignment axis.
 
-### 3.3 The advance response is band-specific
+### 3.3 Can decoded statistics drive a predictor?
 
-A broad sweep of 15 integer plus 16 half-integer bands against 12 advances shows that
-the model does not implement a single `Δ → output` function:
+The strongest information-preservation test is constructive. Train separate probes to
+decode the sufficient statistics from `P20`:
 
-- At `Δ=0`, integer working bands are bright and integer failures are dark.
-- Each failing band has its own preferred advance (`b5≈2π/3`, `b6≈5π/3`, `b10≈π/6`,
-  `b14≈π/2`); no single advance rescues all bands.
-- Working bands `b4/b8` also lose retention at intermediate advances.
-- Natural off-grid tones and artificial phase-modulated contexts with the same `Δ` can
-  behave differently; intra-patch frequency/leakage matters.
+```text
+b_hat, φ_hat_T, Δ_hat  =  probes(P20)
+x_hat(t) = sqrt(2) cos(2π b_hat t/32 + φ_hat_T + Δ_hat)
+```
 
-The response is band-specific and non-monotonic: a learned phase-advance response, not a
-generic real-time estimate of `Δ`.
+If this **probe-based predictor** forecasts the failing bands with high `r`/low `Δk`,
+then the information is present and sufficient for a predictor; the model's failure is
+not an information loss but a failure to learn/use the function. If the predictor also
+fails, the information is not sufficient or the probes cannot extract it.
 
-### 3.4 Controlled evidence
+The experiment is E10. A first linear version is **inconclusive**: `r` is phase-blind
+(all 1.0), so the relevant metric is `Δk`. The probe predictor's `Δk` is `0.40` (b4),
+`0.82` (b5), `0.43` (b8), `0.59` (b5.3), versus the model's `0.33`, `0.41`, `0.92`,
+`0.55`. It helps at b8 but is worse at b5; a better (amplitude-aware / nonlinear /
+shared) probe is needed before this supports a strong sufficiency claim. The probe is
+supervised and therefore an oracle readout; it tests sufficiency, not whether the
+model's own head could learn it.
 
-- A raw-waveform toy trained on the sparse diet `{4,8}` reproduces the pattern:
-  `b=4,8` forecast near-perfectly, `b=5,6,7` collapse (`r≈0.004`) while the last-layer
-  ring `R²` stays high (`0.85–0.96`). A rectangular-to-Hann input window does not rescue.
-- A transport-only DFT model (fixed analysis/synthesis, learnable transformer) solves the
-  copy task perfectly at every coupling strength. The failure is not in the transport
-  alone; learned analysis/synthesis or coverage is involved.
+### 3.4 Controls live in the appendix
 
-Takeaway: the information is present (phase) or partial (advance), but the map is not.
-The failure is a generalization/map failure, not a missing representation.
+The raw-waveform toy (E7), the DFT transport-only control (E6), and the spectral sanity
+check (E5) are appendix controls. They support the interpretation but do not carry the
+main claim.
 
 ## 4. What this means
 
@@ -214,11 +239,11 @@ The failure is a generalization/map failure, not a missing representation.
 
 | Slot | Claim | Experiments | Status |
 |---|---|---|---|
-| Fig. 1 | Formalization; high benchmark scores; pure-tone failure; working band under phase advance | E0, E2 | data done; assembly TODO |
-| Fig. 2 | Anatomy; geometry is useful but distorted; distortion vs misalignment; band-specific map | E1 | data done; consolidation TODO |
-| Fig. 3 | Probing: phase decodable, Δ partial, target map not generalizable; rank-2 readout | E2, E3/E4, E8 | data done; consolidation TODO |
-| Table 1 | Summary of probe/toy evidence | E7, E8 | data done; formatting TODO |
-| Appendix | Full census, atlas, PM controls, probe capacity, readout geometry, spectral/DFT controls | E0–E8 | mostly done; cross-model TODO |
+| Fig. 1 | Formalization; benchmark scores; pure-tone failure; working band under phase advance; broad advance map | E0, E2 | data done; assembly TODO |
+| Fig. 2 | Anatomy; tokenizer/last geometry; distortion vs misalignment; band-specific map; rank-2 readout | E1, E4 | data done; consolidation TODO |
+| Fig. 3 | Probing: phase/Δ/target; capacity control; probe-based predictor | E3, E8, E10 | E3/E8 done; E10 first run inconclusive |
+| Table 1 | Summary of probe/toy evidence | E8, E10 | E8 done; E10 first run |
+| Appendix | Full census, atlas, PM controls, probe capacity, readout geometry, spectral/DFT/toy controls | E0–E10 | mostly done; improve E10 |
 
 ## 7. Repository layout
 
@@ -232,10 +257,10 @@ The failure is a generalization/map failure, not a missing representation.
 
 ## 8. Roadmap
 
-1. Consolidate E1/E2/E3/E4/E8 into the three main figures and one table.
-2. Replicate the sufficient-statistics probe on the revin-aligned forecast path.
-3. Add multi-seed robustness for the probe and toy numbers.
-4. Verify the TimesFM 2.5 training objective and output-patch length in the anatomy
-   section.
-5. Write the 4-page main text; move controls to the appendix.
-6. Cross-model appendix: TimesFM main, Chronos-Bolt/Timestral supporting.
+1. Improve E10 probe-based predictor: amplitude-aware, nonlinear, and/or shared probes.
+2. Replicate E8/E10 on the revin-aligned forecast path.
+3. Add multi-seed robustness for E7/E8/E10.
+4. Consolidate E1/E2/E3/E4/E8/E10 into the three main figures and one table.
+5. Verify the TimesFM 2.5 training objective and output-patch length (U0).
+6. Write the 4-page main text; move controls to the appendix.
+7. Cross-model appendix: TimesFM main, Chronos-Bolt/Timestral supporting.

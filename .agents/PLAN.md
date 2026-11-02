@@ -74,18 +74,29 @@ full circuit-level mechanism. The contribution is the gap and its measurement.
 | C3 | Distortion and readout misalignment are separable axes | E1/E4: harmonic R² / angular residual vs P20–R_b principal angles and energy in R_b | done | Fig. 2/3 |
 | C4 | Token→last mapping is band-specific; no shared linear transport | E1 per-band 2×2 fits; LOBO far worse than in-sample | done (old LOBO number to be re-checked) | Fig. 2 |
 | C5 | Phase is decodable; Δ is partial; target map is not generalizable | E8: phase R²≈1; Δ cosine 0.62–0.80 (b5.3 0.43); target R² b5 -0.106, b5.3 -0.238 | done | Fig. 3/Table 1 |
-| C6 | Advance response is band-specific and non-monotonic | E2 broad sweep 31 bands ×12 advances; preferred Δ varies by band; working bands also fragile | done | Fig. 3 |
-| C6b | Working bands are not safe under a controlled phase advance | E2: b4 pure r≈1.01; PM4 r≈0.68; alignment 0.72→0.33; plane cos 0.25 | done | Fig. 1/§1 |
+| C6 | Advance response is band-specific and non-monotonic | E2 broad sweep 31 bands ×12 advances; preferred Δ varies by band; working bands also fragile | done | Fig. 1 (§1) |
+| C6b | Working bands are not safe under a controlled phase advance | E2: b4 pure r≈1.01; PM4 r≈0.68; alignment 0.72→0.33; plane cos 0.25 | done | Fig. 1 (§1) |
 | C7 | Preserved code is ~4D while head readout is rank-2 | E3 capacity control: PCA2 enough on working bands; PCA4 >0.94 on failures; head small-signal rank 2 | done | Fig. 3/appendix |
 | C8 | Sparse frequency diet reproduces ring-present/readout-fail | E7: train {4,8}; b5/6/7 r≈0.004–0.009, ring R² 0.85–0.96; window α no rescue | done | Table 1/appendix |
 | C9 | Transport alone is not the failure | E6: DFT-input fixed-analysis/synthesis model solves copy at all α | done (null result) | appendix |
 | C10 | The phenomenon replicates across model families | E0: Chronos-Bolt, Timestral-209M census | done | appendix |
 | C15 | Analyzer → context/routing → readout is a shared structure | TimesFM, Chronos, TinyCast, Reverso | done (literature) | §2 |
 | C16 | TimesFM 2.5 is a standard patched decoder trained on next-patch prediction; exact output-patch length verified | model card: input patch 32, output patch 128; ICML 2024 decoder-only patched model | **TODO verify exact objective/length** | §2 |
+| C17 | Decoded sufficient statistics can drive a predictor | E10: phase+Δ probe Δk b4 0.40, b5 0.82, b8 0.43, b5.3 0.59 vs model 0.33/0.41/0.92/0.55 | first run inconclusive | Fig. 3 if improved |
 | C11 | The sufficient-statistics conclusion survives the deployed revin path | U1 | **TODO** | Fig. 3 robustness |
 | C12 | Probe/toy patterns survive multiple seeds | U2 | **TODO** | appendix |
 | C13 | Cross-model sufficient-statistics probe | U4 | **TODO** | appendix |
 | C14 | Two-patch minimal map | E9 | exploratory; **not in paper** | — |
+
+### Section ↔ experiment map
+
+| Paper section | Experiments |
+|---|---|
+| §1 Function class and the failure | E0 census, E2 advance sweep (behavioral) |
+| §2 Anatomy | E1 geometry, E4 readout/many-to-one |
+| §3 Probing | E3 capacity control, E8 sufficient statistics, E10 probe-based predictor |
+| §4 Discussion | none (E5/E6/E7 controls in appendix) |
+| Appendix | E0 full, E1 full, E2 PM/lock/same-target, E3 full, E4 full, E5 spectral, E6 DFT, E7 toy, E8 details, E10 details, E9 exploratory |
 
 ---
 
@@ -139,7 +150,7 @@ full circuit-level mechanism. The contribution is the gap and its measurement.
   plane cosine `0.25`.
 - Outputs: `experiments/2_pm_geometry/{outputs,figs}`.
 - Status: done.
-- Paper slot: Fig. 1 (working-band stress test) and Fig. 3a (broad heatmap);
+- Paper slot: Fig. 1 (§1: working-band stress test and broad heatmap);
   PM/lock/same-target/advance curves appendix.
 
 ### E3 — P20 probe and capacity control (main)
@@ -160,8 +171,8 @@ full circuit-level mechanism. The contribution is the gap and its measurement.
   energy in R_b; null-space fraction of pure-vs-PM Δh; local row-space alignment.
 - Outputs: `experiments/4_readout_subspace/{outputs,figs}`.
 - Status: done.
-- Paper slot: one sentence/panel in Fig. 3; full Jacobian/null-space/principal-angle
-  details appendix.
+- Paper slot: Fig. 2/§2 (distortion vs misalignment; rank-2 readout/many-to-one);
+  full Jacobian/null-space/principal-angle details appendix.
 
 ### E5 — Patched-tone spectral sanity (appendix)
 
@@ -200,6 +211,24 @@ full circuit-level mechanism. The contribution is the gap and its measurement.
 - Status: done (raw forward); revin-aligned replication **TODO** (U1); multi-seed
   **TODO** (U2).
 - Paper slot: Fig. 3b/Table 1.
+
+### E10 — Probe-based predictor (first run, inconclusive; main §3)
+
+- Goal: test whether decoded sufficient statistics are sufficient for forecasting.
+- Data: same grid as E8 (bands 4,5,8,5.3; advances 0..π; 16 phases); P20 states.
+- Probes: decode `b` (or per-band known), `φ_T`, `Δ`; ridge; leave-one-Δ-out.
+- Predictor: `x_hat(t)=sqrt(2) cos(2π b_hat t/32 + φ_T_hat + Δ_hat)`.
+- Compare: probe-based predictor vs model forecast; oracle true-stat predictor; P0 probe
+  as control.
+- First result: `r` is phase-blind (all 1.0); use `Δk`. Probe `Δk` = 0.40 (b4), 0.82
+  (b5), 0.43 (b8), 0.59 (b5.3); model `Δk` = 0.33, 0.41, 0.92, 0.55. The probe helps at
+  b8 but is worse at b5; not yet a strong sufficiency claim.
+- Next: amplitude-aware / nonlinear / shared probes; decode the target coefficient with
+  amplitude rather than phase+Δ separately.
+- Outputs: `experiments/10_probe_predictor/{outputs,figs}`.
+- Status: first run done; improve before main claim.
+- Paper slot: Fig. 3c/Table 1 if the improved probe works; otherwise appendix/negative
+  result.
 
 ### E9 — Two-patch minimal map (exploratory, not in paper)
 
@@ -358,8 +387,9 @@ No new inference; build from E0–E4/E8 outputs.
    patched and frequency-domain TSFMs; focus TimesFM 2.5; tokenizer ring; last-layer
    phase code with distortion; distortion vs misalignment; band-specific map.
 3. **Probing** — phase/Δ/target probes; phase decodable, Δ partial, target map not
-   generalizable; rank-2 readout vs ~4D code; toy/DFT controls; representation alone is
-   not sufficient.
+   generalizable; capacity control (rank-2 readout vs ~4D code); probe-based predictor
+   (decode statistics and synthesize). Toy/DFT controls move to appendix; representation
+   alone is not sufficient.
 4. **Implications** — benchmark blindness; local interpolation vs frequency
    generalization; open questions (no circuits, no cause of distortion/misalignment);
    limitations.
@@ -390,9 +420,11 @@ Table 1 summary.
 ## 9. Order of work
 
 1. **U0 verify TimesFM objective/length** — protects the anatomy paragraph.
-2. **U1 revin-aligned E8** — protects the main claim.
-3. **U2 multi-seed** — protects E7/E8.
-4. **U3 consolidate figures/table** — no new inference.
-5. **U6 write 4-page draft** — use current numbers; mark U1/U2 as robustness.
-6. **U4/U5 optional appendix** — only if time and space.
-7. Final: pre-commit, pytest, anonymous release.
+2. **Improve E10 probe-based predictor** — amplitude-aware/nonlinear/shared probe; this
+   is the strongest information-preservation test.
+3. **U1 revin-aligned E8/E10** — protects the main claim.
+4. **U2 multi-seed** — protects E7/E8/E10.
+5. **U3 consolidate figures/table** — no new inference.
+6. **U6 write 4-page draft** — use current numbers; mark U1/U2 as robustness.
+7. **U4/U5 optional appendix** — only if time and space.
+8. Final: pre-commit, pytest, anonymous release.
