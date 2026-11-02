@@ -11,18 +11,24 @@ paper (4 pages + optional appendix; double-blind). This document replaces the ea
 
 > **TSFMs learn useful low-dimensional phase geometry, but not a stable
 > context-conditioned rotation family.** The current phase is decodable; the phase
-> advance is only partially decodable; the `Δ → next patch` map does not generalize
+> advance is only partially decodable; the `Δ → next 32 samples` map does not generalize
 > across frequencies. Competence covers a small island of an elementary function class,
 > while aggregate benchmarks such as GIFT-Eval remain high.
 
 **Formalization (use this, not "circle map" without qualification).** Let `x_j ∈ R^k`,
 `k=32`, be the `j`-th input patch. For a pure tone,
-`x_j(τ)=A cos(2πbτ/k+φ_j)`, `φ_j=φ_0+jΔ`. The model predicts the next **patch**
-`x_{T+1} ∈ R^k` — horizon `k=32`, not one scalar. In phasor coordinates,
-`z_{T+1}=e^{iΔ}z_T`. The basic **continuation** case is `Δ=2πb (mod 2π)`; the general
-family allows `Δ` independent of `b`. This is a **context-conditioned rotation family**
-on a 2-D phasor with a `k`-sample waveform readout. "Circle map" is the phase-only
-reduction and is used as shorthand in the title.
+`x_j(τ)=A cos(2πbτ/k+φ_j)`, `φ_j=φ_0+jΔ`. We evaluate the next `h=32` samples
+`x_{T+1}[0:h]`, not one scalar. In phasor coordinates, the phase at the start of the
+target window is `z_{T+1}=e^{iΔ}z_T`. The basic **continuation** case is
+`Δ=2πb (mod 2π)`; the general family allows `Δ` independent of `b`. This is a
+**context-conditioned rotation family** on a 2-D phasor with an `h`-sample waveform
+readout. "Circle map" is the phase-only reduction and is used as shorthand in the title.
+
+**Horizon convention.** `h=32` is one TimesFM input-patch length. It is not TimesFM's
+native output patch: TimesFM 2.5 predicts a 128-step output patch (4 input patches), so
+the target is the first quarter of that output. Chronos-Bolt uses input patch 16 and a
+64-step output; Timestral uses input patch 32 and a 1,024-step output. Say "next 32
+samples", not "next patch", unless the model's native output patch is named.
 
 **Narrative order.**
 
@@ -32,9 +38,9 @@ reduction and is used as shorthand in the title.
    the OOD caveat, but argue that a foundation model with sufficient context should learn
    the simplest induction; a small transformer trained on the task should too.
 3. Anatomy: analyzer/tokenizer → context aggregation + routing/transport → readout head.
-   Cite TimesFM, Chronos, and frequency-domain forecasters such as TinyCast and Reverso.
-   Focus on TimesFM 2.5 (standard architecture, basic patch-level next-patch training;
-   verify the exact output-patch length).
+   Cite TimesFM, Chronos, and efficient forecasters such as TinyCast and Reverso. Focus
+   on TimesFM 2.5 (standard architecture; next-output-patch training, input patch 32,
+   output patch 128; our 32-sample target is the first quarter).
 4. Probing: are the sufficient statistics decodable? Phase is; Δ is partial; the target
    map does not generalize across held-out advances. The collapse is not purely
    informational, but representation alone is not sufficient.
@@ -68,7 +74,7 @@ full circuit-level mechanism. The contribution is the gap and its measurement.
 
 | # | Claim | Evidence | Status | Paper slot |
 |---|---|---|---|---|
-| C0 | The object is a context-conditioned rotation family, not a circle map; target is the next patch (`k=32`), continuation is the basic case | formalization in §0; `Δ=2πb` continuation, independent `Δ` in general | done (conceptual) | §1 |
+| C0 | The object is a context-conditioned rotation family, not a circle map; target is the next 32 samples (`h=32`), continuation is the basic case | formalization in §0; `Δ=2πb` continuation, independent `Δ` in general | done (conceptual) | §1 |
 | C1 | Pure-tone failure is selective and structured, not generic OOD | E0 census: TimesFM fails at b=5,6,7,9,10,11,13,14,15 but works at b=4,8 and off-grid 5.3/10.3 | done | Fig. 1 |
 | C2 | The model learns a low-dimensional phase code, but not all rings are clean | E1: tokenizer harmonic R² median 0.996; last-layer median 0.959, min -1.033; b7 0.252 vs b8 0.995 | done | Fig. 2 |
 | C3 | Distortion and readout misalignment are separable axes | E1/E4: harmonic R² / angular residual vs P20–R_b principal angles and energy in R_b | done | Fig. 2/3 |
@@ -81,7 +87,7 @@ full circuit-level mechanism. The contribution is the gap and its measurement.
 | C9 | Transport alone is not the failure | E6: DFT-input fixed-analysis/synthesis model solves copy at all α | done (null result) | appendix |
 | C10 | The phenomenon replicates across model families | E0: Chronos-Bolt, Timestral-209M census | done | appendix |
 | C15 | Analyzer → context/routing → readout is a shared structure | TimesFM, Chronos, TinyCast, Reverso | done (literature) | §2 |
-| C16 | TimesFM 2.5 is a standard patched decoder trained on next-patch prediction; exact output-patch length verified | model card: input patch 32, output patch 128; ICML 2024 decoder-only patched model | **TODO verify exact objective/length** | §2 |
+| C16 | TimesFM 2.5 is a standard patched decoder trained on next-output-patch prediction; input patch 32, output patch 128 | model card + code: 20 layers, d=1280, context 16,384; trained on next 128 steps, 4 input patches per output | done | §2 |
 | C17 | Decoded sufficient statistics can drive a predictor | E10: phase+Δ probe Δk b4 0.40, b5 0.82, b8 0.43, b5.3 0.59 vs model 0.33/0.41/0.92/0.55 | first run inconclusive | Fig. 3 if improved |
 | C11 | The sufficient-statistics conclusion survives the deployed revin path | U1 | **TODO** | Fig. 3 robustness |
 | C12 | Probe/toy patterns survive multiple seeds | U2 | **TODO** | appendix |
@@ -96,7 +102,7 @@ full circuit-level mechanism. The contribution is the gap and its measurement.
 | §2 Anatomy | E1 geometry, E4 readout/many-to-one |
 | §3 Probing | E3 capacity control, E8 sufficient statistics, E10 probe-based predictor |
 | §4 Discussion | none (E5/E6/E7 controls in appendix) |
-| Appendix | E0 full, E1 full, E2 PM/lock/same-target, E3 full, E4 full, E5 spectral, E6 DFT, E7 toy, E8 details, E10 details, E9 exploratory |
+| Appendix | E0 full, E1 full, E2 PM/lock/same-target, E3 full, E4 full, E5 spectral, E6 DFT, E7 toy, E8 details, E10 details, E9 exploratory, E11 aliasing control |
 
 ---
 
@@ -115,6 +121,62 @@ full circuit-level mechanism. The contribution is the gap and its measurement.
 6. **No fixing language.** PM, re-embedding, and window interventions are probes, not
    proposed repairs.
 7. **Negative results are results.** E6 is a null result; report it.
+
+### 2.1 Gaps from the literature/probing audit (refactor backlog)
+
+These are not new experiments yet; they are the controls to add when the experiment
+inventory is regrouped. "Type I" = could inflate our claim; "type II" = could deflate it.
+
+**E3 — P20 probe**
+
+- The full 1280-d probe is trivial: `p0` (tokenizer) already gives `R²=1.0`, and a
+  linear map from the last input patch can produce the target. Reframe E3 around the
+  p0-vs-P20 **capacity contrast**, not the full probe.
+- Add p0/P20 PCA2/PCA4 with PCA, scaling, and alpha fit inside each training fold
+  (current `pca_probe` fits PCA on all phases — leakage).
+- Within-band PCA; principal angles between per-band 2-PC subspaces; a shared probe with
+  a band one-hot.
+- Band-shuffle and phase-shuffle controls; a random smooth target matched in
+  dimensionality; report selectivity, not only `R²`.
+- Target-trained probe inside the same P20 subspace; if it succeeds, the null is a
+  transfer failure, not missing information.
+- One causal test: project out the probe's 2-PC/4-PC subspace and measure the forecast
+  change; or patch P20 across phases.
+
+**E8 — sufficient statistics**
+
+- State the generative model: non-zero `Δ` is a per-patch phase jump, not a pure tone.
+- Dense `Δ` grid (12–16 values); report leave-one-phase-out (interpolation) and
+  leave-one-`Δ`-out (extrapolation) separately.
+- Input-only / band-only / constant baselines; report phase error, complex `R²`, `Δk`,
+  not cosine alone.
+- Treat the target coefficient as a product feature `e^{i(φ+TΔ)}`; a negative linear
+  probe may mean "the product is not linearly available", not "the map is absent".
+- Target-trained probe; quadratic feature map or two-stage decode-then-rotate predictor.
+- One intervention: patch P20 across `Δ` and check whether the forecast follows.
+
+**E10 — probe-based predictor**
+
+- `r=1` by construction (true band and amplitude); drop it or label it as guaranteed.
+- Decode band and amplitude; compare true-stat, decoded-stat, model, and end-to-end ridge
+  predictors.
+- Compare against the head (splice P20) and against a phase-random baseline.
+- Report phase error and `Δk`; do not claim sufficiency from `r`.
+
+**E0/E1/E2 — framing**
+
+- Use `h=32` and the model-specific native output patch; do not call 32 a patch for
+  TimesFM.
+- Report the experimental context for Timestral (8,192) separately from its capability
+  (32,768).
+- Add the patch-aliasing control (E11, appendix) before claiming the lattice pattern is
+  not aliasing.
+
+**All experiments**
+
+- Pre-register the band set, PCA-k grid, and metric; report all bands; bootstrap CIs;
+  FDR-correct band-wise tests.
+- Multiple seeds for toy/probe claims; convergence, not just failure.
 
 ---
 
@@ -160,9 +222,10 @@ full circuit-level mechanism. The contribution is the gap and its measurement.
   full/PCA2/PCA4/PCA8/PCA16; shuffled-target control.
 - Metrics: held-out R², phase error, amplitude ratio.
 - Outputs: `experiments/3_p20_probe/{outputs,figs}`.
-- Status: done.
-- Paper slot: Fig. 3b/Table 1 (capacity-controlled probe; information present but
-  higher-dimensional); full probe/shuffled/PCA appendix.
+- Status: first run done; **refactor needed** (p0 baseline, train-fold PCA, within-band
+  PCA, band/phase shuffles; see §2.1).
+- Paper slot: Fig. 3b/Table 1 (p0 vs P20 capacity contrast; the full probe is an oracle,
+  not evidence of information survival).
 
 ### E4 — Readout subspace and many-to-one (appendix/supporting)
 
@@ -220,9 +283,9 @@ full circuit-level mechanism. The contribution is the gap and its measurement.
 - Predictor: `x_hat(t)=sqrt(2) cos(2π b_hat t/32 + φ_T_hat + Δ_hat)`.
 - Compare: probe-based predictor vs model forecast; oracle true-stat predictor; P0 probe
   as control.
-- First result: `r` is phase-blind (all 1.0); use `Δk`. Probe `Δk` = 0.40 (b4), 0.82
-  (b5), 0.43 (b8), 0.59 (b5.3); model `Δk` = 0.33, 0.41, 0.92, 0.55. The probe helps at
-  b8 but is worse at b5; not yet a strong sufficiency claim.
+- First result: `r=1` by construction (true band and amplitude); use `Δk`. Probe `Δk` =
+  0.40 (b4), 0.82 (b5), 0.43 (b8), 0.59 (b5.3); model `Δk` = 0.33, 0.41, 0.92, 0.55. The
+  probe helps at b8 but is worse at b5; not yet a strong sufficiency claim.
 - Next: amplitude-aware / nonlinear / shared probes; decode the target coefficient with
   amplitude rather than phase+Δ separately.
 - Outputs: `experiments/10_probe_predictor/{outputs,figs}`.
@@ -243,25 +306,31 @@ full circuit-level mechanism. The contribution is the gap and its measurement.
 - Status: exploratory; **not in current paper scope**. Keep local; do not cite in main
   text.
 
+### E11 — Patch-aliasing control (appendix)
+
+- Question: does a simple patch-aliasing model predict the observed band set?
+- Protocol: model the 32-sample input patch as a rectangular window with DFT leakage /
+  aliasing; predict which bands should fail; compare with the observed set
+  (`b=4,5,5.3,7,8,10.3,15`). Include a linear/DFT tokenizer + fixed readout as an
+  architecture control.
+- Metrics: exact band-set match; rank correlation / AUC of predicted vs observed
+  failure; sensitivity to the window and patch size.
+- Outputs: `experiments/11_aliasing/`.
+- Status: TODO; appendix only.
+- Paper slot: appendix control for the "this is just aliasing" objection (see
+  `docs/README.md` §3).
+
 ---
 
 ## 4. Unfinished experiments (TODO)
 
-### U0 — Verify TimesFM 2.5 training task and output patch length
+### U0 — TimesFM 2.5 training task and output patch (done)
 
-**Why.** The anatomy section claims a standard patched decoder trained on patch-level
-next-patch prediction, with input patch 32 and output patch 128. Verify before writing.
-
-**Protocol.**
-
-1. Check the model card (`google/timesfm-2.5-200m-pytorch`) and the ICML 2024 paper
-   (arXiv:2310.10688) for the pretraining objective.
-2. Check `timesfm_2p5_base.py`: `p`, `o`, `output_patch_len`, `max_horizon`.
-3. Record: input patch length, output patch length, context length, normalization,
-   training data mixture.
-4. Update README §2 with a citation and the exact numbers.
-
-**Output.** One paragraph in the paper; no experiment.
+Verified from the model card, `config.json`, and `timesfm_2p5_torch.py`: input patch
+32, output patch 128, 4 input patches per output, context 16,384; trained on next
+128-step output patches in parallel over patch positions. Our 32-sample target is the
+first quarter of the output patch. Chronos-Bolt: input 16, output 64; Timestral: input
+32, output 1,024, context 32,768. Citations are in `docs/README.md`.
 
 ### U1 — Revin-aligned sufficient-statistics probe (highest priority)
 
@@ -380,9 +449,10 @@ No new inference; build from E0–E4/E8 outputs.
 
 ## 7. Paper outline (4 pages)
 
-1. **Introduction** — formalize the context-conditioned rotation family (next patch,
-   `k=32`; continuation as the basic case); GIFT-Eval vs pure-tone failure; working
-   bands fail under a controlled phase advance; the gap; contributions.
+1. **Introduction** — formalize the context-conditioned rotation family (next 32
+   samples, `h=32`; TimesFM native output patch 128); continuation as the basic case;
+   GIFT-Eval vs pure-tone failure; working bands fail under a controlled phase advance;
+   the gap; contributions.
 2. **Anatomy** — analyzer/tokenizer → context aggregation/routing → readout; shared by
    patched and frequency-domain TSFMs; focus TimesFM 2.5; tokenizer ring; last-layer
    phase code with distortion; distortion vs misalignment; band-specific map.

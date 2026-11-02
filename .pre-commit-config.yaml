@@ -1,7 +1,7 @@
 default_stages: [pre-commit]
 fail_fast: false
 # AAAI template assets are vendored; do not reformat them.
-exclude: ^paper/
+exclude: ^docs/paper/
 
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks

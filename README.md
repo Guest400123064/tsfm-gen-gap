@@ -6,27 +6,29 @@
 anonymous during review).
 
 **TLDR**: Time series foundation models score highly on aggregate benchmarks, yet fail
-catastrophically on a basic next-patch prediction task. They learn useful low-dimensional
-phase geometry, but the geometry is neither clean nor sufficient: the current phase is
-decodable, the phase advance is only partially decodable, and the `Δ → next patch` map
-does not generalize across frequencies. Competence is a small island. This is a
-generalization gap, not a capacity gap.
+catastrophically on a basic pure-tone continuation task (next 32 samples). They learn
+useful low-dimensional phase geometry, but the geometry is neither clean nor sufficient:
+the current phase is decodable, the phase advance is only partially decodable, and the
+`Δ → next 32 samples` map does not generalize across frequencies. Competence is a small
+island. This is a generalization gap, not a capacity gap.
 
 ## Status
 
 **Done**: E0 pure-tone census; E1 tokenizer/last-layer geometry; E2 broad advance sweep;
-E3 P20 probe with capacity controls; E4 readout-subspace/many-to-one analysis; E7
-sparse-diet raw toy; E8 sufficient-statistics probe. E5 (spectral sanity) and E6 (DFT
-transport-only control) are appendix controls.
+E3 P20 probe with capacity controls (needs the control refactor in PLAN §2.1); E4
+readout-subspace/many-to-one analysis; E7 sparse-diet raw toy; E8 sufficient-statistics
+probe. E5 (spectral sanity) and E6 (DFT transport-only control) are appendix controls.
 
 **First run (inconclusive)**: E10 probe-based predictor. A linear probe decodes the last
-phase and advance from P20 and synthesizes the next patch. `r` is phase-blind (all 1.0),
-so `dk` is the relevant metric; the probe does not uniformly beat the model
-(`b5: 0.82 vs 0.41`; `b8: 0.43 vs 0.92`). A better (amplitude-aware / nonlinear /
-shared) probe is needed before this supports a strong sufficiency claim.
+phase and advance from P20 and synthesizes the next 32 samples. `r` is phase-blind (all
+1.0) by construction, so `dk` is the relevant metric; the probe does not uniformly beat
+the model (`b5: 0.82 vs 0.41`; `b8: 0.43 vs 0.92`). A better (amplitude-aware / nonlinear
+/ shared) probe is needed before this supports a strong sufficiency claim.
 
-**Not done**: improve E10; revin-aligned replication of E8/E10; multi-seed robustness;
-consolidated main figures; cross-model sufficient-statistics appendix; final writing.
+**Not done**: E3 control refactor (p0/P20 capacity, train-fold PCA, within-band PCA,
+band/phase shuffle); dense-`Δ` E8 and intervention; fair E10; revin-aligned replication
+of E8/E10; multi-seed robustness; aliasing control (E11, appendix); consolidated main
+figures; cross-model sufficient-statistics appendix; final writing.
 
 **Exploratory, not in the paper**: the two-patch minimal-map experiment (E9).
 
@@ -40,9 +42,9 @@ Let `x_j ∈ R^k`, `k=32`, be the `j`-th input patch. For a pure tone,
 x_j(τ) = A cos(2π b τ/k + φ_j),    φ_j = φ_0 + jΔ
 ```
 
-The model receives a context `X = (x_1, …, x_T)` and predicts the next **patch**
-`x_{T+1} ∈ R^k`, not a single scalar. In phasor coordinates `z_j = A e^{iφ_j}`, the
-target is
+The model receives a context `X = (x_1, …, x_T)`. We evaluate the next `h=32` samples
+`x_{T+1}[0:h]`, not a single scalar. In phasor coordinates `z_j = A e^{iφ_j}`, the phase
+at the start of the target window is
 
 ```text
 z_{T+1} = e^{iΔ} z_T.
@@ -50,12 +52,18 @@ z_{T+1} = e^{iΔ} z_T.
 
 The basic continuation case is `Δ = 2πb (mod 2π)`. The general family allows `Δ` to be
 independent of `b`; call it a **context-conditioned rotation family** on a 2-D phasor,
-with a `k`-sample waveform readout. "Circle map" is the phase-only reduction, not the
+with an `h`-sample waveform readout. "Circle map" is the phase-only reduction, not the
 full object.
 
-The sufficient statistics for the next patch are `(b, φ_T, Δ)`; two consecutive patches
-identify them in principle. A model that learns this family should produce the next patch
-from context, not memorize a finite set of `(b, Δ)` pairs.
+**Horizon convention.** `h=32` is one TimesFM input-patch length. It is not TimesFM's
+native output patch: TimesFM 2.5 predicts a 128-step output patch (4 input patches), so
+our target is the first quarter of that output. Chronos-Bolt uses input patch 16 and a
+64-step output; Timestral uses input patch 32 and a 1,024-step output. We therefore say
+"next 32 samples", not "next patch", unless we name the model's native output patch.
+
+The sufficient statistics for the next `h` samples are `(b, φ_T, Δ)`; two consecutive
+patches identify them in principle. A model that learns this family should produce the
+next `h` samples from context, not memorize a finite set of `(b, Δ)` pairs.
 
 ### 1.2 Pure-tone continuation fails
 
@@ -100,14 +108,13 @@ A forecasting model can be decomposed into:
 3. **Readout head**: latent → next waveform patch.
 
 This structure is shared by patched decoder TSFMs (TimesFM; Chronos) and by recent
-frequency-domain forecasters (e.g., TinyCast; Reverso). Citations to add in the draft:
-TimesFM (Das et al., 2024), Chronos (Ansari et al., 2024), TinyCast, Reverso. The paper
-focuses on **TimesFM 2.5**: a standard decoder-only patched transformer pretrained on
-GiftEvalPretrain, Wikimedia, Google Trends, and synthetic data. The model card/paper
-describe patch-level next-patch prediction with input patch 32 and output patch 128;
-verify the exact objective and output length before submission (U0). We need a fixed
-checkpoint because the readout-subspace analysis is defined by its head weights;
-cross-model census is appendix material.
+efficient forecasters (e.g., TinyCast; Reverso). The paper focuses on **TimesFM 2.5**: a
+standard decoder-only patched transformer pretrained on GiftEvalPretrain, Wikimedia,
+Google Trends, and synthetic data. It is trained on next-output-patch prediction with
+input patch 32 and output patch 128 (4 input patches per output); our 32-sample target is
+the first quarter of that output. We need a fixed checkpoint because the
+readout-subspace analysis is defined by its head weights; cross-model census is appendix
+material.
 
 ### 2.2 What the internal geometry looks like
 
@@ -159,7 +166,7 @@ phases):
 - The **advance** is only partially decodable; this is leave-one-advance-out, not
   memorization of a seen `Δ`.
 - The **target coefficient** does not generalize to a held-out advance at `b=5` or
-  `b=5.3`; the `Δ → next patch` map is not linearly recoverable.
+  `b=5.3`; the `Δ → next 32 samples` map is not linearly recoverable.
 
 The collapse is therefore **not informational in the simple sense**: the state contains
 phase and partial advance information. But representation alone is not enough: the
@@ -248,19 +255,24 @@ main claim.
 ## 7. Repository layout
 
 - `README.md` — the paper skeleton (this document).
-- `docs/README.md` — document inventory and status.
-- `docs/related_work_draft.md` — related-work survey.
-- `docs/interp_tools_review.md` — interpretability-tooling review.
+- `docs/README.md` — related work, positioning, and the contribution audit.
+- `docs/references.md` — full bibliography with links.
+- `docs/paper/` — AAAI-27 LaTeX source, style files, and figures.
 - `src/gap/` — the probe harness (`data.py`, `model.py`, `probe.py`, `utils.py`).
 - `experiments/` — numbered experiments; each subfolder has a README, Makefile, scripts,
   outputs, and figures.
 
 ## 8. Roadmap
 
-1. Improve E10 probe-based predictor: amplitude-aware, nonlinear, and/or shared probes.
-2. Replicate E8/E10 on the revin-aligned forecast path.
-3. Add multi-seed robustness for E7/E8/E10.
-4. Consolidate E1/E2/E3/E4/E8/E10 into the three main figures and one table.
-5. Verify the TimesFM 2.5 training objective and output-patch length (U0).
-6. Write the 4-page main text; move controls to the appendix.
-7. Cross-model appendix: TimesFM main, Chronos-Bolt/Timestral supporting.
+1. Refactor E3 controls: p0/P20 capacity, train-fold PCA, within-band PCA, band/phase
+   shuffles, target-trained probe, one causal projection.
+2. Refactor E8: dense-`Δ` grid, input-only/band-only baselines, leave-one-phase vs
+   leave-one-`Δ`, target-trained probe, one intervention.
+3. Improve E10: decode band and amplitude, compare to an end-to-end ridge and to the
+   head, report phase error/`Δk` rather than `r`.
+4. Replicate E8/E10 on the revin-aligned forecast path; add multi-seed robustness.
+5. Add the patch-aliasing control (E11, appendix) before claiming the lattice pattern is
+   not aliasing.
+6. Consolidate E1/E2/E3/E4/E8/E10 into the three main figures and one table.
+7. Write the 4-page main text; move controls to the appendix.
+8. Cross-model appendix: TimesFM main, Chronos-Bolt/Timestral supporting.
