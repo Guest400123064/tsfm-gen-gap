@@ -34,6 +34,22 @@ This is the anatomy claim: the tokenizer is a clean 2-D analyzer, but the last l
 does not preserve a clean ring, and the head's rank-2 row space is often far from the
 last-layer plane. Geometry is not sufficient for a forecast.
 
+## Figures
+
+![Geometry](figs/geometry.png)
+
+*Figure 1.1 — Harmonic ring fit on held-out phases for the tokenizer and the last block,
+plus top-2 variance share and adjacent-plane continuity. The tokenizer is a clean 2-D
+analyzer at all bands; the last layer preserves a ring at most bands but is sharply
+distorted at several integer bands (red).*
+
+![Readout](figs/readout.png)
+
+*Figure 1.2 — Alignment between the last-layer ring and the band-matched residual
+readout: principal cosines, ring energy in `R_b`, and local Jacobian alignment. b5/b6/b15
+are strongly misaligned; b4 has only ~52% ring energy in `R_b` yet forecasts perfectly,
+so alignment is not sufficient.*
+
 ## How to run
 
 ```bash

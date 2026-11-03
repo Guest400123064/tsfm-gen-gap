@@ -33,6 +33,25 @@ Cross-model `census.json`: Chronos-Bolt works at `{1,2,4,8}` and fails at
 b5 (`0.56`), b7 (`0.23`), b10 (`0.22`), b15 (`0.06`). The lattice is model-specific;
 the paper's main claim is TimesFM, and the cross-model table is appendix material.
 
+## Figures
+
+![Census](figs/census.png)
+
+*Figure 0.1 — Pure-tone retention across bands for TimesFM 2.5, Chronos-Bolt, and
+Timestral. The dashed line is the `r=0.5` failure threshold. TimesFM fails at
+`b=5,6,7,9,10,11,13,14,15` while b4/b8 and the off-grid b5.3/b10.3 work; the lattice is
+model-specific. Open grey markers mark `r<0.05`, where phase is weakly identified.*
+
+![Advance heatmap](figs/advance_heatmap.png)
+
+*Figure 0.2 — TimesFM retention over the full 31-band × 12-advance sweep. Each failing
+band has a different preferred `Δ`; no single advance rescues all bands.*
+
+![Advance curves](figs/advance_curves.png)
+
+*Figure 0.3 — Retention vs `Δ/π` for selected bands. Working b4/b8 also dip at
+intermediate advances, so `Δ=0` competence does not imply `Δ` robustness.*
+
 ## How to run
 
 ```bash

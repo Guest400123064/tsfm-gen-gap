@@ -30,6 +30,32 @@ encoder + SiLU residual head) trained on {4,8} gives `r≈1` at b4/b8 and
 `r≈0.001–0.009` at b5/6/7; last-layer ring `R²` stays 0.73–0.98. The toy also fails at
 held-out bands while its state admits a 2-D harmonic fit; we did not probe its readout.
 
+## Figures
+
+![Spectral](figs/spectral.png)
+
+*Figure 3.1 — Left: measured per-patch coefficient advance vs `2π·frac(b)`. Integer
+bands have zero advance; b=5.3 has `1.885` rad. Right: mean patch spectrum for b4
+(single bin) and b5.3 (leakage into neighboring bins).*
+
+![DFT](figs/dft.png)
+
+*Figure 3.2 — DFT-feature control: mean retention and ring `R²` across cross-bin
+coupling α. The task is easy in the diagonal DFT basis at every α; this is a consistency
+check, not a claim that TimesFM's transport is exonerated.*
+
+![Toy](figs/toy.png)
+
+*Figure 3.3 — SimTFM trained on bands {4,8} with a nonlinear GLU encoder and SiLU head.
+Held-out b5/6/7 fail despite a last-layer state that admits a 2-D harmonic fit; the toy
+has no readout probe, so this supports “ring present + failure,” not the full mechanism.*
+
+![Aliasing](figs/aliasing.png)
+
+*Figure 3.4 — Rectangular-window leakage proxy. It flags the fractional bands 5.3/10.3,
+which actually work, and gives zero for the failing integer bands; this proxy does not
+predict the observed failure set and does not rule out other aliasing mechanisms.*
+
 ## How to run
 
 ```bash
