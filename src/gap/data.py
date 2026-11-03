@@ -58,6 +58,94 @@ def circle_rule(omega: float, gamma: float) -> Callable[[np.ndarray], np.ndarray
     return rule
 
 
+def phase_grid(n_phase: int) -> np.ndarray:
+    """Uniform phases on ``[0, 2*pi)``."""
+    if n_phase <= 0:
+        raise ValueError("n_phase must be positive")
+    return 2 * np.pi * np.arange(n_phase) / n_phase
+
+
+def pure_tone_contexts(
+    bands: Sequence[float],
+    phases: np.ndarray,
+    context: int = 512,
+    horizon: int = 32,
+    k: int = DEFAULT_PERIOD,
+    amplitude: float = np.sqrt(2.0),
+) -> tuple[np.ndarray, np.ndarray, list[tuple[float, float]], np.ndarray]:
+    """Build pure-tone contexts and the next ``horizon`` samples.
+
+    The last input-patch phase is returned for landmark geometry. For an
+    integer ``b`` it equals ``phi``; for a fractional band it is shifted by
+    ``2*pi*b*(context-k)/k``.
+    """
+    if context <= 0 or context % k:
+        raise ValueError("context must be a positive multiple of k")
+    if horizon <= 0:
+        raise ValueError("horizon must be positive")
+    phases = np.asarray(phases, dtype=float)
+    u = np.arange(context + horizon)
+    x, y, keys, last_phases = [], [], [], []
+    for b in bands:
+        full = amplitude * np.cos(2 * np.pi * b * u[None, :] / k + phases[:, None])
+        x.append(full[:, :context])
+        y.append(full[:, context:])
+        keys.extend((float(b), float(phi)) for phi in phases)
+        last_phases.append(phases + 2 * np.pi * b * (context - k) / k)
+    return (
+        np.concatenate(x).astype(np.float32),
+        np.concatenate(y).astype(np.float32),
+        keys,
+        np.concatenate(last_phases),
+    )
+
+
+def phase_advance_contexts(
+    bands: Sequence[float],
+    deltas: Sequence[float],
+    phases: np.ndarray,
+    context: int = 512,
+    horizon: int = 32,
+    k: int = DEFAULT_PERIOD,
+    amplitude: float = np.sqrt(2.0),
+) -> tuple[np.ndarray, np.ndarray, list[tuple[float, float, float]], np.ndarray]:
+    """Build per-patch phase-advance contexts and the next ``horizon`` samples.
+
+    The input is ``cos(2*pi*b*tau/k + phi + j*delta)`` in patch ``j``; the target
+    starts at ``phi + T*delta``. Non-zero ``delta`` is a phase jump at patch
+    boundaries, not a pure tone.
+    """
+    if context <= 0 or context % k:
+        raise ValueError("context must be a positive multiple of k")
+    if horizon <= 0:
+        raise ValueError("horizon must be positive")
+    phases = np.asarray(phases, dtype=float)
+    n_patch = context // k
+    tau = np.arange(k)
+    x, y, keys, last_phases = [], [], [], []
+    for b in bands:
+        for delta in deltas:
+            patch_index = np.arange(n_patch)[:, None]
+            signal = amplitude * np.cos(
+                2 * np.pi * b * tau[None, :] / k
+                + phases[:, None, None]
+                + patch_index[None, :, :] * delta
+            )
+            x.append(signal.reshape(len(phases), -1))
+            target = amplitude * np.cos(
+                2 * np.pi * b * tau[None, :] / k + phases[:, None] + n_patch * delta
+            )
+            y.append(target)
+            keys.extend((float(b), float(delta), float(phi)) for phi in phases)
+            last_phases.append(phases + (n_patch - 1) * delta)
+    return (
+        np.concatenate(x).astype(np.float32),
+        np.concatenate(y).astype(np.float32),
+        keys,
+        np.concatenate(last_phases),
+    )
+
+
 def make_coeff_recurrence(
     bands: Sequence[float],
     rule: Callable[[np.ndarray], np.ndarray],

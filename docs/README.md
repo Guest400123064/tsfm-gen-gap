@@ -16,13 +16,15 @@ This is the single related-work document. The full bibliography is in
 
 ## 0. The claim in one paragraph
 
-TSFMs score highly on aggregate benchmarks, yet fail on the simplest continuation of a
-pure tone at a structured set of integer cycles per 32-sample input patch. The current
-phase is linearly decodable, the phase advance `Δ` is only partially decodable, and the
-`Δ → next 32 samples` map does not generalize to held-out `Δ`. The last-block state keeps
-a low-dimensional phase code, but some rings are distorted and the last-layer plane is
-misaligned with the head's rank-2 readout. Competence is a small island of an elementary
-function class; the failure is a generalization/readout gap, not a capacity gap.
+TimesFM 2.5 scores highly on aggregate benchmarks, yet fails on the simplest
+continuation of a pure tone at a structured set of integer cycles per 32-sample input
+patch. Phase is linearly decodable from the last-block state; `Δ` is above a
+constant-mean baseline only at some bands; the target coefficient is not recovered at
+`b=5/5.3` by this linear probe. The last-block state keeps a low-dimensional phase code
+at most bands, but some rings are distorted. The band-matched residual linearization is
+rank 2 by construction; its alignment with the ring co-varies with failure, but `b=4` is
+a counterexample to alignment being sufficient. The failure is not a simple
+information-loss gap, and not a 2-D capacity gap.
 
 **What we do not claim.** We do not claim that TSFMs fail on all synthetic data, that
 frequency shift has never been studied, that the model has no phase representation, or
@@ -304,11 +306,14 @@ isolate.
 **Audit of our probes**
 
 - **E3.** `p0` (tokenizer) already gives `R²=1.0`, and a full 1280-d P20 probe is
-  trivial. The real signal is the capacity contrast: p0 PCA2 = 1.0 at every band, while
-  P20 PCA2 drops to 0.96/0.73/0.68/0.41 at `b=5/6/7/15` and stays 1.0 at `b=4/8`. Reframe
-  E3 around this. The current `pca_probe` fits PCA on all phases (leakage); fit inside
-  training folds. Add within-band PCA, band/phase shuffles, a target-trained probe, and
-  one causal projection.
+  trivial. The real signal is the capacity/geometry contrast: p0 landmark/PCA2 = 1.0 at
+  every band. At P20, `b=5` is 2-D but misaligned (L .947, PCA2 .962, PCA4 .999, model
+  `r` .139); `b=7/9/10` have L .932/.973/.896 above PCA2 .702/.953/.699 (PCA2 is not the
+  ring plane at b7/b10); `b=6/11/15` need a 4-D code (PCA4 .981/.975/.942); `b=14` is
+  intermediate (PCA2 .909).
+  Reframe E3 around this, not “failing bands are 4-D”. Add four-landmark least-squares,
+  within-band PCA, band/phase shuffles, a target-trained probe, and one causal
+  projection.
 - **E8.** Non-zero `Δ` is a per-patch phase jump, not a pure tone; `Δ` and `b` are
   confounded in the continuation case. Leave-one-`Δ`-out with six values is
   extrapolation with 16 test samples; the target coefficient is a product feature
@@ -337,15 +342,17 @@ The full refactor checklist is in [`../.agents/PLAN.md`](../.agents/PLAN.md) §2
    `b=5,6,7,9,10,11,13,14,15` fail while `b=4,8` and off-grid `b=5.3,10.3` work; `b=7`
    fails while the higher `b=8` works. The pattern is non-monotone in frequency and is a
    designed stratum that GIFT-Eval does not contain.
-2. **Controlled phase-advance stress test.** Adding a non-trivial per-patch `Δ` degrades
-   working `b=4` (`r≈1.01→0.68`; alignment 0.72→0.33; plane cosine 0.25). The model does
-   not implement a stable context-conditioned rotation; the failure is not one bad
-   frequency.
-3. **Anatomy separating geometry from map.** The last-block state keeps a low-dimensional
-   phase code; rings can be distorted; the last-layer plane is misaligned with the head's
-   rank-2 readout; phase is decodable, `Δ` partial, the target map not linearly
-   recoverable. The tokenizer has a clean 2-D code; the last layer degrades the 2-PC
-   readout on failing bands.
+2. **Controlled phase-advance stress test.** Adding a per-patch `Δ=π/3` degrades working
+   `b=4` (`r≈1.017→0.663`); `b=8` also dips (`0.997→0.265` at `2π/3`). The response is
+   band-specific and non-monotone; the failure is not one bad frequency. The stimulus is
+   a patch-boundary phase jump, hence OOD relative to continuous series.
+3. **Anatomy separating geometry from a simple information-loss story.** The last-block
+   state keeps a phase code at most bands; some rings are distorted; the band-matched
+   residual linearization is rank 2 by construction and its alignment co-varies with
+   failure. Phase is linearly decodable; `Δ` is weak at some bands; the target map is not
+   recovered at `b=5/5.3` by this probe. The tokenizer has a clean 2-D code; at `b=5` the
+   2-D code is present but the head/readout fails; at `b=6/11/15` the 2-D ring plane is
+   insufficient.
 
 **What is not new.** TSFMs fail on synthetic periodic/simple tasks (2501.00889,
 2610.02058, 2409.10840, 2502.06037, 2608.14106); spectral shift/frequency OOD

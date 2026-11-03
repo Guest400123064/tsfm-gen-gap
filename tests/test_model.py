@@ -54,6 +54,12 @@ def test_default_head_is_nonlinear():
     assert isinstance(model.head, ResidualHead)
 
 
+def test_default_encoder_is_nonlinear():
+    model = make_model()
+    assert model.encoder.use_glu is True
+    assert hasattr(model.encoder, "ff")
+
+
 def test_linear_head_ablation():
     model = make_model(head_type="linear")
     assert isinstance(model.head, nn.Linear)

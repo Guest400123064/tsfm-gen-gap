@@ -1,0 +1,66 @@
+{
+  "design": {
+    "patch": 32,
+    "note": "rectangular-window DFT leakage; a naive aliasing predictor",
+    "bands": [
+      4,
+      5,
+      5.3,
+      6,
+      7,
+      8,
+      10.3,
+      15
+    ]
+  },
+  "bands": {
+    "4": {
+      "b": 4,
+      "fractional_part": 0,
+      "leakage": 0.0,
+      "predicted_failure": false
+    },
+    "5": {
+      "b": 5,
+      "fractional_part": 0,
+      "leakage": 0.0,
+      "predicted_failure": false
+    },
+    "5.3": {
+      "b": 5.3,
+      "fractional_part": 0.2999999999999998,
+      "leakage": 0.24867260958754978,
+      "predicted_failure": true
+    },
+    "6": {
+      "b": 6,
+      "fractional_part": 0,
+      "leakage": 0.0,
+      "predicted_failure": false
+    },
+    "7": {
+      "b": 7,
+      "fractional_part": 0,
+      "leakage": 0.0,
+      "predicted_failure": false
+    },
+    "8": {
+      "b": 8,
+      "fractional_part": 0,
+      "leakage": 0.0,
+      "predicted_failure": false
+    },
+    "10.3": {
+      "b": 10.3,
+      "fractional_part": 0.3000000000000007,
+      "leakage": 0.24122821387847293,
+      "predicted_failure": true
+    },
+    "15": {
+      "b": 15,
+      "fractional_part": 0,
+      "leakage": 0.0,
+      "predicted_failure": false
+    }
+  }
+}

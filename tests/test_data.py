@@ -108,3 +108,33 @@ def test_make_coeff_recurrence_rejects_invalid_input(kwargs):
         data.make_coeff_recurrence(
             kwargs["bands"], data.circle_rule(0, 0), kwargs["powers"], 2, kwargs["ctx"]
         )
+
+
+def test_pure_tone_contexts_shapes_and_phase():
+    phases = data.phase_grid(8)
+    x, y, keys, last_phases = data.pure_tone_contexts(
+        [4.0, 5.0], phases, context=64, horizon=32
+    )
+    assert x.shape == (16, 64)
+    assert y.shape == (16, 32)
+    assert len(keys) == len(last_phases) == 16
+    np.testing.assert_allclose(
+        np.exp(1j * last_phases[:8]), np.exp(1j * phases), atol=1e-12
+    )
+    tau = np.arange(32)
+    expected = np.sqrt(2) * np.cos(
+        2 * np.pi * 4.0 * tau[None, :] / 32 + phases[:, None]
+    )
+    np.testing.assert_allclose(y[:8], expected, atol=1e-12)
+
+
+def test_phase_advance_contexts_are_continuous_at_patch_boundaries():
+    phases = np.array([0.0])
+    x, y, keys, last_phases = data.phase_advance_contexts(
+        [4.0], [0.0], phases, context=64, horizon=32
+    )
+    assert x.shape == (1, 64)
+    assert y.shape == (1, 32)
+    assert keys == [(4.0, 0.0, 0.0)]
+    np.testing.assert_allclose(last_phases, [0.0], atol=1e-12)
+    np.testing.assert_allclose(x[0], data.tone(64, 4.0, np.sqrt(2)), atol=1e-12)

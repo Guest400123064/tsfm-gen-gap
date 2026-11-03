@@ -138,7 +138,8 @@ class SimTFM(nn.Module):
     context_size : int, optional
         Training context length in samples; must be a multiple of ``patch_size``.
     use_glu : bool, optional
-        Apply the GLU refinement in the patch embedding.
+        Apply the nonlinear GLU refinement in the patch embedding. Default
+        ``True``; both ends are nonlinear for consistency with the TSFMs.
     head_type : {"silu", "linear"}, optional
         Output head. ``"silu"`` is a pointwise residual MLP with a SiLU
         activation, matching the foundation-model output block; ``"linear"`` is

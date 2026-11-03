@@ -1,0 +1,84 @@
+{
+  "design": {
+    "model": "google/timesfm-2.5-200m-pytorch",
+    "bands": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      15
+    ],
+    "n_phase": 16,
+    "context": 512,
+    "readout": "C_b * median_select * head residual weight"
+  },
+  "bands": {
+    "4": {
+      "b": 4,
+      "principal_cos": [
+        0.7482837965998019,
+        0.6986341337307264
+      ],
+      "ring_energy_in_Rb": 0.5229416440714374,
+      "pca4_energy_in_Rb": 0.2644559276324344,
+      "local_row_cos_median": 0.7781216348541504,
+      "local_row_cos_iqr": 0.003522962024309906
+    },
+    "5": {
+      "b": 5,
+      "principal_cos": [
+        0.22230772581898636,
+        0.16429736869409703
+      ],
+      "ring_energy_in_Rb": 0.03513191058867022,
+      "pca4_energy_in_Rb": 0.026063071699932376,
+      "local_row_cos_median": 0.19743272248063826,
+      "local_row_cos_iqr": 0.0006228891872560038
+    },
+    "6": {
+      "b": 6,
+      "principal_cos": [
+        0.07027882913178478,
+        0.015058836934286243
+      ],
+      "ring_energy_in_Rb": 0.0017812626762633184,
+      "pca4_energy_in_Rb": 0.002939703219557078,
+      "local_row_cos_median": 0.042158630948444756,
+      "local_row_cos_iqr": 0.0005616044693425026
+    },
+    "7": {
+      "b": 7,
+      "principal_cos": [
+        0.3154929693922078,
+        0.29511555890346747
+      ],
+      "ring_energy_in_Rb": 0.08270828707813643,
+      "pca4_energy_in_Rb": 0.08115210347201438,
+      "local_row_cos_median": 0.3095892022502318,
+      "local_row_cos_iqr": 0.0020687750847402375
+    },
+    "8": {
+      "b": 8,
+      "principal_cos": [
+        0.7462066879666961,
+        0.635806624724545
+      ],
+      "ring_energy_in_Rb": 0.46868109467459484,
+      "pca4_energy_in_Rb": 0.24043565463324507,
+      "local_row_cos_median": 0.6944873716218924,
+      "local_row_cos_iqr": 0.0012071552436944133
+    },
+    "15": {
+      "b": 15,
+      "principal_cos": [
+        0.08013252633135362,
+        0.00046683163820621337
+      ],
+      "ring_energy_in_Rb": 0.0023825453359107595,
+      "pca4_energy_in_Rb": 0.0037077454182738593,
+      "local_row_cos_median": 0.04656664304598683,
+      "local_row_cos_iqr": 0.008924685155295056
+    }
+  }
+}

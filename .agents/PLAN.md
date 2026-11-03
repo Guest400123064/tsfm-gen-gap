@@ -63,7 +63,8 @@ Three consequences:
 2. **Do not conflate local interpolation with generalization.** The model can work on seen
    bands/advances while failing on held-out frequencies.
 3. **Do not use aggregate benchmark scores as evidence of a learned rule.** The failure is
-   a structured subset of the function class, not generic OOD.
+   a structured subset of the function class, not a generic difficulty ordering; the
+   pretraining measure is unobserved.
 
 **Explicit non-claim.** We do not propose a repair, a distance-based novelty metric, or a
 full circuit-level mechanism. The contribution is the gap and its measurement.
@@ -75,20 +76,20 @@ full circuit-level mechanism. The contribution is the gap and its measurement.
 | # | Claim | Evidence | Status | Paper slot |
 |---|---|---|---|---|
 | C0 | The object is a context-conditioned rotation family, not a circle map; target is the next 32 samples (`h=32`), continuation is the basic case | formalization in §0; `Δ=2πb` continuation, independent `Δ` in general | done (conceptual) | §1 |
-| C1 | Pure-tone failure is selective and structured, not generic OOD | E0 census: TimesFM fails at b=5,6,7,9,10,11,13,14,15 but works at b=4,8 and off-grid 5.3/10.3 | done | Fig. 1 |
+| C1 | Pure-tone failure is selective and non-monotone; not explained by rectangular-window leakage | E0 census: TimesFM fails at b=5,6,7,9,10,11,13,14,15 but works at b=4,8 and off-grid 5.3/10.3; pretraining measure unobserved | done | Fig. 1 |
 | C2 | The model learns a low-dimensional phase code, but not all rings are clean | E1: tokenizer harmonic R² median 0.996; last-layer median 0.959, min -1.033; b7 0.252 vs b8 0.995 | done | Fig. 2 |
 | C3 | Distortion and readout misalignment are separable axes | E1/E4: harmonic R² / angular residual vs P20–R_b principal angles and energy in R_b | done | Fig. 2/3 |
 | C4 | Token→last mapping is band-specific; no shared linear transport | E1 per-band 2×2 fits; LOBO far worse than in-sample | done (old LOBO number to be re-checked) | Fig. 2 |
-| C5 | Phase is decodable; Δ is partial; target map is not generalizable | E8: phase R²≈1; Δ cosine 0.62–0.80 (b5.3 0.43); target R² b5 -0.106, b5.3 -0.238 | done | Fig. 3/Table 1 |
+| C5 | Phase is decodable; Δ is weak at some bands; target map is not recovered at b5/b5.3 by this probe | E8: phase R²≈1; Δ cosine 0.62–0.80 (b5.3 0.420 vs constant 0.387); target R² b5 -0.106, b5.3 -0.221; positive at b4/b8 | done | Fig. 3/Table 1 |
 | C6 | Advance response is band-specific and non-monotonic | E2 broad sweep 31 bands ×12 advances; preferred Δ varies by band; working bands also fragile | done | Fig. 1 (§1) |
-| C6b | Working bands are not safe under a controlled phase advance | E2: b4 pure r≈1.01; PM4 r≈0.68; alignment 0.72→0.33; plane cos 0.25 | done | Fig. 1 (§1) |
+| C6b | Working bands are not safe under a controlled phase advance | E2 maintained: b4 1.017 → 0.663 at Δ=π/3; b8 0.997 → 0.265 at Δ=2π/3 | done | Fig. 1 (§1) |
 | C7 | Preserved code is ~4D while head readout is rank-2 | E3 capacity control: PCA2 enough on working bands; PCA4 >0.94 on failures; head small-signal rank 2 | done | Fig. 3/appendix |
 | C8 | Sparse frequency diet reproduces ring-present/readout-fail | E7: train {4,8}; b5/6/7 r≈0.004–0.009, ring R² 0.85–0.96; window α no rescue | done | Table 1/appendix |
 | C9 | Transport alone is not the failure | E6: DFT-input fixed-analysis/synthesis model solves copy at all α | done (null result) | appendix |
 | C10 | The phenomenon replicates across model families | E0: Chronos-Bolt, Timestral-209M census | done | appendix |
 | C15 | Analyzer → context/routing → readout is a shared structure | TimesFM, Chronos, TinyCast, Reverso | done (literature) | §2 |
 | C16 | TimesFM 2.5 is a standard patched decoder trained on next-output-patch prediction; input patch 32, output patch 128 | model card + code: 20 layers, d=1280, context 16,384; trained on next 128 steps, 4 input patches per output | done | §2 |
-| C17 | Decoded sufficient statistics can drive a predictor | E10: phase+Δ probe Δk b4 0.40, b5 0.82, b8 0.43, b5.3 0.59 vs model 0.33/0.41/0.92/0.55 | first run inconclusive | Fig. 3 if improved |
+| C17 | Decoded sufficient statistics can drive a predictor | E10: probe Δk 0.414/0.730/0.409/0.665 vs model 0.345/0.405/0.912/0.534; `r=1` by construction | first run inconclusive | appendix negative result |
 | C11 | The sufficient-statistics conclusion survives the deployed revin path | U1 | **TODO** | Fig. 3 robustness |
 | C12 | Probe/toy patterns survive multiple seeds | U2 | **TODO** | appendix |
 | C13 | Cross-model sufficient-statistics probe | U4 | **TODO** | appendix |
@@ -96,13 +97,13 @@ full circuit-level mechanism. The contribution is the gap and its measurement.
 
 ### Section ↔ experiment map
 
-| Paper section | Experiments |
-|---|---|
-| §1 Function class and the failure | E0 census, E2 advance sweep (behavioral) |
-| §2 Anatomy | E1 geometry, E4 readout/many-to-one |
-| §3 Probing | E3 capacity control, E8 sufficient statistics, E10 probe-based predictor |
-| §4 Discussion | none (E5/E6/E7 controls in appendix) |
-| Appendix | E0 full, E1 full, E2 PM/lock/same-target, E3 full, E4 full, E5 spectral, E6 DFT, E7 toy, E8 details, E10 details, E9 exploratory, E11 aliasing control |
+| Paper section | Group | Sub-experiments |
+|---|---|---|
+| §1 Function class and the failure | `experiments/0_failure` | E0 census, E2 advance sweep |
+| §2 Anatomy | `experiments/1_anatomy` | E1 geometry, E4 readout/many-to-one |
+| §3 Probing | `experiments/2_probing` | E3 capacity/landmark, E8 sufficient statistics |
+| §4 Discussion | — | no new experiments |
+| Appendix | `experiments/2_probing`, `experiments/3_appendix` | E10 predictor (negative), E5 spectral, E6 DFT, E7 toy, E11 aliasing; E9 archived/out |
 
 ---
 
@@ -178,6 +179,63 @@ inventory is regrouped. "Type I" = could inflate our claim; "type II" = could de
   FDR-correct band-wise tests.
 - Multiple seeds for toy/probe claims; convergence, not just failure.
 
+### 2.2 Section 3 (probing): sub-question and outcome map
+
+**Sub-RQ.** Are the predictive sufficient statistics for the next 32 samples
+`(φ_T, Δ, b)` — equivalently `(z_T, Δ)` — linearly decodable from `P20`, and what
+geometry/capacity does that code have? The section separates **information loss** from
+**readout/map failure**; it does not claim that the model uses the information.
+
+**Three questions.**
+
+1. Which statistics are decodable: phase `φ_T`, advance `Δ`, target `z_{T+1}`?
+2. Is the code a clean 2-D ring, or a distorted / higher-dimensional code?
+3. Does decodability reach the model's own forecast? (gap to model `r`; causal test)
+
+**Outcome map.**
+
+| outcome | implication | paper claim |
+|---|---|---|
+| full probe `R²=1`, `p0=1` | target is a deterministic function of the input; full probe is trivial | not evidence of representation; use `p0` as a positive control |
+| `p0` landmark `1.0`, `P20` landmark high, model `r` low | representation sufficient; head does not read it | readout/use failure (`b=5`) |
+| `P20` landmark high, PCA2 low, plane angle large | PCA2 is not the ring plane | representation largely sufficient; do not call it 4-D distortion (`b=7/10`) |
+| `P20` landmark low, PCA4 high | the 2-D ring plane is insufficient; target-relevant code is ~4-D | 2-D-ring-insufficient / higher-dimensional code (`b=6/11/15`; b14 intermediate) |
+| E8 phase `R²≈1`, `Δ` partial, target `R²≤0` | the conditional rotation is not recovered by this linear probe | not linearly recovered by this probe family; scoped to b5/b5.3 |
+| target-trained probe succeeds where source fails | the null is probe/subspace selection | narrow the claim; information present |
+| causal projection changes the forecast | the probe direction is used | decodability → use |
+| causal projection is null | probe direction is epiphenomenal | decodability/use gap |
+| E10 fair predictor beats the model | decoded statistics are constructively sufficient | failure is map/readout, not information |
+| E10 fair predictor fails | statistics not sufficient, or probe cannot extract them | negative/narrow claim |
+| untrained model reproduces the pattern | architecture/init, not learning | adjust the claim |
+
+**Claim boundary.** A positive probe licenses “linearly decodable from `P20` at this
+layer, with this probe family, on this distribution”; it does not license “the model
+represents it” or “the model uses it”. A null licenses the corresponding negative only
+after a target-trained probe and a causal test.
+
+### 2.3 Reviewer-identified evidence gaps
+
+Two clean-context reviewers audited the maintained artifacts. The highest-impact gaps:
+
+- **C1 needs a trivial baseline and a fine off-grid sweep.** Add copy-last-patch,
+  zero/mean, and analytic baselines; sweep 0.05–0.1 around 5 and 7–8; state a failure
+  threshold and include gray bands (b3/b6.5/b9/b12). Test a dyadic/divisibility predictor,
+  not only rectangular-window leakage.
+- **C2 uses archived numbers for the b4 headline.** The maintained sweep has no π/4;
+  quote π/3 (`r≈0.66`) or add π/4. `r` is phase-blind; report `Δk` and label non-zero Δ
+  as a patch-boundary phase jump. Add the continuous-drift vs PM control.
+- **C3/E3 labels are too strong.** PCA4 recovers every failing band; b5 is 2-D but
+  misaligned, b7/b10 have PCA2 below the landmark plane, b6/b11/b15 need ~4-D, b14 is
+  intermediate, b13 is ambiguous. Rename “representation-side” to
+  “2-D-ring-insufficient / higher-dimensional code”. Use the local Jacobian as the
+  alignment metric; the band-matched residual linearization is rank 2 by construction.
+- **E10 is appendix.** `r=1` by construction; the probe is worse than the model at three
+  of four bands. Decode band/amplitude and compare to an end-to-end ridge/head before
+  any sufficiency claim.
+- **Appendix controls are consistency checks.** The toy has no readout probe; DFT uses a
+  diagonal basis; aliasing tests only a leakage proxy. Reword accordingly; don't claim
+  they rule out mechanisms.
+
 ---
 
 ## 3. Experiment inventory
@@ -193,11 +251,10 @@ inventory is regrouped. "Type I" = could inflate our claim; "type II" = could de
 
 ### E1 — Tokenizer/last-layer geometry (main)
 
-- Bands: 299 bands `0.1..15`, step `0.05`; 32 phases; context 512; tokenizer and last
-  block.
-- Metrics: harmonic `R²`, top-2 share, ring radius, center/landmark path continuity,
-  adjacent-plane cosine, tokenizer-to-last plane cosine, carrier projection/coplanarity.
-- Outputs: `experiments/1_patch_embedding_geometry/{outputs,figs}`.
+- Bands: 150 bands `0.1..15`, step `0.1`; 32 phases; context 512; tokenizer and last
+  block. (The archived step-0.05 sweep is reference only.)
+- Metrics: harmonic `R²`, top-2 share, ring radius, adjacent-plane angle.
+- Outputs: `experiments/1_anatomy/{outputs,figs}`.
 - Status: done.
 - Paper slot: Fig. 2 (tokenizer vs last ring; distortion vs misalignment; band-specific
   map); full atlas/continuity/power/coplanarity appendix.
@@ -208,9 +265,9 @@ inventory is regrouped. "Type I" = could inflate our claim; "type II" = could de
 - Broad sweep: 15 integer + 16 half-integer bands (`0.5..15.5`), 12 advances (`π/6`
   steps), 8 phases; optional 16 phases for selected bands.
 - Metrics: `r`, `Δk`, `Δ_out = Δ_in + arg(khat)`, ring R², alignment.
-- Working-band stress test: `b=4` pure `r≈1.01`; PM4 `r≈0.68`, alignment `0.72→0.33`,
-  plane cosine `0.25`.
-- Outputs: `experiments/2_pm_geometry/{outputs,figs}`.
+- Working-band stress test (maintained): `b=4` pure `r≈1.017`; at `Δ=π/3` it is
+  `r≈0.663`. The archived π/4 alignment/plane numbers are not in the maintained sweep.
+- Outputs: `experiments/0_failure/{outputs,figs}`.
 - Status: done.
 - Paper slot: Fig. 1 (§1: working-band stress test and broad heatmap);
   PM/lock/same-target/advance curves appendix.
@@ -221,9 +278,16 @@ inventory is regrouped. "Type I" = could inflate our claim; "type II" = could de
 - Probe: leave-one-phase-out ridge from P20 to the target 2-D Fourier coefficient;
   full/PCA2/PCA4/PCA8/PCA16; shuffled-target control.
 - Metrics: held-out R², phase error, amplitude ratio.
-- Outputs: `experiments/3_p20_probe/{outputs,figs}`.
-- Status: first run done; **refactor needed** (p0 baseline, train-fold PCA, within-band
-  PCA, band/phase shuffles; see §2.1).
+- Outputs: `experiments/2_probing/{outputs,figs}`.
+- Status: p0/P20 capacity + landmark done; remaining controls: four-landmark
+  least-squares, within-band PCA, band/phase shuffle, target-trained probe, causal
+  projection (see §2.1).
+- Landmark2d (done): p0 = 1.000 at every band; P20 `b=5` 0.947 (PCA2 0.962; model
+  `r` 0.139), `b=7` 0.932 (PCA2 0.702), `b=9` 0.973 (PCA2 0.953), `b=10` 0.896
+  (PCA2 0.699), `b=6` 0.672 (PCA4 0.981), `b=11` 0.692 (PCA4 0.975), `b=15` 0.392
+  (PCA4 0.942). b14 is
+  intermediate (PCA2 0.909); b13 is ambiguous. Say “2-D-ring-insufficient /
+  higher-dimensional code”, not “no representation”.
 - Paper slot: Fig. 3b/Table 1 (p0 vs P20 capacity contrast; the full probe is an oracle,
   not evidence of information survival).
 
@@ -232,7 +296,7 @@ inventory is regrouped. "Type I" = could inflate our claim; "type II" = could de
 - Bands: 4,5,6,7,8,15; 16 phases.
 - Metrics: head Jacobian row space; principal angles between P20 and R_b; ring/PCA4
   energy in R_b; null-space fraction of pure-vs-PM Δh; local row-space alignment.
-- Outputs: `experiments/4_readout_subspace/{outputs,figs}`.
+- Outputs: `experiments/1_anatomy/{outputs,figs}`.
 - Status: done.
 - Paper slot: Fig. 2/§2 (distortion vs misalignment; rank-2 readout/many-to-one);
   full Jacobian/null-space/principal-angle details appendix.
@@ -241,7 +305,7 @@ inventory is regrouped. "Type I" = could inflate our claim; "type II" = could de
 
 - 8192 samples; bands 4,5,5.3,6,8; 32-sample patches.
 - Metrics: integer-bin magnitude/phase; true-coefficient phase advance; leakage-bin beat.
-- Outputs: `experiments/5_spectral_sanity/{outputs,figs}`.
+- Outputs: `experiments/3_appendix/{outputs,figs}`.
 - Status: done.
 - Paper slot: appendix motivation (integer single bin vs non-integer leakage beat).
 
@@ -250,32 +314,34 @@ inventory is regrouped. "Type I" = could inflate our claim; "type II" = could de
 - Fixed DFT input, fixed inverse-DFT head; cross-bin coupling α = 0,0.1,0.2,0.3; bands
   4–8; 1200 steps.
 - Result: `r≈1`, `dk≈0.001`, ring R²≈0.999 at all α; null result.
-- Outputs: `experiments/6_dft_coupling/{outputs,figs}`.
+- Outputs: `experiments/3_appendix/{outputs,figs}`.
 - Status: done.
-- Paper slot: appendix attribution control: transport alone is not the failure.
+- Paper slot: appendix consistency check: the task is easy in a diagonal DFT basis;
+  do not claim it exonerates TimesFM transport.
 
 ### E7 — Raw-waveform toy (main table/appendix)
 
-- `SimTFM`, hidden 64, 2 layers, patch 32, context 512, SiLU head.
+- `SimTFM`, hidden 64, 2 layers, patch 32, context 512; nonlinear GLU encoder and
+  SiLU residual head (defaults).
 - Sparse diet: train `{4,8}`, test `4..8`; window α=0,0.5,1.0; 2000 steps.
-- Result: b4/b8 `r≈1`; b5/6/7 `r≈0.004–0.009`; ring R² 0.85–0.96; window no effect.
-- Outputs: `experiments/7_raw_leakage/{outputs,figs}`.
-- Status: sparse done; dense-diet control **TODO** (U5).
-- Paper slot: Table 1 / appendix.
+- Result: b4/b8 `r≈1`; b5/6/7 `r≈0.001–0.009`; ring R² 0.73–0.98; window no effect.
+- Outputs: `experiments/3_appendix/{outputs,figs}`.
+- Status: done; no readout probe on the toy yet. Dense-diet control **TODO** (U5).
+- Paper slot: appendix consistency check; do not claim it establishes the mechanism.
 
 ### E8 — Sufficient-statistics probe (main)
 
 - Bands: 4,5,8,5.3; advances 0,π/6,π/3,π/2,2π/3,π; 16 phases.
 - Probes: phase (LOO phase), Δ (leave-one-Δ-out), target coefficient
   (leave-one-Δ-out); ridge.
-- Result: phase R²≈1; Δ cosine 0.62–0.80 (b5.3 0.43); target R² b4 0.619, b8 0.643,
-  b5 -0.106, b5.3 -0.238.
-- Outputs: `experiments/8_sufficient_stats/{outputs,figs}`.
-- Status: done (raw forward); revin-aligned replication **TODO** (U1); multi-seed
-  **TODO** (U2).
+- Result: phase R²≈1; Δ cosine 0.62–0.80 (b5.3 0.420; constant baseline 0.387); target
+  R² b4 0.619, b8 0.643, b5 -0.106, b5.3 -0.221.
+- Outputs: `experiments/2_probing/{outputs,figs}`.
+- Status: done on the revin path; dense-Δ/input-only/target-trained controls **TODO**
+  (U1/U2).
 - Paper slot: Fig. 3b/Table 1.
 
-### E10 — Probe-based predictor (first run, inconclusive; main §3)
+### E10 — Probe-based predictor (appendix, inconclusive)
 
 - Goal: test whether decoded sufficient statistics are sufficient for forecasting.
 - Data: same grid as E8 (bands 4,5,8,5.3; advances 0..π; 16 phases); P20 states.
@@ -284,14 +350,12 @@ inventory is regrouped. "Type I" = could inflate our claim; "type II" = could de
 - Compare: probe-based predictor vs model forecast; oracle true-stat predictor; P0 probe
   as control.
 - First result: `r=1` by construction (true band and amplitude); use `Δk`. Probe `Δk` =
-  0.40 (b4), 0.82 (b5), 0.43 (b8), 0.59 (b5.3); model `Δk` = 0.33, 0.41, 0.92, 0.55. The
-  probe helps at b8 but is worse at b5; not yet a strong sufficiency claim.
-- Next: amplitude-aware / nonlinear / shared probes; decode the target coefficient with
-  amplitude rather than phase+Δ separately.
-- Outputs: `experiments/10_probe_predictor/{outputs,figs}`.
-- Status: first run done; improve before main claim.
-- Paper slot: Fig. 3c/Table 1 if the improved probe works; otherwise appendix/negative
-  result.
+  0.414 (b4), 0.730 (b5), 0.409 (b8), 0.665 (b5.3); model `Δk` = 0.345, 0.405, 0.912,
+  0.534. The probe is worse at b4/b5/b5.3 and better only at b8; not a sufficiency result.
+- Next: decode band and amplitude; compare to an end-to-end ridge and the head.
+- Outputs: `experiments/2_probing/outputs/predictor.json`.
+- Status: first run done; **appendix, not main**.
+- Paper slot: appendix negative result; one limitations sentence.
 
 ### E9 — Two-patch minimal map (exploratory, not in paper)
 

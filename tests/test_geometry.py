@@ -1,0 +1,35 @@
+import numpy as np
+import pytest
+
+from gap import geometry
+
+
+def _ring(phases: np.ndarray) -> np.ndarray:
+    center = np.array([0.3, -0.2, 0.1, 0.0])
+    a = np.array([1.0, 0.0, 0.0, 0.0])
+    b = np.array([0.0, 0.5, 0.5, 0.0])
+    return center + np.cos(phases)[:, None] * a + np.sin(phases)[:, None] * b
+
+
+def test_harmonic_geometry_recovers_shifted_ring():
+    phases = 2 * np.pi * np.arange(32) / 32 + 0.7
+    result = geometry.harmonic_geometry(_ring(phases), phases)
+    assert result["harmonic_r2"] > 0.99
+    assert result["condition"] < 0.8
+    assert np.asarray(result["coordinates"]).shape == (32, 2)
+
+
+def test_plane_angles_zero_for_same_plane():
+    phases = 2 * np.pi * np.arange(32) / 32
+    hidden = _ring(phases)
+    a = np.asarray(geometry.harmonic_geometry(hidden, phases)["plane"])
+    b = geometry.pca_plane(hidden)
+    mean_angle, max_angle = geometry.plane_angles(a, b)
+    assert mean_angle < 1e-6
+    assert max_angle < 1e-6
+
+
+def test_harmonic_geometry_rejects_bad_phase_count():
+    phases = np.arange(30.0)
+    with pytest.raises(ValueError):
+        geometry.harmonic_geometry(np.zeros((30, 4)), phases)

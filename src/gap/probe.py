@@ -24,13 +24,19 @@ from .data import DEFAULT_PERIOD, tone
 
 __all__ = [
     "DEFAULT_PERIOD",
+    "capacity_curve",
     "delta_k",
     "khat",
+    "pca_probe",
+    "probe_score",
     "project",
     "retention",
+    "ridge_fit_predict",
     "spectrum",
     "tone",
 ]
+
+ALPHAS = np.logspace(-4, 3, 8)
 
 
 def _as_1d(x: np.ndarray) -> np.ndarray:
@@ -69,6 +75,129 @@ def _check_pair(y_hat: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarra
     if y_hat.shape != y.shape:
         raise ValueError("y_hat and y must have the same shape")
     return y_hat, y
+
+
+def _score_predictions(truth: np.ndarray, prediction: np.ndarray) -> dict[str, float]:
+    truth = np.asarray(truth, dtype=float)
+    prediction = np.asarray(prediction, dtype=float)
+    if truth.shape != prediction.shape or truth.ndim != 2 or truth.shape[1] != 2:
+        raise ValueError("truth and prediction must be (n, 2)")
+    residual = float(np.sum((truth - prediction) ** 2))
+    total = float(np.sum((truth - truth.mean(axis=0)) ** 2))
+    true_complex = truth[:, 0] + 1j * truth[:, 1]
+    pred_complex = prediction[:, 0] + 1j * prediction[:, 1]
+    phase_error = np.angle(
+        np.exp(1j * (np.angle(pred_complex) - np.angle(true_complex)))
+    )
+    amplitude = np.abs(pred_complex) / (np.abs(true_complex) + 1e-12)
+    return {
+        "r2": 1 - residual / (total + 1e-30),
+        "phase_error_median": float(np.median(np.abs(phase_error))),
+        "amplitude_ratio_median": float(np.median(amplitude)),
+    }
+
+
+def ridge_fit_predict(
+    x_train: np.ndarray,
+    y_train: np.ndarray,
+    x_test: np.ndarray,
+    alphas: np.ndarray | None = None,
+) -> np.ndarray:
+    """Ridge readout with train-only scaling and LOO alpha selection."""
+    x_train = np.asarray(x_train, dtype=float)
+    y_train = np.asarray(y_train, dtype=float)
+    x_test = np.asarray(x_test, dtype=float)
+    if x_train.ndim != 2 or y_train.ndim != 2 or x_test.ndim != 2:
+        raise ValueError("x and y must be 2-D arrays")
+    if len(x_train) != len(y_train) or x_train.shape[1] != x_test.shape[1]:
+        raise ValueError("train/test shapes are inconsistent")
+    if len(x_train) < 2:
+        raise ValueError("at least two training rows are required")
+    if alphas is None:
+        alphas = ALPHAS
+
+    mean = x_train.mean(axis=0)
+    scale = x_train.std(axis=0) + 1e-8
+    x_train = (x_train - mean) / scale
+    x_test = (x_test - mean) / scale
+    y_mean = y_train.mean(axis=0)
+    y_train = y_train - y_mean
+
+    kernel = x_train @ x_train.T
+    identity = np.eye(len(x_train))
+    best = (np.inf, float(alphas[0]))
+    for alpha in alphas:
+        hat = kernel @ np.linalg.inv(kernel + alpha * identity)
+        residual = (y_train - hat @ y_train) / (1 - np.diag(hat) + 1e-12)[:, None]
+        mse = float(np.mean(residual**2))
+        if mse < best[0]:
+            best = (mse, float(alpha))
+    alpha = best[1]
+    weight = x_train.T @ np.linalg.solve(kernel + alpha * identity, y_train)
+    return x_test @ weight + y_mean
+
+
+def probe_score(
+    coordinates: np.ndarray,
+    target: np.ndarray,
+    test_indices: np.ndarray,
+) -> dict[str, float]:
+    """Leave-one-phase-out score for a low-dimensional readout."""
+    coordinates = np.asarray(coordinates, dtype=float)
+    target = np.asarray(target, dtype=float)
+    test_indices = np.asarray(test_indices, dtype=int)
+    if len(coordinates) != len(target):
+        raise ValueError("coordinates and target must have the same length")
+    prediction = np.zeros((len(test_indices), target.shape[1]))
+    for row, index in enumerate(test_indices):
+        train = np.arange(len(coordinates)) != index
+        prediction[row] = ridge_fit_predict(
+            coordinates[train],
+            target[train],
+            coordinates[index : index + 1],
+        )[0]
+    return _score_predictions(target[test_indices], prediction)
+
+
+def pca_probe(
+    h: np.ndarray,
+    target: np.ndarray,
+    k: int,
+    test_indices: np.ndarray,
+) -> dict[str, float]:
+    """PCA-``k`` readout with the basis fit on each training fold."""
+    h = np.asarray(h, dtype=float)
+    target = np.asarray(target, dtype=float)
+    test_indices = np.asarray(test_indices, dtype=int)
+    if h.ndim != 2 or len(h) != len(target):
+        raise ValueError("h and target must have the same number of rows")
+    if k <= 0:
+        raise ValueError("k must be positive")
+    prediction = np.zeros((len(test_indices), target.shape[1]))
+    for row, index in enumerate(test_indices):
+        train = np.arange(len(h)) != index
+        mean = h[train].mean(axis=0)
+        _, _, vt = np.linalg.svd(h[train] - mean, full_matrices=False)
+        basis = vt[:k]
+        coordinates = (h - mean) @ basis.T
+        prediction[row] = ridge_fit_predict(
+            coordinates[train],
+            target[train],
+            coordinates[index : index + 1],
+        )[0]
+    return _score_predictions(target[test_indices], prediction)
+
+
+def capacity_curve(
+    h: np.ndarray,
+    target: np.ndarray,
+    ks: tuple[int, ...] = (1, 2, 3, 4, 6, 8, 16),
+    test_indices: np.ndarray | None = None,
+) -> dict[int, dict[str, float]]:
+    """PCA capacity curve for a state matrix."""
+    if test_indices is None:
+        test_indices = np.arange(len(h))
+    return {k: pca_probe(h, target, k, test_indices) for k in ks}
 
 
 def retention(
