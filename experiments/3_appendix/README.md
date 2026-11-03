@@ -3,14 +3,15 @@
 ## TLDR
 
 Controls that support the main text but do not carry the claim: the spectral sanity
-check, the DFT transport-only null, the raw-waveform toy, and the patch-aliasing
-control. The two-patch minimal-map experiment (old E9) is archived and out of scope.
+check, the DFT diagonal-basis consistency check, the raw-waveform toy, and the
+patch-aliasing proxy. The two-patch minimal-map experiment (old E9) is archived and out
+of scope.
 
 ## Experiments
 
 - `scripts/spectral.py` — integer vs fractional tone spectra under the 32-sample patch.
-- `scripts/dft.py` — fixed DFT analysis/synthesis transport; tests whether transport
-  alone fails.
+- `scripts/dft.py` — fixed DFT analysis/synthesis model; checks whether the task is easy
+  in a diagonal basis.
 - `scripts/toy.py` — SimTFM sparse-diet toy; nonlinear patch encoder and head.
 - `scripts/aliasing.py` — simple patch-aliasing prediction vs the observed band set.
 

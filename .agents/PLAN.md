@@ -472,8 +472,8 @@ No new inference; build from E0–E4/E8 outputs.
 - Citations to add: TimesFM (Das et al., 2024), Chronos (Ansari et al., 2024), TinyCast,
   Reverso.
 - Verify TimesFM 2.5 objective/output length (U0) before the anatomy paragraph is final.
-- Limitations: pure tones, TimesFM main, linear probes, revin TODO, toy scale, no full
-  circuit, no data-side causal claim.
+- Limitations: pure tones, TimesFM main, linear probes, toy scale, no full circuit, no
+  data-side causal claim.
 
 ---
 
@@ -482,12 +482,12 @@ No new inference; build from E0–E4/E8 outputs.
 | Appendix item | Content | Settings / status |
 |---|---|---|
 | A1 | Full pure-tone census + galleries | E0; TimesFM/Bolt/Timestral; done |
-| A2 | Full ring atlas / continuity / power / coplanarity | E1; 299 bands, 32 phases; done |
+| A2 | Ring geometry summary / continuity | E1; 150 bands, 32 phases; archived 299-band atlas |
 | A3 | PM / phase-locked / same-target / advance curves | E2; 31 bands ×12 advances + selected curves; done |
 | A4 | Full P20 probe / shuffled / PCA-k | E3; 19 bands; done |
 | A5 | Readout Jacobian / principal angles / many-to-one | E4; bands 4,5,6,7,8,15; done |
 | A6 | Spectral sanity: integer bin vs leakage beat | E5; 8192 samples; done |
-| A7 | DFT transport-only control | E6; α sweep; null result; done |
+| A7 | DFT diagonal-basis consistency check | E6; α sweep; positive control; done |
 | A8 | Raw toy: sparse + dense diet | E7; sparse done; dense TODO |
 | A9 | Cross-model sufficient statistics | U4; optional/TODO |
 | A10 | Revin vs raw forward | U1; TODO |

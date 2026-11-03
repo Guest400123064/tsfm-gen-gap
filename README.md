@@ -83,14 +83,15 @@ result.
 A broad sweep of 15 integer plus 16 half-integer bands against 12 advances shows the
 failure is broad and structured, not a single bad band:
 
-- each failing band has its own preferred advance (`b5≈2π/3`, `b6≈5π/3`, `b10≈π/6`,
+- each failing band has its own best advance (`b5≈2π/3`, `b6≈5π/3`, `b10≈π/3`,
   `b14≈π/2`); no single advance rescues all bands;
 - working bands `b4/b8` also lose retention at intermediate advances;
 - natural off-grid tones and artificial phase-modulated contexts with the same `Δ` can
   behave differently.
 
-The behavioral conclusion is: the model does not implement a single stable `Δ → output`
-function. We use this as a stress test, not as a claim that all OOD must work.
+The behavioral conclusion is: the response is band-specific and non-monotone, and is
+consistent with a continuity prior; we use this as a stress test, not as a claim that
+all OOD must work.
 
 **Toy-model slot (appendix).** `SimTFM` trained on next-patch prediction over this family
 reproduces the "ring present, readout fails" pattern (E7); the full grid is appendix
@@ -154,7 +155,7 @@ at all.
 
 ## 3. Probing the information
 
-### 3.1 Phase is there; `Δ` is partial; the map is not
+### 3.1 Phase is linearly decodable; `Δ` is weak; target is not recovered
 
 Probing the last-block state `P20` (bands `4,5,8,5.3`, advances `0,π/6,...,π`, 16
 phases):
@@ -167,8 +168,9 @@ phases):
 | b5.3 | 1.000 | 0.420 | **-0.221** |
 
 - The **current phase** is almost perfectly decodable from `P20`.
-- The **advance** is only partially decodable; this is leave-one-advance-out, not
-  memorization of a seen `Δ`.
+- The **advance** is above a constant-mean baseline (`.387`) only at b4/b8; at b5.3 it
+  is essentially at baseline (`.420`). This is leave-one-advance-out, not memorization
+  of a seen `Δ`.
 - The **target coefficient** is not recovered by this linear probe at `b=5` or `b=5.3`
   (`R²=-0.106/-0.221`), while it is positive at `b=4/b=8` (`0.619/0.643`). The
   `Δ → next 32 samples` map is not linearly recovered **at the failing bands** by this
@@ -178,7 +180,7 @@ The collapse is therefore **not a simple information-loss result**: a linear rea
 `P20` recovers phase and, at some bands, partial advance information. But representation
 alone is not enough: the conditional map is not recovered as a stable linear function.
 
-### 3.2 The full probe is an oracle; the head uses a slice
+### 3.2 The full probe is an oracle; capacity and geometry carry the signal
 
 A full linear probe decodes the target coefficient from the 1280-dimensional `P20` at
 every band, but this is an oracle; `p0` already gives a clean 2-D code (`landmark2d=1.000`
@@ -217,8 +219,8 @@ and the aliasing control tests only a rectangular-window leakage proxy.
 ## 4. What this means
 
 - **Benchmark blindness.** The failure occupies a structured subset of an elementary
-  function class, not a generic OOD region. Aggregate scores such as GIFT-Eval can be
-  high while the conditional map is not learned.
+  function class, not a generic difficulty ordering. Aggregate scores such as GIFT-Eval
+  can be high while the conditional map is not recovered by a linear probe.
 - **Local interpolation is not generalization.** The model works for seen bands and
   advances, but its response is band-specific; the probes do not support a smooth map to
   unseen frequencies.
@@ -234,8 +236,9 @@ and the aliasing control tests only a rectangular-window leakage proxy.
 
 - Pure tones only; the probe is deliberately minimal, not a benchmark claim.
 - TimesFM 2.5 is the main model; cross-model census is appendix material.
-- Probes are linear; a nonlinear probe could recover more, but the phase probe is
-  already near-perfect, so the target failure is not a generic capacity artifact.
+- Probes are linear; a nonlinear/product readout could recover more. The near-perfect
+  phase probe rules out a generic capacity explanation for phase, not for the target
+  coefficient.
 - The maintained FM probes capture `P20` through the deployed `decode` path with
   per-patch revin (`revin=True`); the raw-forward path is not the primary analysis.
 - The toy is small; it demonstrates the pattern, not the full mechanism.
@@ -246,11 +249,11 @@ and the aliasing control tests only a rectangular-window leakage proxy.
 
 | Slot | Claim | Group | Status |
 |---|---|---|---|
-| Fig. 1 | Formalization; benchmark scores; pure-tone failure; working band under phase advance; broad advance map | `0_failure` | census done; advance running |
-| Fig. 2 | Anatomy; tokenizer/last geometry; distortion vs misalignment; band-specific map; rank-2 readout | `1_anatomy` | geometry/readout done |
-| Fig. 3 | Probing: phase/Δ/target; capacity control; probe-based predictor | `2_probing` | capacity/stats/predictor done |
-| Table 1 | Summary of probe/toy evidence | `2_probing`, `3_appendix` | E8 done; E10 first run |
-| Appendix | Full census, atlas, PM controls, probe capacity, readout geometry, spectral/DFT/toy/aliasing controls | `3_appendix` | spectral/aliasing done; toys running |
+| Fig. 1 | Formalization; benchmark scores; pure-tone failure; working band under phase advance; broad advance map | `0_failure` | census + advance done |
+| Fig. 2 | Anatomy; tokenizer/last geometry; distortion vs misalignment; band-specific map; rank-2 linearization | `1_anatomy` | geometry/readout done |
+| Fig. 3 | Probing: phase/Δ/target; capacity control | `2_probing` | capacity/stats done |
+| Table 1 | Summary of probe evidence | `2_probing` | E8 done; E10 appendix |
+| Appendix | Full census, atlas, PM controls, probe capacity, readout geometry, spectral/DFT/toy/aliasing, E10 | `2_probing`, `3_appendix` | all controls run |
 
 ## 7. Repository layout
 
@@ -266,13 +269,13 @@ and the aliasing control tests only a rectangular-window leakage proxy.
 
 ## 8. Roadmap
 
-1. Finish group 0: broad advance sweep and cross-model census.
-2. Add group 2 controls: within-band PCA, band/phase shuffle, target-trained probe, one
-   causal projection.
+1. Add group 0 copy/zero/analytic baselines and a fine off-grid sweep around 5 and 7–8;
+   add a divisibility/aliasing predictor.
+2. Add group 2 controls: four-landmark least-squares, within-band PCA, band/phase
+   shuffle, target-trained probe, one causal projection.
 3. Add group 2 E8 controls: dense-`Δ` grid, input-only/band-only baselines,
    leave-one-phase vs leave-one-`Δ`, intervention.
-4. Improve E10: decode band and amplitude, compare to an end-to-end ridge and the head,
-   report phase error/`Δk` rather than `r`.
+4. Keep E10 in the appendix; decode band and amplitude only if it is promoted.
 5. Consolidate group 0/1/2 into the three main figures and one table; group 3 stays in
    the appendix.
 6. Write the 4-page main text; keep the appendix controls. Cross-model appendix:
