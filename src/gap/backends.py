@@ -104,6 +104,7 @@ def capture_timesfm(
     horizon: int = 32,
     batch: int = 16,
     revin: bool = True,
+    all_tokens: bool = False,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Return tokenizer and last-block states for each context.
 
@@ -120,11 +121,14 @@ def capture_timesfm(
     revin : bool, optional
         If true, run the deployed ``decode`` path with per-patch revin; otherwise
         run a direct forward pass on raw patches.
+    all_tokens : bool, optional
+        If true, return every token instead of only the last token.
 
     Returns
     -------
     p0, p20 : numpy.ndarray
-        Tokenizer and last-block states of shape ``(n, hidden)``.
+        States of shape ``(n, hidden)``, or ``(n, token, hidden)`` when
+        ``all_tokens=True``.
     """
     x = np.asarray(x, dtype=np.float32)
     if x.ndim != 2 or x.shape[1] % PATCH:
@@ -133,11 +137,13 @@ def capture_timesfm(
     p0, p20 = [], []
 
     def tokenizer_hook(_module, _inputs, output):
-        p0.append(output[:, -1].detach().cpu().numpy().astype(np.float64))
+        selected = output if all_tokens else output[:, -1]
+        p0.append(selected.detach().cpu().numpy().astype(np.float64))
 
     def block_hook(_module, _inputs, output):
         hidden = output[0] if isinstance(output, tuple) else output
-        p20.append(hidden[:, -1].detach().cpu().numpy().astype(np.float64))
+        selected = hidden if all_tokens else hidden[:, -1]
+        p20.append(selected.detach().cpu().numpy().astype(np.float64))
 
     handles = [
         mm.tokenizer.register_forward_hook(tokenizer_hook),

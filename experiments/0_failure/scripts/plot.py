@@ -1,4 +1,4 @@
-"""Plot the failure census and phase-advance sweep."""
+"""Plot the failure census and dense phase-advance sweep."""
 
 from __future__ import annotations
 
@@ -19,6 +19,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from gap.plotting import (  # noqa: E402
     ACCENT,
+    INK,
     MODEL_COLORS,
     MODEL_LABELS,
     MUTED,
@@ -28,12 +29,7 @@ from gap.plotting import (  # noqa: E402
 )
 
 MARKERS = {"timesfm": "o", "bolt": "s", "timestral": "^"}
-FAILING = {5, 6, 7, 9, 10, 11, 13, 14, 15}
-
-
-def band_list(data: dict) -> list[float]:
-    """Numeric bands from a census or advance artifact."""
-    return sorted({float(value["b"]) for value in data["cells"]})
+CANONICAL = [4.0, 5.0, 5.3, 7.0, 8.0, 10.3]
 
 
 def plot_census(data: dict) -> plt.Figure:
@@ -109,63 +105,133 @@ def plot_census(data: dict) -> plt.Figure:
     return fig
 
 
-def advance_matrix(data: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Return bands, deltas, and a band-by-delta retention matrix."""
-    bands = sorted({float(cell["b"]) for cell in data["cells"].values()})
-    deltas = sorted({float(cell["delta"]) for cell in data["cells"].values()})
-    matrix = np.full((len(bands), len(deltas)), np.nan)
-    for i, band in enumerate(bands):
-        for j, delta in enumerate(deltas):
-            cell = data["cells"].get(f"{band:g}|{delta:.6f}")
-            if cell is not None:
-                matrix[i, j] = cell["r_mean"]
-    return np.asarray(bands), np.asarray(deltas), matrix
+def advance_matrix(
+    data: dict, metric: str
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Return numeric axes and one band-by-delta metric matrix."""
+    bands = np.asarray(data["design"]["bands"], dtype=float)
+    deltas = np.asarray(data["design"]["deltas"], dtype=float)
+    lookup = {(cell["b"], cell["delta"]): cell for cell in data["cells"]}
+    matrix = np.asarray(
+        [[lookup[(float(b), float(d))][metric] for d in deltas] for b in bands]
+    )
+    return bands, deltas, matrix
+
+
+def natural_points(data: dict) -> tuple[np.ndarray, np.ndarray]:
+    cells = [cell for cell in data["cells"] if cell["natural"]]
+    return (
+        np.asarray([cell["delta"] for cell in cells]),
+        np.asarray([cell["b"] for cell in cells]),
+    )
 
 
 def plot_advance_heatmap(data: dict) -> plt.Figure:
-    """Retention over the full band-by-advance grid."""
+    """Retention, phasor error, and waveform error over the complete grid."""
     apply_style()
-    bands, deltas, matrix = advance_matrix(data)
-    fig, ax = plt.subplots(figsize=(TEXT_WIDTH, 4.8), constrained_layout=True)
-    image = ax.imshow(
-        matrix,
-        origin="lower",
-        aspect="auto",
-        cmap="magma",
-        vmin=0,
-        vmax=1,
-        interpolation="nearest",
+    metrics = [
+        ("r_mean", "energy retention $r$", "magma"),
+        ("dk_mean", r"phasor error $\Delta k$", "viridis"),
+        ("waveform_mse_mean", "normalized waveform MSE", "cividis"),
+    ]
+    bands = np.asarray(data["design"]["bands"])
+    deltas = np.asarray(data["design"]["deltas"])
+    extent = [
+        (deltas[0] - 0.05 * np.pi) / np.pi,
+        (deltas[-1] + 0.05 * np.pi) / np.pi,
+        bands[0] - 0.05,
+        bands[-1] + 0.05,
+    ]
+    natural_delta, natural_band = natural_points(data)
+    fig, axes = plt.subplots(3, 1, figsize=(TEXT_WIDTH, 7.5), constrained_layout=True)
+    for ax, (metric, label, cmap) in zip(axes, metrics, strict=True):
+        _bands, _deltas, matrix = advance_matrix(data, metric)
+        image = ax.imshow(
+            matrix,
+            origin="lower",
+            aspect="auto",
+            extent=extent,
+            cmap=cmap,
+            interpolation="nearest",
+        )
+        ax.scatter(
+            natural_delta / np.pi,
+            natural_band,
+            facecolors="none",
+            edgecolors="white",
+            s=5,
+            linewidths=0.35,
+        )
+        ax.set_ylabel("band $b$")
+        ax.set_yticks([1, 4, 5, 8, 10, 12, 15])
+        ax.grid(False)
+        colorbar = fig.colorbar(image, ax=ax, pad=0.015)
+        colorbar.set_label(label)
+    axes[0].set_title("TimesFM response over 141 bands and 20 advances")
+    axes[-1].set_xlabel(r"total per-patch advance $\Delta/\pi$")
+    fig.text(
+        0.5,
+        -0.015,
+        "Open white circles: natural continuation; $\\Delta=0$: repeated-patch copy.",
+        ha="center",
+        color=MUTED,
+        fontsize=7,
     )
-    ax.set_xticks(np.arange(len(deltas))[::2])
-    ax.set_xticklabels([f"{value / np.pi:.1f}" for value in deltas[::2]])
-    ax.set_yticks(np.arange(len(bands))[::2])
-    ax.set_yticklabels([f"{value:g}" for value in bands[::2]])
-    ax.set_xlabel(r"per-patch advance $\Delta/\pi$")
-    ax.set_ylabel("band $b$")
-    ax.set_title("TimesFM retention across the advance sweep")
-    ax.grid(False)
-    colorbar = fig.colorbar(image, ax=ax, pad=0.015)
-    colorbar.set_label("energy retention $r$")
     return fig
 
 
 def plot_advance_curves(data: dict) -> plt.Figure:
-    """Retention vs advance for selected working and failing bands."""
+    """Canonical retention and phasor-error curves with analytic copy references."""
     apply_style()
-    bands, deltas, matrix = advance_matrix(data)
-    selected = [4, 5, 6, 7, 8, 10, 14]
-    fig, ax = plt.subplots(figsize=(TEXT_WIDTH / 2, 2.8), constrained_layout=True)
-    colors = plt.cm.viridis(np.linspace(0.1, 0.9, len(selected)))
-    for band, color in zip(selected, colors, strict=True):
+    bands, deltas, retention = advance_matrix(data, "r_mean")
+    _bands, _deltas, delta_k = advance_matrix(data, "dk_mean")
+    fig, axes = plt.subplots(
+        2,
+        len(CANONICAL),
+        figsize=(TEXT_WIDTH, 4.4),
+        sharex=True,
+        constrained_layout=True,
+    )
+    for column, band in enumerate(CANONICAL):
         index = int(np.argmin(np.abs(bands - band)))
-        label = f"b={band:g}" + (" (fail)" if band in FAILING else "")
-        ax.plot(deltas / np.pi, matrix[index], marker="o", color=color, label=label)
-    ax.axhline(0.5, color=ACCENT, lw=0.8, ls=(0, (2, 2)))
-    ax.set_xlabel(r"per-patch advance $\Delta/\pi$")
-    ax.set_ylabel("energy retention $r$")
-    ax.set_ylim(-0.05, 1.08)
-    ax.set_title("Selected bands")
-    ax.legend(ncol=2, fontsize=6)
+        cells = [cell for cell in data["cells"] if cell["b"] == bands[index]]
+        natural_cell = next(cell for cell in cells if cell["natural"])
+        natural_x = natural_cell["delta"] / np.pi
+        views = [
+            (retention, "r_mean", np.ones_like(deltas)),
+            (delta_k, "dk_mean", np.abs(np.exp(1j * deltas) - 1)),
+        ]
+        for row, (matrix, metric, copy_values) in enumerate(views):
+            ax = axes[row, column]
+            ax.plot(deltas / np.pi, matrix[index], color=INK, marker="o", ms=2.5)
+            ax.plot(
+                deltas / np.pi,
+                copy_values,
+                color=MUTED,
+                lw=0.8,
+                ls=(0, (2, 2)),
+            )
+            ax.scatter(
+                [natural_x],
+                [natural_cell[metric]],
+                color=ACCENT,
+                marker="D",
+                s=20,
+                zorder=4,
+            )
+            ax.set_ylim(bottom=0)
+            ax.grid(True)
+        axes[0, column].set_title(f"$b={band:g}$")
+        axes[1, column].set_xlabel(r"$\Delta/\pi$")
+    axes[0, 0].set_ylabel("retention $r$")
+    axes[1, 0].set_ylabel(r"phasor error $\Delta k$")
+    handles = [axes[0, 0].lines[0], axes[0, 0].lines[1], axes[0, 0].collections[0]]
+    fig.legend(
+        handles,
+        ["TimesFM", "analytic copy", "natural continuation"],
+        loc="outside upper center",
+        ncol=3,
+    )
     return fig
 
 

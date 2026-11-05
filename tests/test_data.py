@@ -138,3 +138,76 @@ def test_phase_advance_contexts_are_continuous_at_patch_boundaries():
     assert keys == [(4.0, 0.0, 0.0)]
     np.testing.assert_allclose(last_phases, [0.0], atol=1e-12)
     np.testing.assert_allclose(x[0], data.tone(64, 4.0, np.sqrt(2)), atol=1e-12)
+
+
+@pytest.mark.parametrize("b", range(1, 16))
+def test_integer_natural_advance_is_zero(b):
+    assert data.natural_delta(b) == 0.0
+
+
+@pytest.mark.parametrize("b", [4.5, 5.3])
+def test_natural_advance_matches_pure_tone(b):
+    phases = data.phase_grid(4)
+    delta = data.natural_delta(b)
+    controlled = data.phase_advance_contexts(
+        [b], [delta], phases, context=64, horizon=64
+    )
+    pure = data.pure_tone_contexts([b], phases, context=64, horizon=64)
+    np.testing.assert_allclose(controlled[0], pure[0], atol=1e-6)
+    np.testing.assert_allclose(controlled[1], pure[1], atol=1e-6)
+    np.testing.assert_allclose(
+        np.exp(1j * controlled[3]), np.exp(1j * pure[3]), atol=1e-12
+    )
+    assert not np.isclose(data.natural_delta(b), 0.0)
+
+
+@pytest.mark.parametrize("b", [4.5, 5.3])
+def test_zero_advance_is_repeated_patch_not_natural(b):
+    phases = np.array([0.3])
+    x, y, _, _ = data.phase_advance_contexts([b], [0.0], phases, context=64, horizon=64)
+    patches = x.reshape(1, 2, PERIOD)
+    np.testing.assert_allclose(patches[:, 0], patches[:, 1], atol=1e-7)
+    np.testing.assert_allclose(y[:, :PERIOD], patches[:, -1], atol=1e-6)
+    np.testing.assert_allclose(y[:, PERIOD:], patches[:, -1], atol=1e-6)
+    natural_x, _, _, _ = data.phase_advance_contexts(
+        [b], [data.natural_delta(b)], phases, context=64, horizon=32
+    )
+    assert not np.allclose(x, natural_x, atol=1e-4)
+
+
+def test_phase_advance_honors_two_target_patches():
+    phases = np.array([0.2, 1.1])
+    b, delta = 5.3, 0.6 * np.pi
+    _x, y, _, _ = data.phase_advance_contexts(
+        [b], [delta], phases, context=64, horizon=64
+    )
+    tau = np.arange(64)
+    expected = np.sqrt(2) * np.cos(
+        2 * np.pi * b * (tau % PERIOD)[None, :] / PERIOD
+        + phases[:, None]
+        + (2 + tau // PERIOD)[None, :] * delta
+    )
+    np.testing.assert_allclose(y, expected, atol=1e-6)
+    np.testing.assert_allclose(
+        probe.project(y[0, PERIOD:], b),
+        np.sqrt(2) * np.exp(1j * (phases[0] + 3 * delta)),
+        atol=1e-6,
+    )
+
+
+def test_projection_phase_conventions():
+    phases = np.array([0.4])
+    b = 5.3
+    _x, natural_y, _, natural_last = data.pure_tone_contexts(
+        [b], phases, context=64, horizon=32
+    )
+    assert probe.project(natural_y[0], b) == pytest.approx(
+        np.sqrt(2) * np.exp(1j * (natural_last[0] + 2 * np.pi * b)), abs=1e-6
+    )
+    delta = 0.7
+    _x, controlled_y, _, controlled_last = data.phase_advance_contexts(
+        [b], [delta], phases, context=64, horizon=32
+    )
+    assert probe.project(controlled_y[0], b) == pytest.approx(
+        np.sqrt(2) * np.exp(1j * (controlled_last[0] + delta)), abs=1e-6
+    )

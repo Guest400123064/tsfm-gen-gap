@@ -25,6 +25,7 @@ from .data import DEFAULT_PERIOD, tone
 __all__ = [
     "DEFAULT_PERIOD",
     "capacity_curve",
+    "cv_probe",
     "delta_k",
     "khat",
     "pca_probe",
@@ -92,9 +93,51 @@ def _score_predictions(truth: np.ndarray, prediction: np.ndarray) -> dict[str, f
     amplitude = np.abs(pred_complex) / (np.abs(true_complex) + 1e-12)
     return {
         "r2": 1 - residual / (total + 1e-30),
+        "phase_error_mean": float(np.mean(np.abs(phase_error))),
         "phase_error_median": float(np.median(np.abs(phase_error))),
         "amplitude_ratio_median": float(np.median(amplitude)),
+        "dk_mean": float(np.mean(np.abs(pred_complex / (true_complex + 1e-30) - 1))),
     }
+
+
+def _grouped_alpha(
+    x: np.ndarray, y: np.ndarray, groups: np.ndarray, alphas: np.ndarray
+) -> float:
+    """Select alpha by leave-one-group-out residuals on the training rows."""
+    unique = np.unique(groups)
+    if len(unique) < 2:
+        raise ValueError("grouped alpha selection needs at least two groups")
+    n, d = x.shape
+    best = (np.inf, float(alphas[0]))
+    for alpha in alphas:
+        residual = np.empty_like(y)
+        if d <= n:
+            precision = x.T @ x + alpha * np.eye(d)
+            solved = np.linalg.solve(precision, np.column_stack([x.T @ y, x.T]))
+            fitted = x @ solved[:, : y.shape[1]]
+            error = y - fitted
+            for group in unique:
+                test = groups == group
+                xg = x[test]
+                hat = xg @ solved[:, y.shape[1] :][:, test]
+                residual[test] = np.linalg.solve(
+                    np.eye(len(xg)) - hat + 1e-12 * np.eye(len(xg)), error[test]
+                )
+        else:
+            kernel = x @ x.T
+            hat = kernel @ np.linalg.inv(kernel + alpha * np.eye(n))
+            error = y - hat @ y
+            for group in unique:
+                test = groups == group
+                block = hat[np.ix_(test, test)]
+                size = int(test.sum())
+                residual[test] = np.linalg.solve(
+                    np.eye(size) - block + 1e-12 * np.eye(size), error[test]
+                )
+        mse = float(np.mean(residual**2))
+        if mse < best[0]:
+            best = (mse, float(alpha))
+    return best[1]
 
 
 def ridge_fit_predict(
@@ -102,8 +145,9 @@ def ridge_fit_predict(
     y_train: np.ndarray,
     x_test: np.ndarray,
     alphas: np.ndarray | None = None,
+    groups: np.ndarray | None = None,
 ) -> np.ndarray:
-    """Ridge readout with train-only scaling and LOO alpha selection."""
+    """Ridge readout with train-only scaling and row- or group-wise alpha CV."""
     x_train = np.asarray(x_train, dtype=float)
     y_train = np.asarray(y_train, dtype=float)
     x_test = np.asarray(x_test, dtype=float)
@@ -123,17 +167,31 @@ def ridge_fit_predict(
     y_mean = y_train.mean(axis=0)
     y_train = y_train - y_mean
 
-    kernel = x_train @ x_train.T
-    identity = np.eye(len(x_train))
-    best = (np.inf, float(alphas[0]))
-    for alpha in alphas:
-        hat = kernel @ np.linalg.inv(kernel + alpha * identity)
-        residual = (y_train - hat @ y_train) / (1 - np.diag(hat) + 1e-12)[:, None]
-        mse = float(np.mean(residual**2))
-        if mse < best[0]:
-            best = (mse, float(alpha))
-    alpha = best[1]
-    weight = x_train.T @ np.linalg.solve(kernel + alpha * identity, y_train)
+    if groups is not None:
+        groups = np.asarray(groups)
+        if groups.shape != (len(x_train),):
+            raise ValueError("groups must have one value per training row")
+        alpha = _grouped_alpha(x_train, y_train, groups, alphas)
+    else:
+        kernel = x_train @ x_train.T
+        identity = np.eye(len(x_train))
+        best = (np.inf, float(alphas[0]))
+        for candidate in alphas:
+            hat = kernel @ np.linalg.inv(kernel + candidate * identity)
+            residual = (y_train - hat @ y_train) / (1 - np.diag(hat) + 1e-12)[:, None]
+            mse = float(np.mean(residual**2))
+            if mse < best[0]:
+                best = (mse, float(candidate))
+        alpha = best[1]
+
+    n, d = x_train.shape
+    if d <= n:
+        weight = np.linalg.solve(
+            x_train.T @ x_train + alpha * np.eye(d), x_train.T @ y_train
+        )
+    else:
+        kernel = x_train @ x_train.T
+        weight = x_train.T @ np.linalg.solve(kernel + alpha * np.eye(n), y_train)
     return x_test @ weight + y_mean
 
 
@@ -186,6 +244,66 @@ def pca_probe(
             coordinates[index : index + 1],
         )[0]
     return _score_predictions(target[test_indices], prediction)
+
+
+def cv_probe(
+    h: np.ndarray,
+    target: np.ndarray,
+    fold_groups: np.ndarray,
+    *,
+    kind: str = "linear",
+    inner_groups: np.ndarray | None = None,
+    pca_k: int | None = None,
+) -> dict[str, float]:
+    """Grouped held-out probe with all preprocessing fit on training folds.
+
+    ``kind='quadratic'`` uses degree-2 features after train-fold PCA. If
+    ``pca_k`` is omitted for that probe, the pre-registered capacity is 16.
+    """
+    h = np.asarray(h, dtype=float)
+    target = np.asarray(target, dtype=float)
+    fold_groups = np.asarray(fold_groups)
+    if h.ndim != 2 or target.ndim != 2 or len(h) != len(target):
+        raise ValueError("h and target must be matching 2-D arrays")
+    if fold_groups.shape != (len(h),):
+        raise ValueError("fold_groups must have one value per row")
+    if kind not in {"linear", "quadratic", "mean"}:
+        raise ValueError("kind must be linear, quadratic, or mean")
+    if inner_groups is None:
+        inner_groups = fold_groups
+    inner_groups = np.asarray(inner_groups)
+    if inner_groups.shape != (len(h),):
+        raise ValueError("inner_groups must have one value per row")
+    if kind == "quadratic" and pca_k is None:
+        pca_k = 16
+    if pca_k is not None and pca_k <= 0:
+        raise ValueError("pca_k must be positive")
+
+    prediction = np.zeros_like(target)
+    for fold in np.unique(fold_groups):
+        test = fold_groups == fold
+        train = ~test
+        if kind == "mean":
+            prediction[test] = target[train].mean(axis=0)
+            continue
+        coordinates = h
+        if pca_k is not None:
+            mean = h[train].mean(axis=0)
+            singular, vt = np.linalg.svd(h[train] - mean, full_matrices=False)[1:]
+            rank = max(1, int(np.sum(singular > singular[0] * 1e-10)))
+            basis = vt[: min(pca_k, rank, len(vt))]
+            coordinates = (h - mean) @ basis.T
+        if kind == "quadratic":
+            rows, columns = np.triu_indices(coordinates.shape[1])
+            quadratic = coordinates[:, :, None] * coordinates[:, None, :]
+            coordinates = np.column_stack([coordinates, quadratic[:, rows, columns]])
+        prediction[test] = ridge_fit_predict(
+            coordinates[train],
+            target[train],
+            coordinates[test],
+            groups=inner_groups[train],
+        )
+    return _score_predictions(target, prediction)
 
 
 def capacity_curve(

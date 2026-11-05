@@ -65,6 +65,16 @@ def phase_grid(n_phase: int) -> np.ndarray:
     return 2 * np.pi * np.arange(n_phase) / n_phase
 
 
+def natural_delta(b: float, k: int = DEFAULT_PERIOD) -> float:
+    """Total per-patch phase advance of a continuous tone, modulo ``2*pi``."""
+    if not np.isfinite(b):
+        raise ValueError("b must be finite")
+    if k <= 0:
+        raise ValueError("k must be positive")
+    delta = float(np.mod(2 * np.pi * b, 2 * np.pi))
+    return 0.0 if min(delta, 2 * np.pi - delta) < 1e-12 else delta
+
+
 def pure_tone_contexts(
     bands: Sequence[float],
     phases: np.ndarray,
@@ -109,11 +119,12 @@ def phase_advance_contexts(
     k: int = DEFAULT_PERIOD,
     amplitude: float = np.sqrt(2.0),
 ) -> tuple[np.ndarray, np.ndarray, list[tuple[float, float, float]], np.ndarray]:
-    """Build per-patch phase-advance contexts and the next ``horizon`` samples.
+    """Build contexts with total per-patch advance ``delta`` and their targets.
 
-    The input is ``cos(2*pi*b*tau/k + phi + j*delta)`` in patch ``j``; the target
-    starts at ``phi + T*delta``. Non-zero ``delta`` is a phase jump at patch
-    boundaries, not a pure tone.
+    The input is ``cos(2*pi*b*tau/k + phi + j*delta)`` in patch ``j``. Target
+    sample ``tau`` belongs to target patch ``tau//k`` and has phase
+    ``phi + (context//k + tau//k)*delta``. Natural continuation uses
+    ``delta = natural_delta(b)``; ``delta = 0`` repeats the last patch.
     """
     if context <= 0 or context % k:
         raise ValueError("context must be a positive multiple of k")
@@ -121,19 +132,21 @@ def phase_advance_contexts(
         raise ValueError("horizon must be positive")
     phases = np.asarray(phases, dtype=float)
     n_patch = context // k
-    tau = np.arange(k)
+    tau = np.arange(horizon)
     x, y, keys, last_phases = [], [], [], []
     for b in bands:
         for delta in deltas:
             patch_index = np.arange(n_patch)[:, None]
             signal = amplitude * np.cos(
-                2 * np.pi * b * tau[None, :] / k
+                2 * np.pi * b * np.arange(k)[None, :] / k
                 + phases[:, None, None]
                 + patch_index[None, :, :] * delta
             )
             x.append(signal.reshape(len(phases), -1))
             target = amplitude * np.cos(
-                2 * np.pi * b * tau[None, :] / k + phases[:, None] + n_patch * delta
+                2 * np.pi * b * (tau % k)[None, :] / k
+                + phases[:, None]
+                + (n_patch + tau // k)[None, :] * delta
             )
             y.append(target)
             keys.extend((float(b), float(delta), float(phi)) for phi in phases)

@@ -1,18 +1,18 @@
 # Experiments
 
-Four groups, one per paper section plus appendix. Every group has a `README.md`,
-`Makefile`, `scripts/`, `outputs/`, and `figs/`.
+Three maintained groups cover behavior, representation, and appendix controls. Every
+group has a `README.md`, `Makefile`, `scripts/`, `outputs/`, and `figs/`.
 
 | group | paper section | experiments |
 |---|---|---|
-| `0_failure/` | §1 Function class and the failure | pure-tone census; phase-advance stress test |
-| `1_anatomy/` | §2 Anatomy | tokenizer/last-layer geometry; readout subspace |
-| `2_probing/` | §3 Probing | capacity/landmark; sufficient statistics; probe predictor |
+| `0_failure/` | §1 Behavior | pure-tone census; dense 141-band × 20-advance sweep |
+| `1_representation/` | §2 Representation | ring geometry; capacity; linear/quadratic decoding |
 | `3_appendix/` | Appendix | spectral sanity; DFT control; raw toy; aliasing control |
 
-`_archive/` holds the pre-refactor numbered experiments. It is kept for reference and
-is not maintained or run by the new Makefiles. The old tests that imported those
-scripts are archived with them.
+`_archive/` holds the pre-refactor numbered experiments and the superseded
+`1_anatomy`/`2_probing` groups, including the deferred readout, predictor, and calibration
+analysis. It is local reference material and is not maintained or run by the new
+Makefiles. The old tests that imported those scripts are archived with them.
 
 Conventions:
 
