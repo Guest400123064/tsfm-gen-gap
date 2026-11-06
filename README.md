@@ -5,10 +5,28 @@
 **Status**: 4-page workshop paper (AI4TS @ AAAI-27; 4 pages + optional appendix;
 anonymous during review).
 
+## Abstract
+
+Pure-tone continuation is a minimal test of whether a time series foundation model can
+infer a context-conditioned rotation family and apply it to the next patch. We evaluate
+TimesFM 2.5 over 141 frequency bands and 20 controlled per-patch phase advances, with a
+cross-model pure-tone census as a behavioral replication. Natural continuation is highly
+band-dependent: only 59/141 bands jointly pass descriptive retention and phasor-error
+cuts, while neither integer nor fractional bands form a uniformly failing or succeeding
+class. We then analyze frozen tokenizer and last-block states. Phase-loop geometry and
+held-out decoding show that useful predictive statistics remain accessible even at
+failing bands, but positive probes do not establish that the model uses them. Finally,
+an exact full-waveform decomposition separates target-band gain, phase, fractional-band
+anisotropy, and out-of-band residuals. The dominant component differs across failures:
+b5 is phase-dominant, whereas b7 is gain-dominant. Together, these results expose a
+generalization gap not visible in aggregate benchmarks and provide a descriptive
+anatomy of that gap, without claiming a causal circuit or a repair.
+
 **TLDR**: TimesFM 2.5 fails on a structured subset of elementary pure-tone forecasts.
-This repository separates that behavioral gap from descriptive ring geometry and
-held-out linear/quadratic decodability. A positive probe shows decodability from a
-particular state and split, not that the model uses the information.
+This repository separates that behavioral gap from descriptive ring geometry, held-out
+linear/quadratic decodability, and exact full-waveform residual composition. A positive
+probe shows decodability from a particular state and split, not that the model uses the
+information; residual components do not identify a repair or causal mechanism.
 
 ## 1. Behavior
 
@@ -64,6 +82,10 @@ At fractional-band copy stimuli (`Δ=0`), median model `r=0.305` and `Δk=1.119`
 does not generically repeat the last patch. All results are scoped to this checkpoint and
 stimulus distribution.
 
+**Core conclusion.** TimesFM 2.5 does not reliably implement even this elementary
+rotation family. The failure is structured but is not explained by an integer/fractional
+or high-/low-frequency dichotomy.
+
 ## 2. Representation
 
 `experiments/1_representation` is the single maintained Sec 2 group.
@@ -114,17 +136,42 @@ this separate split does not erase shared held-out-phase decodability. All resul
 limited to the tested state, probe, distribution, and split. They do not establish model
 use or complete information preservation.
 
-## 3. Next stage: residual and readout analysis
+**Core conclusion.** Failing forecasts can coexist with well-ordered ring geometry and
+strong held-out decodability. Representation quality alone therefore does not explain
+forecast success, and probe accuracy is not evidence of model use.
+
+## 3. Full-waveform residuals
+
+`experiments/2_residual` exactly decomposes each 32-sample residual into target-band gain,
+phase, explicit fractional-band anisotropy, and orthogonal out-of-band energy. Pass A
+covers 19 natural bands × 32 phases; Pass B covers nine bands × 20 advances × 16 phases
+and computes the last-patch copy predictor through the same least-squares projector.
+Per-window energies are normalized by target energy before aggregation. All 180 Pass B
+totals reproduce Sec 1 within `8.73e-8`; Pass A first-16 subsets agree within `3.77e-8`.
+
+Failure composition is band-specific. At b5, total normalized error is 2.07024, comprising
+0.40736 gain, 1.30852 phase, and 0.35436 out-of-band energy. At b7, total 0.67308 comprises
+0.43069 gain, 0.13773 phase, and 0.10466 out of band. Thus b5 is phase-dominant and b7 is
+gain-dominant; neither signature is universal. Successful b5.3 has total 0.00157, including
+0.00105 out of band and explicit anisotropy `1.6e-5`. P20 PCA4 target `R²` remains 0.999 at
+b5 and 0.969 at b7, so high decodability coexists with large waveform error.
+
+Residual composition also varies with advance: b8 phase energy is 0.00002 at natural
+continuation but 2.57142 at `Δ=0.9π`. Model total is below copy in 146/180 controlled
+cells. Natural geometry/capacity joins use 19 bands and decoding joins use nine; Spearman
+statistics are reported separately in `outputs/associations.json` and are descriptive only.
+Out-of-band residual is the component unreachable by changing only the target-band phasor,
+not a bound on arbitrary hidden-state interventions. No repair, head-causation, `G_b`,
+`R_b`, Jacobian, or information-sufficiency claim is made.
+
+**Core conclusion.** Forecast failure has no single residual signature: phase error
+dominates b5, gain error dominates b7, and out-of-band energy remains in both. These
+components describe what is wrong with the waveform, not which hidden-state component
+caused it or how to repair it.
 
 The previous `readout.py`, `rb_audit.py`, `gb_calibration.py`, inconclusive predictor,
-and their outputs are preserved under the local, untracked `experiments/_archive/`.
-They are not Sec 2 evidence and do not run in either maintained default Makefile.
-
-The next stage must recompute any readout alignment at horizon 32 with the full head
-Jacobian, including the SiLU branch; the archived `R_b` uses the 128-step residual
-branch only. Transport, layer/token coverage, residual causality, and any repair or
-calibration remain open. The analyzer → transport → readout taxonomy is descriptive,
-not a measured causal account.
+and their outputs remain local under `experiments/_archive/`; they are not Sec 3 evidence.
+Any future readout alignment requires a fresh horizon-32 full-head Jacobian protocol.
 
 ## 4. Scope and limitations
 
@@ -132,33 +179,53 @@ not a measured causal account.
 - TimesFM 2.5 is the main model; the cross-model census is a behavioral replication.
 - Probe claims are limited to the state, probe family, stimulus distribution, and split.
 - Quadratic recovery would narrow a linear-probe null, not prove model use.
+- Residual decomposition and Spearman joins are descriptive; out-of-band energy is not a
+  bound on hidden-state interventions and no component implies a repair or causal site.
 - Only p0/P20 and adjacent-token differences are probed; intermediate-layer transport is
   not analyzed.
 - Appendix toy, DFT, spectral, and aliasing results are consistency checks, not complete
   mechanisms. No circuit-level or data-side causal claim is made.
 
-## 5. Figures and experiment map
+## 5. Conclusion
+
+TimesFM 2.5 does not reliably learn the context-conditioned rotation family required for
+elementary pure-tone continuation. Its failures are neither a simple frequency ordering
+nor a wholesale absence of useful internal structure: phase, advance, and target-phasor
+information remain decodable under specific held-out protocols, including at failing
+bands. Yet the deployed forecasts retain substantial and heterogeneous gain, phase, and
+out-of-band errors. Behavioral success on some bands therefore does not establish general
+competence on the function class, and representation decodability does not establish that
+the model has learned to use that representation.
+
+The contribution is a controlled failure analysis and a descriptive taxonomy, not a fix.
+Identifying the causal computations, training conditions, and interventions responsible
+for the gap remains future work.
+
+## 6. Figures and experiment map
 
 | Slot | Evidence | Group | Artifact |
 |---|---|---|---|
 | Fig. 1 | Pure-tone census; dense advance map; canonical curves | `0_failure` | `census.png`, `advance_heatmap.png`, `advance_curves.png` |
 | Fig. 2 | Tokenizer/last-block ring geometry | `1_representation` | `geometry.png` |
 | Fig. 3 | p0/P20 capacity; phase/Δ/target decoding | `1_representation` | `capacity.png`, `decoding.png` |
+| Fig. 4 | Natural residual composition and descriptive geometry joins | `2_residual` | `natural_residuals.png` |
+| Appendix | Nine-band advance residual grid and copy reference | `2_residual` | `advance_residuals.png` |
 | Appendix | Spectral, DFT, raw toy, aliasing controls | `3_appendix` | maintained appendix artifacts |
 
-Full-grid behavior and the complete nine-band decoding table are appendix-ready. The
-main paper emphasizes the canonical bands.
+Full-grid behavior, all 19 natural residual rows, and the complete nine-band advance grid
+are appendix-ready. The main paper emphasizes the canonical bands.
 
-## 6. Reproduce
+## 7. Reproduce
 
 ```bash
 make -C experiments/0_failure
 make -C experiments/1_representation
+make -C experiments/2_residual
 uv run pytest -q
 uv run ruff check .
 uv run ty check
 ```
 
-The repository has three maintained experiment groups: `0_failure`, `1_representation`,
-and `3_appendix`. Shared harness code is in `src/gap/`. `experiments/_archive/` is local
-reference material and is intentionally untracked.
+The repository has four maintained experiment groups: `0_failure`, `1_representation`,
+`2_residual`, and `3_appendix`. Shared harness code is in `src/gap/`.
+`experiments/_archive/` is local reference material and is intentionally untracked.
