@@ -1,8 +1,9 @@
-# PLAN — behavior and representation
+# PLAN — behavior, representation, and residuals
 
-**Status**: Sec 1 dense behavior and Sec 2 consolidated geometry/probing are complete and
-validated end to end. Sec 3 residual/readout analysis is deferred. This document uses
-actual maintained artifacts only; archived numbers are not carried forward as new claims.
+**Status**: Sec 1 dense behavior, Sec 2 consolidated geometry/probing, and Sec 3 exact
+full-waveform residual decomposition are complete and validated end to end. Readout,
+intervention, and causal analyses remain deferred. This document uses actual maintained
+artifacts only; archived numbers are not carried forward as new claims.
 
 ## 0. Object and claim boundary
 
@@ -16,10 +17,11 @@ x_j(τ) = A cos(2πbτ/32 + φ + jΔ).
 repeated-patch/copy stimulus even for fractional `b`. The target is the next 32 samples,
 the first quarter of TimesFM 2.5's native 128-sample output patch.
 
-The paper asks (1) whether TimesFM learns the tested context-conditioned rotation family
-and (2) what phase/frequency/advance/target information is decodable from p0 and P20.
-Geometry and probes are descriptive. A positive held-out probe licenses decodability only
-from that state, probe family, distribution, and split—not model use. A linear null with
+The paper asks (1) whether TimesFM learns the tested context-conditioned rotation family,
+(2) what phase/frequency/advance/target information is decodable from p0 and P20, and
+(3) what the complete waveform residual contains. Geometry, probes, residual components,
+and their joins are descriptive. A positive held-out probe licenses decodability only from
+that state, probe family, distribution, and split—not model use. A linear null with
 quadratic recovery licenses only a nonlinear-binding limitation of the linear probe.
 
 ## 1. Sec 1 — behavior
@@ -102,26 +104,47 @@ Token differences do not consistently improve advance decoding. Frequency
 held-out-phase `R²` is `0.615` (p0) and `0.537` (P20); leave-one-band-out is `0.341`
 and `0.024`, with near-zero shuffles. All claims remain decodability-only.
 
-## 3. Deferred Sec 3 — residual/readout analysis
+## 3. Sec 3 — full-waveform residuals
 
-The old `readout.py`, untracked `rb_audit.py`/`gb_calibration.py` and their outputs, and
-the inconclusive predictor are preserved intact in
-`experiments/_archive/sec2_pre_consolidation/`. They are excluded from maintained
-Makefiles and Ruff, not deleted.
+### Frozen protocol and validation
 
-Next-stage questions retained from the audit:
+`experiments/2_residual` uses one TimesFM load for both passes. Pass A has 19 natural bands
+and 32 phases, ordered as Sec 1's 16 full-circle phases followed by their interleaved
+midpoints. Pass B has nine bands, 20 advances, and 16 phases. Both use context/horizon
+512/32 and the deployed forecast path. Every window uses the shared least-squares band
+basis, target-energy normalization, and per-window decomposition before mean/std
+aggregation; wrapped phase uses circular aggregates. Copy is the last input patch and uses
+the same projector. Frozen Sec 1 behavior and Sec 2 capacity/decoding are joined without
+hidden-state capture or probe reruns.
 
-- Recompute readout alignment at horizon 32 using the full-head Jacobian, including the
-  SiLU branch. The archived `R_b` uses a 128-step residual branch and cannot support a
-  maintained alignment claim.
-- Decide whether a layer/token transport analysis is needed; otherwise keep the
-  analyzer → transport → readout taxonomy explicitly descriptive.
-- Separate distortion/alignment correlations from causal evidence; b4 is a counterexample
-  to any simple sufficiency claim for residual-plane alignment.
-- Any residual, causal intervention, repair, calibration, or probe-based predictor needs a
-  fresh protocol. The archived predictor has `r=1` by construction and is inconclusive.
-- MLP/RFF probes, circuit analysis, new toy models, and new dependencies are out of the
-  current pass.
+The exact identities are `E_total=E_in+E_out` and
+`E_in=E_gain+E_phase+E_aniso`. Integer-band anisotropy is numerical zero; fractional-band
+anisotropy is explicit. Model-free tests cover random fractional/integer forecasts,
+perfect/tone/copy cases, agreement with `probe.py`, and mean waveform MSE. The artifact has
+19 natural and 180 advance records, all finite, with no raw predictions. Pass B matches
+Sec 1 waveform MSE/r/dk within `8.73e-8`; Pass A first-16 subsets match within `3.77e-8`.
+
+### Evidence and claim gates
+
+Natural b5 has total/gain/phase/out energies `2.07024/0.40736/1.30852/0.35436`; b7 has
+`0.67308/0.43069/0.13773/0.10466`. Thus failures have different signatures. Successful
+b5.3 has total `0.00157`, out `0.00105`, and anisotropy `1.6e-5`; b10.3 has total `0.01921`
+and anisotropy `3.8e-5`. P20 PCA4 target `R²` is 0.999 at b5 and 0.969 at b7, demonstrating
+coexistence of high decodability and large error, not model use or information sufficiency.
+
+Across advances, b8 phase energy ranges from `0.00002` naturally to `2.57142` at `0.9π`.
+Model total is below copy in 146/180 cells. Copy has `g=1`, wrapped `ψ=-Δ`, zero
+out-of-band energy, and maximum fractional anisotropy magnitude `0.00119`. Descriptive
+Spearman joins are separated into 19-band natural and 9-band decoding samples in
+`outputs/associations.json`; no association is causal or a repair claim.
+
+Both PNGs have been inspected. Absolute stacked energies, all 19 bands, natural markers,
+fractional anisotropy annotations, and copy references are legible. Out-of-band energy only
+means unreachable by changing the target-band phasor; it is not an intervention bound.
+No `G_b`, hidden-state intervention, `R_b`, Jacobian/readout, repair, calibration, new
+dependencies, or causal claims are part of Sec 3. Archived readout/predictor artifacts stay
+local and are not evidence. Any future readout alignment needs a fresh horizon-32
+full-head Jacobian protocol.
 
 ## 4. Validation and release checklist
 
@@ -132,7 +155,9 @@ Next-stage questions retained from the audit:
 - Sec 1 JSON: exactly 2,820 finite cells, 16 phases each, natural labels at expected
   columns, no raw predictions.
 - Sec 2 JSON: all preregistered bands, states, splits, controls, and families; no NaN/Inf.
-- Run both default Makefiles end to end; open every generated PNG and inspect labels,
-  natural markers, legibility, and agreement with JSON.
+- Sec 3 JSON: 19 natural and 180 advance cells, finite metrics and joins, analytic copy
+  checks, no raw predictions; both Sec 1 consistency gates pass at `1e-5` tolerance.
+- Run all three default Makefiles end to end; open every generated PNG and inspect labels,
+  natural markers, residual components, copy references, legibility, and JSON agreement.
 - Run `pytest -q`, `ruff check .`, `ty check`, and ponytail self-review.
 - Review `git status --short`; archive stays untracked/local. No commit or push.

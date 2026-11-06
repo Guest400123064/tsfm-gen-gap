@@ -24,6 +24,7 @@ from .data import DEFAULT_PERIOD, tone
 
 __all__ = [
     "DEFAULT_PERIOD",
+    "band_basis",
     "capacity_curve",
     "cv_probe",
     "delta_k",
@@ -51,21 +52,28 @@ def _as_1d(x: np.ndarray) -> np.ndarray:
     return arr
 
 
+def band_basis(n: int, b: float, k: int = DEFAULT_PERIOD) -> np.ndarray:
+    """Cosine/sine basis for band ``b`` over ``n`` samples."""
+    if n <= 0:
+        raise ValueError("n must be positive")
+    if k <= 0:
+        raise ValueError("k must be positive")
+    if not np.isfinite(b):
+        raise ValueError("b must be finite")
+    t = np.arange(n)
+    return np.column_stack(
+        [np.cos(2 * np.pi * b * t / k), np.sin(2 * np.pi * b * t / k)]
+    )
+
+
 def project(x: np.ndarray, b: float, k: int = DEFAULT_PERIOD) -> complex:
     r"""Least-squares complex coefficient of ``x`` at band ``b``.
 
     Projects onto the exact ``cos/sin`` basis. The fit is exact for a tone at
     ``b`` and is the correct least-squares projection for fractional bands.
     """
-    if k <= 0:
-        raise ValueError("k must be positive")
-    if not np.isfinite(b):
-        raise ValueError("b must be finite")
     x = _as_1d(x)
-    t = np.arange(x.size)
-    basis = np.column_stack(
-        [np.cos(2 * np.pi * b * t / k), np.sin(2 * np.pi * b * t / k)]
-    )
+    basis = band_basis(x.size, b, k)
     coef = np.linalg.lstsq(basis, x, rcond=None)[0]
     return complex(coef[0], -coef[1])
 
