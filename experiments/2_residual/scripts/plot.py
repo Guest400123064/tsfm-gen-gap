@@ -73,8 +73,8 @@ def natural_figure(records: list[dict], path: Path) -> None:
 
     total = [record["metrics"]["E_total_mean"] for record in records]
     predictors = [
-        ("p20_harmonic_r2", "P20 harmonic $R^2$"),
-        ("p20_pca4_r2", "P20 PCA4 target $R^2$"),
+        ("p20_harmonic_r2", "p20 harmonic $R^2$"),
+        ("p20_pca4_r2", "p20 PCA4 target $R^2$"),
     ]
     for column, (predictor, label) in enumerate(predictors):
         ax = fig.add_subplot(grid[2, column])

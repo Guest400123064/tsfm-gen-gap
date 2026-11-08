@@ -94,9 +94,9 @@ def plot_capacity(data: dict) -> plt.Figure:
 
     fig, axes = plt.subplots(1, 2, figsize=(TEXT_WIDTH, 3.0), constrained_layout=True)
     axes[0].plot(x, p0, color=MUTED, lw=0.9, label="p0 landmark")
-    axes[0].plot(x, landmark, marker="o", color=INK, lw=1.0, label="P20 landmark")
-    axes[0].plot(x, pca2, marker="s", color=ACCENT, lw=0.9, label="P20 PCA2")
-    axes[0].plot(x, pca4, marker="^", color="#0072B2", lw=0.9, label="P20 PCA4")
+    axes[0].plot(x, landmark, marker="o", color=INK, lw=1.0, label="p20 landmark")
+    axes[0].plot(x, pca2, marker="s", color=ACCENT, lw=0.9, label="p20 PCA2")
+    axes[0].plot(x, pca4, marker="^", color="#0072B2", lw=0.9, label="p20 PCA4")
     axes[0].scatter(
         x[failing],
         landmark[failing],
@@ -112,10 +112,10 @@ def plot_capacity(data: dict) -> plt.Figure:
     axes[0].set_title("Capacity across bands")
     axes[0].legend(fontsize=6, ncol=2)
 
-    axes[1].scatter(landmark, model, color=ACCENT, s=20, label="P20 landmark")
-    axes[1].scatter(pca2, model, color=INK, s=20, marker="s", label="P20 PCA2")
+    axes[1].scatter(landmark, model, color=ACCENT, s=20, label="p20 landmark")
+    axes[1].scatter(pca2, model, color=INK, s=20, marker="s", label="p20 PCA2")
     for index, band in enumerate(bands):
-        if float(band) in (10, 15):
+        if float(band) in (5, 7, 10, 15):
             axes[1].annotate(
                 f"b{band}", (landmark[index], model[index]), fontsize=6, color=MUTED
             )
@@ -132,7 +132,7 @@ def plot_capacity(data: dict) -> plt.Figure:
 
 
 def plot_decoding(data: dict) -> plt.Figure:
-    """Linear/quadratic P20 probes with p0 and shuffle references."""
+    """Linear/quadratic p20 probes with p0 and shuffle references."""
     apply_style()
     records = data["bands"]
     x = np.arange(len(CANONICAL))
@@ -188,9 +188,9 @@ def plot_decoding(data: dict) -> plt.Figure:
         mean = np.asarray(
             [records[b][source_family][state]["mean"]["r2"] for b in CANONICAL]
         )
-        ax.bar(x - width / 2, linear, width=width, color=INK, label="P20 linear")
+        ax.bar(x - width / 2, linear, width=width, color=INK, label="p20 linear")
         ax.bar(
-            x + width / 2, quadratic, width=width, color=ACCENT, label="P20 quadratic"
+            x + width / 2, quadratic, width=width, color=ACCENT, label="p20 quadratic"
         )
         clipped = p0 < -2
         ax.scatter(
@@ -200,7 +200,7 @@ def plot_decoding(data: dict) -> plt.Figure:
             facecolors="none",
             edgecolors=MUTED,
             s=18,
-            label="p0 quadratic",
+            label="p0/p0_diff quadratic",
         )
         ax.scatter(
             x[clipped],
@@ -220,7 +220,7 @@ def plot_decoding(data: dict) -> plt.Figure:
                 fontsize=5,
                 color=MUTED,
             )
-        ax.scatter(x, shuffle, marker="x", color=MUTED, s=16, label="P20 shuffle")
+        ax.scatter(x, shuffle, marker="x", color=MUTED, s=16, label="p20 shuffle")
         ax.scatter(x, mean, marker="_", color=MUTED, s=24, label="mean baseline")
         ax.axhline(0, color=MUTED, lw=0.7)
         ax.set_ylim(-2.1, 1.1)
@@ -234,7 +234,7 @@ def plot_decoding(data: dict) -> plt.Figure:
     fig.text(
         0.5,
         -0.015,
-        "Open triangles: p0 $R^2<-2$, with actual values annotated.",
+        "Open triangles: p0 or p0_diff $R^2<-2$, with actual values annotated.",
         ha="center",
         color=MUTED,
         fontsize=6,

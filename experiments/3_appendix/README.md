@@ -10,8 +10,8 @@ of scope.
 ## Experiments
 
 - `scripts/spectral.py` — integer vs fractional tone spectra under the 32-sample patch.
-- `scripts/dft.py` — fixed DFT analysis/synthesis model; checks whether the task is easy
-  in a diagonal basis.
+- `scripts/dft.py` — DFT-feature transformer with fixed mixing and a learned readout;
+  checks whether the task is easy in a diagonal basis.
 - `scripts/toy.py` — SimTFM sparse-diet toy; nonlinear patch encoder and head.
 - `scripts/aliasing.py` — simple patch-aliasing prediction vs the observed band set.
 
@@ -25,7 +25,7 @@ zero leakage. A rectangular-window leakage proxy does not predict the observed f
 set; this does not rule out other aliasing mechanisms in the tokenizer or phase jumps.
 
 `dft.json`: all four coupling levels reach `r≈0.999`, `Δk≈0.001`, ring `R²≈0.999`.
-A DFT-feature transformer solves the task; this shows the task is easy in a diagonal
+The DFT-feature transformer solves the task; this shows the task is easy in a diagonal
 basis, not that TimesFM's transport is exonerated. `toy.json`: SimTFM (nonlinear GLU
 encoder + SiLU residual head) trained on {4,8} gives `r≈1` at b4/b8 and
 `r≈0.001–0.009` at b5/6/7; last-layer ring `R²` stays 0.73–0.98. The toy also fails at
