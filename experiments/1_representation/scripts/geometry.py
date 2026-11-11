@@ -17,7 +17,7 @@ from gap import backends, data, geometry  # noqa: E402
 
 CONTEXT = 512
 HORIZON = 32
-N_PHASE = 32
+N_PHASE = data.N_PHASE
 PHASES = data.phase_grid(N_PHASE)
 
 

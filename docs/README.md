@@ -186,12 +186,12 @@ nonlinearly or in an unselected subspace.
 - **2609.02893** Yoo and Skapars, probe generalization as subspace selection.
 - **2605.18537** Modell, manifold probes.
 
-**Current probe boundaries.** The maintained analysis uses `p0` and `p20` last-token
-states. It tests phase, advance, target phasor, and frequency with fixed probe families
-and held-out splits. Quadratic probing is worse than linear at all nine bands and is
-reported as a negative control. The shared linear frequency probe does not transfer to a
-held-out band. This is a probe-level result, not a claim that no transferable frequency
-code exists. No causal steering is included.
+**Current probe boundaries.** The maintained analysis uses p0/p5/p10/p15/p20 last-token
+states on the shared 19-band, 20-advance, 16-phase grid. It tests phase, advance, target
+phasor, and frequency with fixed probe families and held-out splits. Integer-band target
+probes also remove `Δ=0` to exclude copy. The shared linear frequency probe has limited
+transfer, and direct p20 interventions test local response without identifying a circuit.
+These are probe- and intervention-specific results, not claims about every code or fix.
 
 ---
 
@@ -233,12 +233,11 @@ learned function class."
 - Why do decodable phase and target information fail to produce the correct forecast?
 - Does the residual taxonomy correspond to distinct computations, or only to distinct
   waveform errors?
-- Can a controlled intervention change the forecast in the direction predicted by the
-  representation?
-- Does the pattern reproduce in a toy model under controlled frequency and phase-advance
-  coverage?
+- Which intervention responses generalize beyond natural continuation and local edits?
+- Which properties of toy training support are necessary to reproduce the full pattern?
 
-These are future work. The current paper does not answer them causally.
+The maintained experiments include local p20 intervention and a three-seed toy, but the
+remaining questions are not answered causally.
 
 ---
 

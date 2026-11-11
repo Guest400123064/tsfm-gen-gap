@@ -211,3 +211,11 @@ def test_projection_phase_conventions():
     assert probe.project(controlled_y[0], b) == pytest.approx(
         np.sqrt(2) * np.exp(1j * (controlled_last[0] + delta)), abs=1e-6
     )
+
+
+def test_shared_grid_contains_every_natural_advance():
+    assert set(range(1, 16)) <= set(data.BANDS)
+    assert len(data.BANDS) == len(set(data.BANDS)) == 19
+    assert data.N_PHASE == 16
+    for band in data.BANDS:
+        assert np.min(np.abs(data.DELTAS - data.natural_delta(band))) < 1e-12

@@ -64,7 +64,7 @@ def natural_figure(records: list[dict], path: Path) -> None:
     canonical = [record for record in records if record["b"] in CANONICAL]
     ax = fig.add_subplot(grid[0, :])
     stacked_bars(ax, canonical, annotate=True)
-    ax.set_title("A  Canonical natural continuations (32 phases per band)", loc="left")
+    ax.set_title("A  Canonical natural continuations (16 phases per band)", loc="left")
     ax.legend(ncol=4, loc="upper right")
 
     ax = fig.add_subplot(grid[1, :])

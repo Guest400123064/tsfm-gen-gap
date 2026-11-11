@@ -17,10 +17,10 @@ from gap import backends, data, probe  # noqa: E402
 
 CONTEXT = 512
 HORIZON = 32
-N_PHASE = 16
+N_PHASE = data.N_PHASE
 SEED = 0
 BANDS = np.round(np.arange(1.0, 15.01, 0.1), 1)
-DELTAS = np.arange(20) * np.pi / 10
+DELTAS = data.DELTAS
 
 
 def main(argv=None) -> int:

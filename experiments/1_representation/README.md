@@ -2,80 +2,90 @@
 
 ## TLDR
 
-`p20` ring distortion is strongly associated with forecast failure, but high capacity
-and held-out decoding persist at failing bands. Last-patch phase and the true
-next-window phasor are linearly decodable at all nine tested bands. These probes show
-decodability, not model use.
+Ring distortion tracks forecast failure, but predictive information remains decodable at
+failing bands. Layer probes test whether this is only final-readout information; direct
+perturbations then test whether the head responds to ring directions. Decodability alone
+is not model use.
 
 ## What it does
 
-- `geometry.py`: 150 bands, 32 phases, harmonic ring fits on held-out phases.
-- `capacity.py`: `p0`/`p20` landmark and fold-safe PCA2/PCA4 capacity contrast.
-- `decoding.py`: nine bands × 20 advances × 16 phases on the deployed running-stat
-  revin path. Linear and train-fold-PCA-16 quadratic probes decode last-patch phase,
-  advance `Δ`, and the true next-window phasor. Frequency uses shared held-out-phase and
-  leave-one-band-out PCA-16 linear probes. Every family has a mean and fixed-seed
-  target-shuffle control; outer folds use matching grouped inner alpha selection,
-  although PCA and scaling are not refit inside each inner fold.
+All experiments use TimesFM 2.5, context/horizon 512/32, seed 0, and 16 uniformly spaced
+initial phases. Natural stimuli are continuous pure tones. Controlled stimuli use
 
-The fixed 20-point leave-one-`Δ`-out split tests dense/local `Δ` interpolation, with
-neighboring advances in training. It does not test sparse-grid or out-of-range
-extrapolation. `Δ=2πb (mod 2π)` is natural continuation; `Δ=0` is repeated-patch copy.
-The deferred readout, predictor, and calibration scripts remain in `experiments/_archive/`.
+```text
+x_j(τ) = sqrt(2) cos(2πbτ/32 + φ0 + jΔ),  j=0..15,
+```
+
+with the shared 19-band set and 20 advances `0,0.1π,..,1.9π`. The bands contain all
+integers `1..15` and fixed near-integer contrasts `4.5,5.3,6.5,10.3`; no outcome-based
+subset is used for fitting or evaluation. Dense geometry instead scans 150 bands
+`0.1..15.0` to locate changes between analysis points.
+
+- `geometry.py`: fit p0/p20 harmonic planes from phases 0,4,8 and evaluate all other
+  phases; report ring `R²`, radius, conditioning, and adjacent-band plane angle.
+- `capacity.py`: compare that landmark plane with PCA2/PCA4 target-phasor probes. PCA and
+  regression are fit without the held-out phases.
+- `decoding.py`: capture last-token p0/p5/p10/p15/p20 states on the deployed revin path.
+  p0/p20 additionally retain all tokens for adjacent-token differences.
+- `intervene.py`: add radial/tangent vectors to p20's last token and rerun the deployed
+  head. Directions come from each band's fitted ring; magnitudes are
+  `ε={0.01,0.05,0.1}` times its radius. Random in-plane, full-state, and plane-normal
+  controls use `ε=0.05`. Baseline and zero-hook forecasts must match the unmodified path.
+
+## Probe targets and splits
+
+| target | outer split | quantity tested |
+|---|---|---|
+| `[cos φlast,sin φlast]` | leave one wrapped actual last phase out | phase availability |
+| `[cos Δ,sin Δ]` | leave one advance out within band | dense/local advance interpolation |
+| true next-window phasor | leave one advance out within band | target information beyond input state |
+| integer target, `Δ=0` removed | same, on 19 advances | target information that cannot be copy |
+| band identity | held-out initial phase; leave one band out | shared frequency code and transfer |
+
+Each advance fold retains neighboring advances, so this is not sparse-grid or
+out-of-range extrapolation. All probes use training-fold scaling and ridge with grouped
+inner alpha selection; quadratic probes first apply train-fold PCA16. Outer PCA/scaling
+are not refit inside inner CV, a documented limitation of this descriptive protocol.
+Mean and fixed-seed target-shuffle controls accompany every family.
 
 ## Results
 
-`p20` harmonic ring `R²` is 0.426 at b5, 0.205 at b6, 0.252 at b7, and `-1.033` at b15.
-Working bands are much more regular: 0.992 at b4, 0.995 at b8, and 0.981 at b5.3. Across
-19 natural bands, ring `R²` and retention have Spearman `ρ=0.912`.
+Dense p20 ring fits have median `R²=0.954` and minimum `-1.241`; p0 has median 0.995 and
+minimum 0.968. At b5/b7 the p20 fits are 0.386/0.221, yet PCA4 target `R²` is 0.998/0.955.
+A distorted low-dimensional ring therefore need not imply low probe capacity.
 
-Geometry and capacity diverge. `p20` PCA4 target `R²` is 0.999 at b5 and 0.969 at b7;
-PCA2 is 0.962 and 0.702. A distorted ring can keep high variance capacity.
+Across all 19 bands, p20 linear target `R²` is 0.469–0.953 and phase `R²` remains near
+one. Advance decoding is less uniform: its range is -0.059–0.911. At p5, advance and
+target ranges are 0.830–0.980 and 0.349–0.966, so information is not created only at the
+last readout. On the 15 integer bands, removing `Δ=0` leaves mean target `R²=0.861` at
+p5 and 0.783 at p20. This copy control does not turn dense interpolation into
+out-of-distribution generalization.
 
-Selected bands are shown below; the full nine-band table is in `decoding.json`:
+The shared frequency probe does not transfer from p0 (`R²=0.001` held-out phase;
+`-0.114` leave-one-band-out). At p20 the corresponding scores are 0.616 and 0.546.
+These results describe this probe and grid, not every possible frequency code.
 
-| band | phase linear | advance linear | target linear | target quadratic |
-|---|---:|---:|---:|---:|
-| 4 | 0.999 | 0.778 | 0.925 | 0.817 |
-| 5 | 0.999 | 0.650 | 0.695 | -1.650 |
-| 5.3 | 1.000 | 0.517 | 0.692 | 0.655 |
-| 7 | 0.999 | 0.835 | 0.821 | -0.809 |
-| 8 | 1.000 | 0.911 | 0.953 | 0.857 |
-| 10.3 | 0.999 | 0.813 | 0.763 | 0.514 |
+At `ε=0.05`, working b4/b5.3/b8 have nearly diagonal unit response, but failing bands
+vary: b6 radial/tangent gains are 0.375/0.330 and tangent→phase 0.302; b7 is compressed;
+b14 has substantial cross terms; b15 tangent→phase is -1.593. Random controls have
+absolute mean response up to 0.089. All baseline and zero-hook differences are zero.
 
-`p20` linear phase decoding is `0.995–1.000`; linear advance is `0.517–0.911`; direct
-linear target decoding is `0.602–0.953`. The quadratic probe is worse at all nine bands,
-with negative target scores at b5/b6/b7/b15
-(`-1.650/-3.759/-0.809/-6.461`) and a largest shuffle magnitude of `-0.4145`. It is a
-negative control, not a nonlinear-recovery test.
-
-Linear token differences never improve advance decoding. Quadratic differences are
-positive at 8/9 bands and beat `p20` quadratic at 5/9; the `p0` difference reaches
-`0.999` at b5.3 and b10.3. This is band-specific nonlinear decodability, not a
-consistent improvement.
-
-Frequency held-out-phase `R²` is `0.615` (`p0`) and `0.537` (`p20`). Leave-one-band-out
-is `0.341` and `0.024`. The shared linear frequency probe therefore does not transfer to
-a held-out band, especially at `p20`. This is a probe-level negative result, not proof
-that no transferable frequency code exists.
+The full 19-band decoding and intervention tables are in `outputs/decoding.json` and
+`outputs/intervention.json`. Probe scores support information presence, not where the
+rotation is computed. Intervention supports only local, band-specific head response; it
+is not a causal circuit or repair.
 
 ## Figures
 
 ![Geometry](figs/geometry.png)
 
-*Orange points mark natural `r<0.5` from Section 1. Ring distortion and plane continuity
-are descriptive; they do not show forecast use or causation.*
-
 ![Capacity](figs/capacity.png)
-
-*Open orange circles mark `model_r<0.5`. High probe capacity at low retention shows that
-decodability and forecast success can diverge, not that the forecast head uses the code.*
 
 ![Decoding](figs/decoding.png)
 
-*Compare `p20` linear/quadratic bars with `p0`, mean, and shuffle controls on dense/local
-leave-one-`Δ`-out interpolation. Positive held-out `R²` supports decodability only; open
-triangles annotate `p0` `R²<-2`. Full nine-band results are in the JSON.*
+![Layer probes](figs/layers.png)
+
+![Intervention](figs/intervention.png)
 
 ## How to run
 
@@ -85,5 +95,6 @@ make
 make clean
 ```
 
-Artifacts are `outputs/{geometry,capacity,decoding}.json` and the PNGs above. Checkpoint
-`google/timesfm-2.5-200m-pytorch`, context/horizon 512/32, seed 0.
+Artifacts are `outputs/{geometry,capacity,decoding,intervention}.json` and the five PNGs
+above. All default grids are defined in `src/gap/data.py`; `--batch` controls inference
+memory, not the evaluated sample.

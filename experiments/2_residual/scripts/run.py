@@ -15,29 +15,9 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from gap import backends, data, residual  # noqa: E402
 
-NATURAL_BANDS = [
-    1,
-    2,
-    3,
-    4,
-    4.5,
-    5,
-    5.3,
-    6,
-    6.5,
-    7,
-    8,
-    9,
-    10,
-    10.3,
-    11,
-    12,
-    13,
-    14,
-    15,
-]
-ADVANCE_BANDS = [4.0, 5.0, 5.3, 6.0, 7.0, 8.0, 10.0, 10.3, 15.0]
-DELTAS = np.arange(20) * np.pi / 10
+BANDS = data.BANDS
+DELTAS = data.DELTAS
+N_PHASE = data.N_PHASE
 CONTEXT = 512
 HORIZON = 32
 SEED = 0
@@ -172,28 +152,31 @@ def main(argv=None) -> int:
     advance_source = json.loads(advance_path.read_text())
     capacity_source = json.loads(capacity_path.read_text())
     decoding_source = json.loads(decoding_path.read_text())
-    if advance_source["design"]["n_phase"] != 16:
-        raise ValueError("Sec 1 advance artifact must have 16 phases")
-    if capacity_source["design"]["bands"] != NATURAL_BANDS:
-        raise ValueError("capacity bands differ from the Sec 3 natural design")
-    if decoding_source["design"]["bands"] != ADVANCE_BANDS:
-        raise ValueError("decoding bands differ from the Sec 3 advance design")
+    if advance_source["design"]["n_phase"] != N_PHASE:
+        raise ValueError("behavior artifact must use the shared phase grid")
+    if capacity_source["design"]["bands"] != BANDS:
+        raise ValueError("capacity bands differ from the shared design")
+    if decoding_source["design"]["bands"] != BANDS:
+        raise ValueError("decoding bands differ from the shared design")
 
-    advance_phases = data.phase_grid(16)
-    natural_phases = np.concatenate([advance_phases, advance_phases + np.pi / 16])
+    phases = data.phase_grid(N_PHASE)
     x_natural, y_natural, _, _ = data.pure_tone_contexts(
-        NATURAL_BANDS, natural_phases, context=CONTEXT, horizon=HORIZON
+        BANDS, phases, context=CONTEXT, horizon=HORIZON
     )
     x_advance, y_advance, _, _ = data.phase_advance_contexts(
-        ADVANCE_BANDS, DELTAS, advance_phases, context=CONTEXT, horizon=HORIZON
+        BANDS, DELTAS, phases, context=CONTEXT, horizon=HORIZON
     )
 
     model = backends.load_model("timesfm", CONTEXT, args.batch)
-    print("TimesFM loaded; Pass A: 19 bands x 32 phases", flush=True)
+    print(f"TimesFM loaded; Pass A: {len(BANDS)} bands x {N_PHASE} phases", flush=True)
     natural_prediction = backends.forecast(
         "timesfm", model, x_natural, batch=args.batch, horizon=HORIZON
     )
-    print("Pass A complete; Pass B: 9 bands x 20 advances x 16 phases", flush=True)
+    print(
+        f"Pass A complete; Pass B: {len(BANDS)} bands x {len(DELTAS)} advances "
+        f"x {N_PHASE} phases",
+        flush=True,
+    )
     advance_prediction = backends.forecast(
         "timesfm", model, x_advance, batch=args.batch, horizon=HORIZON
     )
@@ -201,8 +184,8 @@ def main(argv=None) -> int:
 
     natural_records = []
     natural_differences = []
-    for band_index, band in enumerate(NATURAL_BANDS):
-        sl = slice(band_index * 32, (band_index + 1) * 32)
+    for band_index, band in enumerate(BANDS):
+        sl = slice(band_index * N_PHASE, (band_index + 1) * N_PHASE)
         rows = [
             residual.decompose(pred, target, band)
             for pred, target in zip(natural_prediction[sl], y_natural[sl], strict=True)
@@ -210,19 +193,17 @@ def main(argv=None) -> int:
         delta = data.natural_delta(band)
         cell = behavior_cell(advance_source["cells"], band, delta)
         summary = summarize(rows)
-        first16 = summarize(rows[:16])
-        difference = consistency(first16, cell)
+        difference = consistency(summary, cell)
         natural_differences.append(difference)
         natural_records.append(
             {
                 "b": float(band),
                 "delta": delta,
-                "n_phase": 32,
+                "n_phase": N_PHASE,
                 "natural": True,
                 "copy": bool(np.isclose(delta, 0.0)),
                 "metrics": summary,
-                "first16_metrics": first16,
-                "first16_sec1_abs_difference": difference,
+                "behavior_abs_difference": difference,
                 "joins": capacity_join(capacity_source["bands"][f"{band:g}"]),
                 "sec1_behavior": cell,
             }
@@ -237,10 +218,10 @@ def main(argv=None) -> int:
     advance_records = []
     advance_differences = []
     row_index = 0
-    for band in ADVANCE_BANDS:
+    for band in BANDS:
         for delta in DELTAS:
-            sl = slice(row_index, row_index + 16)
-            row_index += 16
+            sl = slice(row_index, row_index + N_PHASE)
+            row_index += N_PHASE
             contexts = x_advance[sl]
             targets = y_advance[sl]
             predictions = advance_prediction[sl]
@@ -260,7 +241,7 @@ def main(argv=None) -> int:
                 {
                     "b": float(band),
                     "delta": float(delta),
-                    "n_phase": 16,
+                    "n_phase": N_PHASE,
                     "natural": bool(np.isclose(delta, data.natural_delta(band))),
                     "copy": bool(np.isclose(delta, 0.0)),
                     "metrics": summary,
@@ -282,12 +263,12 @@ def main(argv=None) -> int:
         "advance_cells": len(advance_records),
         "advance_max_abs_difference": max_advance,
         "advance_pass": bool(max_advance <= TOLERANCE),
-        "natural_first16_cells": len(natural_records),
-        "natural_first16_max_abs_difference": max_natural,
-        "natural_first16_pass": bool(max_natural <= TOLERANCE),
+        "natural_cells": len(natural_records),
+        "natural_max_abs_difference": max_natural,
+        "natural_pass": bool(max_natural <= TOLERANCE),
     }
-    if not checks["advance_pass"] or not checks["natural_first16_pass"]:
-        raise RuntimeError(f"Sec 1 consistency check failed: {checks}")
+    if not checks["advance_pass"] or not checks["natural_pass"]:
+        raise RuntimeError(f"behavior consistency check failed: {checks}")
 
     natural_predictors = [
         "p20_harmonic_r2",
@@ -299,10 +280,7 @@ def main(argv=None) -> int:
     natural_associations = association_set(
         natural_records, natural_predictors, [*residual_outcomes, "r", "dk"]
     )
-    decoding_records = [
-        record for record in natural_records if record["b"] in ADVANCE_BANDS
-    ]
-    for record in decoding_records:
+    for record in natural_records:
         record["joins"].update(
             decoding_join(decoding_source["bands"][f"{record['b']:g}"])
         )
@@ -312,17 +290,16 @@ def main(argv=None) -> int:
         for kind in ["linear", "quadratic"]
     ]
     decoding_associations = association_set(
-        decoding_records, decoding_predictors, residual_outcomes
+        natural_records, decoding_predictors, residual_outcomes
     )
     associations = {
         "design": {
             "method": "Spearman correlation of per-band aggregate metrics",
-            "natural_sample": "19 bands; frozen capacity joins and 32-phase residuals",
-            "decoding_sample": "9 bands; frozen decoding joins and natural residuals",
+            "sample": "same 19 bands and 16 phases for all joins",
             "interpretation": "descriptive association only; no causal inference",
         },
         "natural_19": natural_associations,
-        "decoding_9": decoding_associations,
+        "decoding_19": decoding_associations,
     }
 
     output = {
@@ -332,14 +309,11 @@ def main(argv=None) -> int:
             "horizon": HORIZON,
             "seed": SEED,
             "batch": args.batch,
-            "natural_bands": NATURAL_BANDS,
-            "natural_n_phase": 32,
-            "natural_phase_order": (
-                "Sec 1's 16 full-circle phases first, then their 32-grid midpoints"
-            ),
-            "advance_bands": ADVANCE_BANDS,
+            "natural_bands": BANDS,
+            "natural_n_phase": N_PHASE,
+            "advance_bands": BANDS,
             "deltas": DELTAS.tolist(),
-            "advance_n_phase": 16,
+            "advance_n_phase": N_PHASE,
             "sources": {
                 "behavior": str(advance_path.relative_to(ROOT)),
                 "capacity": str(capacity_path.relative_to(ROOT)),

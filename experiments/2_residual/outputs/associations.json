@@ -1,8 +1,7 @@
 {
   "design": {
     "method": "Spearman correlation of per-band aggregate metrics",
-    "natural_sample": "19 bands; frozen capacity joins and 32-phase residuals",
-    "decoding_sample": "9 bands; frozen decoding joins and natural residuals",
+    "sample": "same 19 bands and 16 phases for all joins",
     "interpretation": "descriptive association only; no causal inference"
   },
   "natural_19": [
@@ -10,25 +9,25 @@
       "predictor": "p20_harmonic_r2",
       "outcome": "E_total",
       "n": 19,
-      "spearman_rho": -0.8859649122807017
+      "spearman_rho": -0.8894736842105263
     },
     {
       "predictor": "p20_harmonic_r2",
       "outcome": "E_gain",
       "n": 19,
-      "spearman_rho": -0.9087719298245613
+      "spearman_rho": -0.9263157894736841
     },
     {
       "predictor": "p20_harmonic_r2",
       "outcome": "E_phase",
       "n": 19,
-      "spearman_rho": -0.6578947368421053
+      "spearman_rho": -0.6526315789473683
     },
     {
       "predictor": "p20_harmonic_r2",
       "outcome": "E_aniso",
       "n": 19,
-      "spearman_rho": 0.8333333333333334
+      "spearman_rho": 0.6140350877192983
     },
     {
       "predictor": "p20_harmonic_r2",
@@ -40,91 +39,91 @@
       "predictor": "p20_harmonic_r2",
       "outcome": "r",
       "n": 19,
-      "spearman_rho": 0.9122807017543859
+      "spearman_rho": 0.9070175438596491
     },
     {
       "predictor": "p20_harmonic_r2",
       "outcome": "dk",
       "n": 19,
-      "spearman_rho": -0.8614035087719297
+      "spearman_rho": -0.8649122807017543
     },
     {
       "predictor": "p20_landmark_r2",
       "outcome": "E_total",
       "n": 19,
-      "spearman_rho": -0.8842105263157896
+      "spearman_rho": -0.8912280701754386
     },
     {
       "predictor": "p20_landmark_r2",
       "outcome": "E_gain",
       "n": 19,
-      "spearman_rho": -0.8807017543859648
+      "spearman_rho": -0.9
     },
     {
       "predictor": "p20_landmark_r2",
       "outcome": "E_phase",
       "n": 19,
-      "spearman_rho": -0.6385964912280702
+      "spearman_rho": -0.6596491228070176
     },
     {
       "predictor": "p20_landmark_r2",
       "outcome": "E_aniso",
       "n": 19,
-      "spearman_rho": 0.8333333333333334
+      "spearman_rho": 0.6105263157894737
     },
     {
       "predictor": "p20_landmark_r2",
       "outcome": "E_out",
       "n": 19,
-      "spearman_rho": -0.83859649122807
+      "spearman_rho": -0.8543859649122807
     },
     {
       "predictor": "p20_landmark_r2",
       "outcome": "r",
       "n": 19,
-      "spearman_rho": 0.882456140350877
+      "spearman_rho": 0.8859649122807017
     },
     {
       "predictor": "p20_landmark_r2",
       "outcome": "dk",
       "n": 19,
-      "spearman_rho": -0.863157894736842
+      "spearman_rho": -0.8701754385964912
     },
     {
       "predictor": "p20_pca2_r2",
       "outcome": "E_total",
       "n": 19,
-      "spearman_rho": -0.8298245614035088
+      "spearman_rho": -0.8245614035087718
     },
     {
       "predictor": "p20_pca2_r2",
       "outcome": "E_gain",
       "n": 19,
-      "spearman_rho": -0.8982456140350877
+      "spearman_rho": -0.9070175438596491
     },
     {
       "predictor": "p20_pca2_r2",
       "outcome": "E_phase",
       "n": 19,
-      "spearman_rho": -0.5929824561403508
+      "spearman_rho": -0.5649122807017544
     },
     {
       "predictor": "p20_pca2_r2",
       "outcome": "E_aniso",
       "n": 19,
-      "spearman_rho": 0.8421052631578947
+      "spearman_rho": 0.6859649122807018
     },
     {
       "predictor": "p20_pca2_r2",
       "outcome": "E_out",
       "n": 19,
-      "spearman_rho": -0.8105263157894737
+      "spearman_rho": -0.7894736842105263
     },
     {
       "predictor": "p20_pca2_r2",
       "outcome": "r",
       "n": 19,
-      "spearman_rho": 0.9017543859649122
+      "spearman_rho": 0.9
     },
     {
       "predictor": "p20_pca2_r2",
@@ -136,165 +135,165 @@
       "predictor": "p20_pca4_r2",
       "outcome": "E_total",
       "n": 19,
-      "spearman_rho": -0.7052631578947368
+      "spearman_rho": -0.6614035087719298
     },
     {
       "predictor": "p20_pca4_r2",
       "outcome": "E_gain",
       "n": 19,
-      "spearman_rho": -0.7947368421052632
+      "spearman_rho": -0.7701754385964912
     },
     {
       "predictor": "p20_pca4_r2",
       "outcome": "E_phase",
       "n": 19,
-      "spearman_rho": -0.6105263157894737
+      "spearman_rho": -0.5526315789473685
     },
     {
       "predictor": "p20_pca4_r2",
       "outcome": "E_aniso",
       "n": 19,
-      "spearman_rho": 0.5929824561403508
+      "spearman_rho": 0.44912280701754387
     },
     {
       "predictor": "p20_pca4_r2",
       "outcome": "E_out",
       "n": 19,
-      "spearman_rho": -0.7333333333333334
+      "spearman_rho": -0.6719298245614035
     },
     {
       "predictor": "p20_pca4_r2",
       "outcome": "r",
       "n": 19,
-      "spearman_rho": 0.7894736842105263
+      "spearman_rho": 0.756140350877193
     },
     {
       "predictor": "p20_pca4_r2",
       "outcome": "dk",
       "n": 19,
-      "spearman_rho": -0.6912280701754386
+      "spearman_rho": -0.6526315789473683
     }
   ],
-  "decoding_9": [
+  "decoding_19": [
     {
       "predictor": "p20_delta_linear_r2",
       "outcome": "E_total",
-      "n": 9,
-      "spearman_rho": -0.5499999999999999
+      "n": 19,
+      "spearman_rho": 0.0
     },
     {
       "predictor": "p20_delta_linear_r2",
       "outcome": "E_gain",
-      "n": 9,
-      "spearman_rho": -0.33333333333333337
+      "n": 19,
+      "spearman_rho": 0.09473684210526316
     },
     {
       "predictor": "p20_delta_linear_r2",
       "outcome": "E_phase",
-      "n": 9,
-      "spearman_rho": -0.3
+      "n": 19,
+      "spearman_rho": -0.15964912280701754
     },
     {
       "predictor": "p20_delta_linear_r2",
       "outcome": "E_aniso",
-      "n": 9,
-      "spearman_rho": 0.39999999999999997
+      "n": 19,
+      "spearman_rho": -0.38070175438596493
     },
     {
       "predictor": "p20_delta_linear_r2",
       "outcome": "E_out",
-      "n": 9,
-      "spearman_rho": -0.48333333333333334
+      "n": 19,
+      "spearman_rho": -0.01754385964912281
     },
     {
       "predictor": "p20_delta_quadratic_r2",
       "outcome": "E_total",
-      "n": 9,
-      "spearman_rho": -0.9
+      "n": 19,
+      "spearman_rho": -0.7912280701754386
     },
     {
       "predictor": "p20_delta_quadratic_r2",
       "outcome": "E_gain",
-      "n": 9,
-      "spearman_rho": -0.7166666666666667
+      "n": 19,
+      "spearman_rho": -0.6929824561403508
     },
     {
       "predictor": "p20_delta_quadratic_r2",
       "outcome": "E_phase",
-      "n": 9,
-      "spearman_rho": -0.9666666666666667
+      "n": 19,
+      "spearman_rho": -0.9017543859649122
     },
     {
       "predictor": "p20_delta_quadratic_r2",
       "outcome": "E_aniso",
-      "n": 9,
-      "spearman_rho": 0.7333333333333334
+      "n": 19,
+      "spearman_rho": 0.4473684210526316
     },
     {
       "predictor": "p20_delta_quadratic_r2",
       "outcome": "E_out",
-      "n": 9,
-      "spearman_rho": -0.9166666666666666
+      "n": 19,
+      "spearman_rho": -0.8350877192982457
     },
     {
       "predictor": "p20_target_linear_r2",
       "outcome": "E_total",
-      "n": 9,
-      "spearman_rho": -0.65
+      "n": 19,
+      "spearman_rho": -0.5614035087719299
     },
     {
       "predictor": "p20_target_linear_r2",
       "outcome": "E_gain",
-      "n": 9,
-      "spearman_rho": -0.6166666666666666
+      "n": 19,
+      "spearman_rho": -0.6210526315789473
     },
     {
       "predictor": "p20_target_linear_r2",
       "outcome": "E_phase",
-      "n": 9,
-      "spearman_rho": -0.3
+      "n": 19,
+      "spearman_rho": -0.5052631578947369
     },
     {
       "predictor": "p20_target_linear_r2",
       "outcome": "E_aniso",
-      "n": 9,
-      "spearman_rho": 0.5
+      "n": 19,
+      "spearman_rho": 0.12631578947368421
     },
     {
       "predictor": "p20_target_linear_r2",
       "outcome": "E_out",
-      "n": 9,
-      "spearman_rho": -0.5833333333333334
+      "n": 19,
+      "spearman_rho": -0.5298245614035089
     },
     {
       "predictor": "p20_target_quadratic_r2",
       "outcome": "E_total",
-      "n": 9,
-      "spearman_rho": -0.9333333333333332
+      "n": 19,
+      "spearman_rho": -0.7298245614035088
     },
     {
       "predictor": "p20_target_quadratic_r2",
       "outcome": "E_gain",
-      "n": 9,
-      "spearman_rho": -0.9166666666666666
+      "n": 19,
+      "spearman_rho": -0.6333333333333333
     },
     {
       "predictor": "p20_target_quadratic_r2",
       "outcome": "E_phase",
-      "n": 9,
-      "spearman_rho": -0.8333333333333333
+      "n": 19,
+      "spearman_rho": -0.763157894736842
     },
     {
       "predictor": "p20_target_quadratic_r2",
       "outcome": "E_aniso",
-      "n": 9,
-      "spearman_rho": 0.7333333333333334
+      "n": 19,
+      "spearman_rho": 0.4140350877192982
     },
     {
       "predictor": "p20_target_quadratic_r2",
       "outcome": "E_out",
-      "n": 9,
-      "spearman_rho": -0.9833333333333333
+      "n": 19,
+      "spearman_rho": -0.819298245614035
     }
   ]
 }

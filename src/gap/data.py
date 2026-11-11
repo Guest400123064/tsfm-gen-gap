@@ -7,6 +7,10 @@ from collections.abc import Callable, Sequence
 import numpy as np
 
 DEFAULT_PERIOD = 32
+BANDS = [1, 2, 3, 4, 4.5, 5, 5.3, 6, 6.5, 7, 8, 9, 10, 10.3, 11, 12, 13, 14, 15]
+DISPLAY_BANDS = [4, 5, 5.3, 7, 8, 10.3]
+N_PHASE = 16
+DELTAS = np.arange(20) * np.pi / 10
 
 
 def tone(

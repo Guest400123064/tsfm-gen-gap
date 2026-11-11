@@ -2,37 +2,42 @@
 
 ## TLDR
 
-TimesFM 2.5 natural continuation varies strongly with band. Frequency and integer status
-are associated with failure, but neither determines it: 93/126 fractional bands and 6/15
-integer bands reach `r≥0.5`. Canonical b4/b8/b5.3 are accurate; b5/b7 fail.
+Natural continuation varies strongly with band: 93/126 fractional bands and 6/15 integer
+bands reach `r≥0.5`. The dense sweep reveals broad but incomplete rotation behavior;
+neither frequency nor integer status determines failure.
 
 ## What it does
 
-- `census.py`: TimesFM, Chronos-Bolt, and Timestral pure-tone continuation on 19 bands
-  with 16 phases.
-- `advance.py`: TimesFM 2.5, context 512, horizon 32, 141 bands (`1.0:0.1:15.0`) ×
-  20 advances (`0:0.1π:1.9π`) × 16 phases, seed 0. Each cell reports mean/std `r` and
-  `Δk`, complex mean `khat`, absolute phase error/scatter, and normalized full-waveform
-  MSE. No raw prediction arrays are stored.
+For patch `j=0..15` and within-patch time `τ=0..31`, the input is
 
-`Δ` is total per-patch advance. Natural continuation is extracted at
-`Δ=2πb (mod 2π)`; `Δ=0` is repeated-patch copy, including at fractional bands. The
-analytic copy baseline has `r=1` and `Δk=|exp(iΔ)-1|` and requires no inference.
+```text
+x_j(τ) = sqrt(2) cos(2πbτ/32 + φ0 + jΔ).
+```
+
+The target continues this rule for 32 samples. Natural continuation uses
+`Δ=2πb (mod 2π)`; `Δ=0` copies the last patch. Each patch has unit power.
+
+- `census.py`: TimesFM 2.5, Chronos-Bolt, and Timestral on the shared 19-band analysis
+  set and 16 phases. TimesFM/Bolt use context 512; Timestral uses 8192, so this is
+  behavioral replication, not a controlled architecture comparison.
+- `advance.py`: TimesFM 2.5 on all 141 one-decimal bands `1.0..15.0`, 20 advances
+  `0,0.1π,..,1.9π`, and 16 phases. This dense grid is the discovery sweep; no bands are
+  selected from its outcomes. Context/horizon are 512/32, seed 0.
+
+The shared analysis set used downstream contains every integer `1..15` plus fixed
+near-integer contrasts `4.5,5.3,6.5,10.3`. The six bands in the curve figure illustrate
+successful/failing integer and fractional cases; they do not define the sample.
+
+Each cell averages `r=|ẑ|²/|z|²` and `Δk=|ẑ/z−1|` over phases, where `z` is the
+least-squares target-band coefficient. It also stores phase scatter and normalized
+waveform MSE. The analytic copy reference is `r=1`, `Δk=|exp(iΔ)−1|`.
 
 ## Results
 
-At natural advance, median `r=0.718`, median `Δk=0.227`, and median waveform MSE is
-`0.0697`. At the descriptive cuts, 99/141 cells have `r≥0.5`; 59/141 have `r≥0.8`; and
-59/141 have `Δk≤0.2`. A total of 59/141 pass both `r≥0.5` and `Δk≤0.2`.
-
-The joint count depends on the cut: `36/59/87` cells pass `r≥0.5` with
-`Δk≤0.1/0.2/0.3`. The sweep shows broad but incomplete success. It does not define a
-natural boundary.
-
-Frequency and integer status both correlate with failure. Fractional bands pass
-`r≥0.5` in 93/126 cases; integer bands pass in 6/15 (Fisher exact `p=0.014`). Band
-index correlates with `r` (Spearman `ρ=-0.546`) and `Δk` (`ρ=+0.568`). Exceptions such
-as b5 vs b5.3 and b7 vs b8 remain.
+At natural advance, 99/141 cells have `r≥0.5`; 59/141 pass both `r≥0.5` and `Δk≤0.2`.
+The joint count is 36/59/87 at `Δk≤0.1/0.2/0.3`, so these are descriptive cuts, not a
+natural boundary. Band index correlates with `r` (`ρ=-0.546`) and `Δk` (`ρ=0.568`).
+Fractional-band copy has median `r=0.305`: the model does not generally copy input.
 
 | band | natural `Δ/π` | `r` | `Δk` | waveform MSE |
 |---|---:|---:|---:|---:|
@@ -43,25 +48,11 @@ as b5 vs b5.3 and b7 vs b8 remain.
 | 8 | 0 | 0.996 | 0.005 | 0.00007 |
 | 10.3 | 0.6 | 0.943 | 0.105 | 0.01925 |
 
-Natural retention ranges from `0.0066` (b6) to `1.0336` (b2.4); `Δk` ranges from
-`0.00188` (b6.4) to `1.309` (b5). At fractional-band copy stimuli (`Δ=0`), median
-`r=0.305` and `Δk=1.119`, so the model does not copy the last patch in general.
-
-## Figures
-
 ![Census](figs/census.png)
-
-*Cross-model pure-tone behavioral replication; open grey phase markers indicate `r<0.05`.*
 
 ![Advance heatmap](figs/advance_heatmap.png)
 
-*Complete appendix-ready grid with retention, phasor error, and waveform error. Open
-white circles mark natural continuation. Numeric axes and unclipped error scales.*
-
 ![Advance curves](figs/advance_curves.png)
-
-*Canonical main-paper panels at `b=4,5,5.3,7,8,10.3`; orange diamonds mark natural
-continuation and grey dashed lines show the analytic copy reference.*
 
 ## How to run
 
@@ -71,5 +62,5 @@ make
 make clean
 ```
 
-Artifacts are `outputs/{census,advance}.json` and the three PNGs above. Defaults are
-fixed in the scripts; `--batch` controls inference batch size.
+Artifacts are `outputs/{census,advance}.json` and the three PNGs above. `--batch`
+controls inference batch size; no raw predictions are stored.

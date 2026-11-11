@@ -1,4 +1,4 @@
-"""Plot appendix controls: spectral, DFT, toy, and aliasing."""
+"""Plot spectral, toy, and aliasing appendix controls."""
 
 from __future__ import annotations
 
@@ -34,7 +34,6 @@ def plot_spectral(data: dict) -> plt.Figure:
     advance = np.asarray([data[band]["coefficient_advance"] for band in bands])
     frac = np.asarray([float(band) % 1 for band in bands])
     expected = 2 * np.pi * frac
-
     fig, axes = plt.subplots(1, 2, figsize=(TEXT_WIDTH, 2.6), constrained_layout=True)
     axes[0].plot(bands, advance, marker="o", color=INK, label="measured")
     axes[0].plot(bands, expected, marker="x", color=ACCENT, ls="none", label="2π frac")
@@ -43,11 +42,9 @@ def plot_spectral(data: dict) -> plt.Figure:
     axes[0].set_ylabel("coefficient advance")
     axes[0].set_title("Per-patch phase advance")
     axes[0].legend(fontsize=6)
-
     for band, color, label in (("4", INK, "b=4"), ("5.3", ACCENT, "b=5.3")):
         if band in data:
-            magnitude = np.asarray(data[band]["magnitude"])
-            axes[1].plot(magnitude, marker="o", color=color, label=label)
+            axes[1].plot(data[band]["magnitude"], marker="o", color=color, label=label)
     axes[1].set_yscale("log")
     axes[1].set_xlabel("DFT bin")
     axes[1].set_ylabel("mean magnitude")
@@ -56,50 +53,29 @@ def plot_spectral(data: dict) -> plt.Figure:
     return fig
 
 
-def plot_dft(data: dict) -> plt.Figure:
-    """Retention and ring fit across cross-bin coupling."""
-    apply_style()
-    alphas = sorted(data["runs"], key=float)
-    retention, ring = [], []
-    for alpha in alphas:
-        metrics = data["runs"][alpha]["metrics"]
-        retention.append(np.mean([value["r"] for value in metrics.values()]))
-        ring.append(np.mean([value["ring_r2"] for value in metrics.values()]))
-    fig, axes = plt.subplots(1, 2, figsize=(TEXT_WIDTH, 2.5), constrained_layout=True)
-    axes[0].plot(alphas, retention, marker="o", color=INK)
-    axes[0].set_ylim(0.98, 1.01)
-    axes[0].set_ylabel("mean retention")
-    axes[0].set_title("DFT control: retention")
-    axes[1].plot(alphas, ring, marker="s", color=ACCENT)
-    axes[1].set_ylim(0.98, 1.001)
-    axes[1].set_ylabel("mean ring $R^2$")
-    axes[1].set_title("DFT control: geometry")
-    for axis in axes:
-        axis.set_xlabel("cross-bin coupling $\\alpha$")
-    return fig
-
-
 def plot_toy(data: dict) -> plt.Figure:
-    """Held-out band retention and ring fit for the SimTFM diet."""
+    """Mean natural retention and ring fit across training seeds."""
     apply_style()
-    alphas = sorted(data["runs"], key=float)
-    bands = sorted(data["runs"][alphas[0]]["metrics"], key=float)
+    bands = data["design"]["natural_bands"]
+    keys = [f"{band:g}" for band in bands]
+    runs = list(data["runs"].values())
+    retention = np.asarray(
+        [[run["natural"][band]["r"] for band in keys] for run in runs]
+    )
+    ring = np.asarray(
+        [[run["natural"][band]["ring_r2"] for band in keys] for run in runs]
+    )
     fig, axes = plt.subplots(1, 2, figsize=(TEXT_WIDTH, 2.7), constrained_layout=True)
-    colors = plt.cm.viridis(np.linspace(0.1, 0.9, len(alphas)))
-    for alpha, color in zip(alphas, colors, strict=True):
-        metrics = data["runs"][alpha]["metrics"]
-        retention = [metrics[band]["r"] for band in bands]
-        ring = [metrics[band]["ring_r2"] for band in bands]
-        axes[0].plot(bands, retention, marker="o", color=color, label=f"α={alpha}")
-        axes[1].plot(bands, ring, marker="s", color=color, label=f"α={alpha}")
-    axes[0].axhline(0.5, color=ACCENT, ls=(0, (2, 2)), lw=0.8)
-    axes[0].set_ylabel("energy retention $r$")
-    axes[0].set_title("Train {4,8}: held-out bands")
-    axes[1].set_ylabel("last-layer ring $R^2$")
-    axes[1].set_title("Ring fit")
-    for axis in axes:
+    for values, axis, label in (
+        (retention, axes[0], "energy retention $r$"),
+        (ring, axes[1], "last-layer ring $R^2$"),
+    ):
+        axis.errorbar(bands, values.mean(0), yerr=values.std(0), marker="o", color=INK)
         axis.set_xlabel("band $b$")
-        axis.legend(fontsize=6)
+        axis.set_ylabel(label)
+    axes[0].axhline(0.5, color=ACCENT, ls=(0, (2, 2)), lw=0.8)
+    axes[0].set_title("Natural continuation")
+    axes[1].set_title("Ring geometry")
     return fig
 
 
@@ -116,41 +92,23 @@ def plot_aliasing(data: dict) -> plt.Figure:
     ax.set_ylabel("out-of-bin energy fraction")
     ax.set_title("Leakage proxy (appendix)")
     ax.tick_params(axis="x", rotation=35)
-    ax.text(
-        0.02,
-        0.95,
-        "red: proxy predicts failure",
-        transform=ax.transAxes,
-        color=ACCENT,
-        fontsize=6,
-        va="top",
-    )
     return fig
 
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument(
-        "--spectral", type=Path, default=HERE.parent / "outputs/spectral.json"
-    )
-    parser.add_argument("--dft", type=Path, default=HERE.parent / "outputs/dft.json")
-    parser.add_argument("--toy", type=Path, default=HERE.parent / "outputs/toy.json")
-    parser.add_argument(
-        "--aliasing", type=Path, default=HERE.parent / "outputs/aliasing.json"
-    )
     parser.add_argument("--output-dir", type=Path, default=HERE.parent / "figs")
     args = parser.parse_args(argv)
-
-    save_figure(
-        plot_spectral(json.loads(args.spectral.read_text())),
-        args.output_dir / "spectral.png",
-    )
-    save_figure(plot_dft(json.loads(args.dft.read_text())), args.output_dir / "dft.png")
-    save_figure(plot_toy(json.loads(args.toy.read_text())), args.output_dir / "toy.png")
-    save_figure(
-        plot_aliasing(json.loads(args.aliasing.read_text())),
-        args.output_dir / "aliasing.png",
-    )
+    inputs = HERE.parent / "outputs"
+    for name, function in (
+        ("spectral", plot_spectral),
+        ("toy", plot_toy),
+        ("aliasing", plot_aliasing),
+    ):
+        save_figure(
+            function(json.loads((inputs / f"{name}.json").read_text())),
+            args.output_dir / f"{name}.png",
+        )
     return 0
 
 

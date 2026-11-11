@@ -33,3 +33,14 @@ def test_harmonic_geometry_rejects_bad_phase_count():
     phases = np.arange(30.0)
     with pytest.raises(ValueError):
         geometry.harmonic_geometry(np.zeros((30, 4)), phases)
+
+
+def test_ring_directions_are_orthonormal():
+    phases = 2 * np.pi * np.arange(16) / 16
+    fit = geometry.harmonic_geometry(_ring(phases), phases)
+    radial, tangent = geometry.ring_directions(
+        np.asarray(fit["a"]), np.asarray(fit["b"]), phases
+    )
+    np.testing.assert_allclose(np.sum(radial**2, axis=1), 1, atol=1e-12)
+    np.testing.assert_allclose(np.sum(tangent**2, axis=1), 1, atol=1e-12)
+    np.testing.assert_allclose(np.sum(radial * tangent, axis=1), 0, atol=1e-12)

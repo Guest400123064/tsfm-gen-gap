@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-__all__ = ["harmonic_geometry", "pca_plane", "plane_angles"]
+__all__ = ["harmonic_geometry", "pca_plane", "plane_angles", "ring_directions"]
 
 
 def harmonic_geometry(
@@ -69,6 +69,32 @@ def harmonic_geometry(
         "condition": float(singular[1] / (singular[0] + 1e-30)),
         "radius": float(np.sqrt((np.linalg.norm(a) ** 2 + np.linalg.norm(b) ** 2) / 2)),
     }
+
+
+def ring_directions(
+    a: np.ndarray, b: np.ndarray, phases: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """Unit radial and phase-increasing tangent directions of a fitted ring."""
+    a = np.asarray(a, dtype=float)
+    b = np.asarray(b, dtype=float)
+    phases = np.asarray(phases, dtype=float)
+    if a.ndim != 1 or b.ndim != 1 or a.shape != b.shape:
+        raise ValueError("a and b must be matching one-dimensional arrays")
+    if phases.ndim != 1:
+        raise ValueError("phases must be one-dimensional")
+    cos = np.cos(phases)[:, None]
+    sin = np.sin(phases)[:, None]
+    radial = cos * a + sin * b
+    tangent = -sin * a + cos * b
+    radial_norm = np.linalg.norm(radial, axis=1, keepdims=True)
+    if np.any(radial_norm < 1e-12):
+        raise ValueError("ring has a zero radial direction")
+    radial = radial / radial_norm
+    tangent = tangent - np.sum(tangent * radial, axis=1, keepdims=True) * radial
+    tangent_norm = np.linalg.norm(tangent, axis=1, keepdims=True)
+    if np.any(tangent_norm < 1e-12):
+        raise ValueError("ring has a zero tangential direction")
+    return radial, tangent / tangent_norm
 
 
 def pca_plane(h: np.ndarray, k: int = 2) -> np.ndarray:

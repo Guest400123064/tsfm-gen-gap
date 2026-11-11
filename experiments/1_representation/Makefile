@@ -2,8 +2,8 @@ ROOT ?= ../..
 PY ?= $(ROOT)/.venv/bin/python
 HF ?= $(ROOT)/.venv/bin/hf
 
-OUTPUTS = outputs/geometry.json outputs/capacity.json outputs/decoding.json
-FIGS = figs/geometry.png figs/capacity.png figs/decoding.png
+OUTPUTS = outputs/geometry.json outputs/capacity.json outputs/decoding.json outputs/intervention.json
+FIGS = figs/geometry.png figs/capacity.png figs/decoding.png figs/layers.png figs/intervention.png
 
 .PHONY: all checkpoints clean
 
@@ -21,8 +21,14 @@ outputs/capacity.json: scripts/capacity.py $(ROOT)/src/gap/backends.py $(ROOT)/s
 outputs/decoding.json: scripts/decoding.py $(ROOT)/src/gap/backends.py $(ROOT)/src/gap/data.py $(ROOT)/src/gap/probe.py
 	$(PY) scripts/decoding.py --output $@
 
-$(FIGS) &: $(OUTPUTS) scripts/plot.py $(ROOT)/src/gap/plotting.py $(ROOT)/experiments/0_failure/outputs/advance.json
+outputs/intervention.json: scripts/intervene.py $(ROOT)/src/gap/backends.py $(ROOT)/src/gap/data.py $(ROOT)/src/gap/geometry.py $(ROOT)/src/gap/probe.py $(ROOT)/src/gap/residual.py
+	$(PY) scripts/intervene.py --output $@
+
+$(filter-out figs/intervention.png,$(FIGS)) &: $(filter-out outputs/intervention.json,$(OUTPUTS)) scripts/plot.py $(ROOT)/src/gap/plotting.py $(ROOT)/experiments/0_failure/outputs/advance.json
 	$(PY) scripts/plot.py --output-dir figs
+
+figs/intervention.png: outputs/intervention.json scripts/plot_intervention.py $(ROOT)/src/gap/plotting.py
+	$(PY) scripts/plot_intervention.py --output $@
 
 clean:
 	rm -rf outputs/* figs/*

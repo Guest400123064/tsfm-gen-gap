@@ -15,10 +15,10 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from gap import backends, data, geometry, probe  # noqa: E402
 
-BANDS = [1, 2, 3, 4, 4.5, 5, 5.3, 6, 6.5, 7, 8, 9, 10, 10.3, 11, 12, 13, 14, 15]
+BANDS = data.BANDS
 CONTEXT = 512
 HORIZON = 32
-N_PHASE = 32
+N_PHASE = data.N_PHASE
 PHASES = data.phase_grid(N_PHASE)
 LANDMARKS = (0, N_PHASE // 4, N_PHASE // 2)
 TEST = np.asarray([i for i in range(N_PHASE) if i not in LANDMARKS])

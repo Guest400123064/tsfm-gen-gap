@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from gap import backends, data, probe  # noqa: E402
 
-DEFAULT_BANDS = "1,2,3,4,4.5,5,5.3,6,6.5,7,8,9,10,10.3,11,12,13,14,15"
+DEFAULT_BANDS = ",".join(f"{band:g}" for band in data.BANDS)
 DEFAULT_MODELS = "timesfm,bolt,timestral"
 CONTEXTS = {"timesfm": 512, "bolt": 512, "timestral": 8192}
 

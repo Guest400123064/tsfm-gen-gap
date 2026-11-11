@@ -2,60 +2,49 @@
 
 ## TLDR
 
-Controls that support the main text but do not carry the claim: the spectral sanity
-check, the DFT diagonal-basis consistency check, the raw-waveform toy, and the
-patch-aliasing proxy. The two-patch minimal-map experiment (old E9) is archived and out
-of scope.
+A rectangular-window leakage proxy does not predict the observed failure set. A minimal
+raw-waveform transformer learns rotations at its two training bands but fails to transfer
+to held-out bands; this reproduces sparse-support failure, not TimesFM's cause.
 
-## Experiments
+## What it does
 
-- `scripts/spectral.py` — integer vs fractional tone spectra under the 32-sample patch.
-- `scripts/dft.py` — DFT-feature transformer with fixed mixing and a learned readout;
-  checks whether the task is easy in a diagonal basis.
-- `scripts/toy.py` — SimTFM sparse-diet toy; nonlinear patch encoder and head.
-- `scripts/aliasing.py` — simple patch-aliasing prediction vs the observed band set.
+All stimuli use the shared equation, 32-sample patches, and unit power.
+
+- `spectral.py`: exact per-patch phasor advance and patch spectra at b4/b5/b5.3/b6/b8.
+  It checks the distinction between integer-band copy and fractional-band leakage.
+- `aliasing.py`: a rectangular-window out-of-bin-energy null at the seven displayed
+  bands. It tests only that simple proxy, not every tokenizer aliasing mechanism.
+- `toy.py`: two-layer SimTFM (width 64, four heads, nonlinear GLU encoder and SiLU
+  residual head), context/horizon 512/32. Three seeds each train for 2000 steps, batch 64,
+  Adam `lr=1e-3`. Every training sequence samples band from `{4,8}`, phase uniformly on
+  `[0,2π)`, and per-patch advance uniformly on `[0,2π)`. Broad advances prevent the
+  integer-natural training task from being solved by copy.
+
+Toy evaluation uses the same 19 bands, 20 advances, and 16 phases as the main analyses.
+Natural target decoding uses leave-one-phase-out; controlled target decoding uses
+leave-one-advance-out. Both include training-mean and fixed-seed shuffle controls. Natural
+integer-band decoding can still be copy, so transfer claims come from controlled advances.
+Metrics are retention, phasor error, last-state ring fit, and target-phasor `R²`.
 
 ## Results
 
-`spectral.json`: integer bands have zero coefficient advance and a single DFT bin;
-`b=5.3` has advance `1.885 = 2π·0.3` and leakage into neighboring bins. `aliasing.json`
-is a null control: a rectangular-window leakage predictor flags the fractional bands
-`5.3/10.3` as the failures, but those are the bands that work; the integer bands have
-zero leakage. A rectangular-window leakage proxy does not predict the observed failure
-set; this does not rule out other aliasing mechanisms in the tokenizer or phase jumps.
+The aliasing proxy flags working b5.3/b10.3 and gives zero leakage at failing integer
+bands; it does not explain the observed set.
 
-`dft.json`: all four coupling levels reach `r≈0.999`, `Δk≈0.001`, ring `R²≈0.999`.
-The DFT-feature transformer solves the task; this shows the task is easy in a diagonal
-basis, not that TimesFM's transport is exonerated. `toy.json`: SimTFM (nonlinear GLU
-encoder + SiLU residual head) trained on {4,8} gives `r≈1` at b4/b8 and
-`r≈0.001–0.009` at b5/6/7; last-layer ring `R²` stays 0.73–0.98. The toy also fails at
-held-out bands while its state admits a 2-D harmonic fit; we did not probe its readout.
-
-## Figures
+Across three toy seeds, mean natural retention is 1.008 at b4 and 1.000 at b8, while no
+held-out band exceeds 0.292. Controlled target `R²` is 0.999 at both training bands;
+held-out examples span -0.202..0.249 at b5 and -0.147..0.533 at b5.3. Many failing states
+retain ring structure, but b4.5/b6.5 show that the toy does not reproduce TimesFM's exact
+geometry profile. The toy establishes a minimal sparse-support failure, not a mechanism
+for the pretrained model.
 
 ![Spectral](figs/spectral.png)
 
-*Figure 3.1 — Left: measured per-patch coefficient advance vs `2π·frac(b)`. Integer
-bands have zero advance; b=5.3 has `1.885` rad. Right: mean patch spectrum for b4
-(single bin) and b5.3 (leakage into neighboring bins).*
-
-![DFT](figs/dft.png)
-
-*Figure 3.2 — DFT-feature control: mean retention and ring `R²` across cross-bin
-coupling α. The task is easy in the diagonal DFT basis at every α; this is a consistency
-check, not a claim that TimesFM's transport is exonerated.*
-
 ![Toy](figs/toy.png)
 
-*Figure 3.3 — SimTFM trained on bands {4,8} with a nonlinear GLU encoder and SiLU head.
-Held-out b5/6/7 fail despite a last-layer state that admits a 2-D harmonic fit; the toy
-has no readout probe, so this supports “ring present + failure,” not the full mechanism.*
+*Mean and population standard deviation over three training seeds.*
 
 ![Aliasing](figs/aliasing.png)
-
-*Figure 3.4 — Rectangular-window leakage proxy. It flags the fractional bands 5.3/10.3,
-which actually work, and gives zero for the failing integer bands; this proxy does not
-predict the observed failure set and does not rule out other aliasing mechanisms.*
 
 ## How to run
 
@@ -63,3 +52,6 @@ predict the observed failure set and does not rule out other aliasing mechanisms
 make
 make clean
 ```
+
+Artifacts are `outputs/{spectral,toy,aliasing}.json` and matching PNGs. Toy options are
+`--seeds 0,1,2`, `--steps 2000`, and `--batch 64`.
