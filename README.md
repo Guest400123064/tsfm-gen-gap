@@ -1,430 +1,290 @@
-# Time Series Foundation Models Generalize with Holes on Circle Rotations
+# Generalizing with Holes
 
-### Structured, non-uniform, partial function-class generalization in a controlled rotation task
+### What a controlled function class reveals about time series foundation models
 
-**Status**: 4-page workshop paper (AI4TS @ AAAI-27; anonymous during review). The LaTeX
-source is `docs/paper/AnonymousSubmission2027.tex`; this README is the canonical manuscript
-and artifact map.
-
-## Notation
-
-- Scalars and scalar functions are italic: $b$, $k$, $h$, $r$, $R^2$. Vectors are bold
-  italic lowercase: $\mathbf{x}_j$, $\mathbf{h}_j$. Matrices and linear maps are bold
-  uppercase: $\mathbf{W}$, $\mathbf{J}$.
-- The tokenizer output for a patch is `p0`. The last-block output is `p20`. Intermediate
-  block outputs are `p5`, `p10`, and `p15` (1-indexed transformer blocks). Names are
-  lowercase everywhere, including figure labels and tables.
-- $b$ is frequency in cycles per patch. Each patch has $k=32$ samples.
-- $\Delta$ is the total phase advance from one input patch to the next, in radians.
-  Natural continuation has $\Delta=2\pi b \pmod{2\pi}$. The special case $\Delta=0$
-  repeats the last input patch.
-- $r$ is retention: forecast energy at the target frequency divided by clean-target
-  energy. The complex ratio is $\hat k=\hat z/z$, so $r=|\hat k|^2$, and
-  $\Delta k=|\hat k-1|$ includes amplitude and phase error.
-- $E_{\mathrm{gain}}$, $E_{\mathrm{phase}}$, and $E_{\mathrm{out}}$ are non-negative
-  normalized residual energies. $E_{\mathrm{aniso}}$ is a signed in-band residual left
-  after gain and phase; it is not an energy.
-- A band is **failing** when $r<0.5$ at natural continuation. This is a descriptive
-  label, not a preregistered threshold; Section 2 reports its sensitivity.
+**Manuscript status.** This README is the canonical narrative and artifact map. The LaTeX
+source is `docs/paper/AnonymousSubmission2027.tex`; it is not part of this rewrite.
 
 ## Abstract
 
-Pure-tone continuation is a simple test of context-conditioned forecasting: the next patch
-is a phase rotation of the last patch. We ask whether TimesFM 2.5 implements that rule on
-a dense controlled lattice of 141 bands, 20 per-patch advances, and 16 phases, with a
-19-band cross-model census for behavioral replication. Natural continuation is strongly
-band-dependent. Integer and fractional bands both contain successes and failures, but
-frequency and integer status are associated with failure without determining it. At
-failing bands, `p20` phase rings are often distorted, yet phase and target-phasor
-information remain linearly decodable under held-out splits, already at `p5`;
-decodability does not show model use. An exact full-waveform decomposition splits the error into gain, phase, signed
-anisotropy, and out-of-band parts. Most failing bands are gain-dominated, while b5, b6.5,
-and b13 are phase-dominated. The forecast head remains locally responsive to fitted-ring
-directions with band-dependent gain, but bounded two-parameter calibration does not
-recover the rotation. The contribution is a diagnostic account of structured, non-uniform,
-partial function-class generalization, not a causal circuit or a repair.
+What does it mean for a time series foundation model to learn a simple forecasting rule?
+Aggregate benchmarks cannot distinguish a rule that works throughout a function class from
+one that works only in scattered parts of it. We study this question through an elementary
+task: continue a pure tone by applying a phase rotation to the most recent patch. The exact
+rule is known, and its frequency, phase, and phase advance can be varied independently.
 
-## 1. Failure identification
+Using TimesFM 2.5 as our main case study, we find successful and unsuccessful forecasts
+interleaved across frequencies. The failures do not have one common output signature:
+amplitude, phase, and out-of-band errors vary across cases. This leads us from behavior to
+representation. The exact predictor has a natural circular geometry; in the model, distorted
+circular structure is associated with failure, yet a separate readout can often recover the
+target even when the forecast is wrong. The relevant information is not confined to the final
+layer, and it remains decodable after controls that rule out simple copying.
 
-### 1.1 Task and stimuli
+A local intervention then shows that the forecast head still responds to directions suggested
+by this geometry, but its response changes across regimes. A small calibration does not
+restore the rule. The result is neither generalization nor its complete absence: it is partial,
+structured implementation of a simple function class. More broadly, controlled generative
+tasks provide a way to see failure modes that aggregate benchmark scores cannot resolve.
 
-Let $\mathbf{x}_j \in \mathbb{R}^k$, $k=32$, be the $j$-th input patch:
+## 1. A question about function classes, not one checkpoint
 
-```text
-x_j(tau) = sqrt(2) cos(2*pi*b*tau/32 + phi_0 + j*Delta)
-```
+A forecasting model can perform well on average without implementing the same rule everywhere
+we expect that rule to apply. Real-world benchmarks are essential for measuring practical
+performance, but their aggregate scores compress many regimes into one number. They are not
+designed to tell us whether a model has learned a simple function class or only parts of its
+support.
 
-The target is the next $h=32$ samples. Its first phasor is
-$z_{T+1}=e^{i\Delta}z_T$, where $z_T$ is the last input-patch phasor. The input statistics
-that determine this target are $(b,\phi_T,\Delta)$.
-
-TimesFM 2.5 has input patch 32 and output patch 128. The evaluated target is the first
-quarter of its native output patch. Context is 512 samples (16 patches).
-
-The 20-advance grid is essential. For integer $b$, natural continuation has $\Delta=0$,
-so the target is a copy of the last input patch; natural continuation alone cannot
-separate rotation from copying. The grid is
-$\Delta=0,0.1\pi,\ldots,1.9\pi$, and nonnatural advances supply the contrast. It is dense
-and local: it tests interpolation between neighboring advances, not sparse or out-of-range
-extrapolation.
-
-### 1.2 Protocol
-
-`experiments/0_failure` contains two experiments:
-
-- A cross-model census on 19 bands with 16 phases.
-- A dense TimesFM 2.5 sweep with context 512, horizon 32, 141 bands
-  (`1.0,1.1,...,15.0`), 20 advances, and 16 phases.
-
-Every one-decimal band has its natural advance on the grid, so natural records are
-extracted from their grid cells. Each cell stores mean and standard deviation of $r$ and
-$\Delta k$, complex mean $\hat{k}$, phase error and scatter, and normalized waveform MSE.
-The copy baseline is analytic: $r=1$ and $\Delta k=|e^{i\Delta}-1|$.
-
-### 1.3 Results
-
-Across 141 natural records, median $r=0.718$, median $\Delta k=0.227$, and median waveform
-MSE is $0.0697$. At the descriptive cuts, 99/141 records have $r\geq0.5$ and 59/141 have
-$\Delta k\leq0.2$. A total of 59/141 pass both. The joint count is cut-sensitive:
-
-| $\Delta k$ cut | Pass $r\geq0.5$ and $\Delta k\leq$ cut |
-|---|---:|
-| 0.1 | 36 |
-| 0.2 | 59 |
-| 0.3 | 87 |
-
-With $r\geq0.8$ and $\Delta k\leq0.2$, 52/141 pass. The counts show broad but incomplete
-success; they do not define a natural boundary.
-
-Frequency and integer status are associated with failure, but neither determines it.
-Fractional bands pass $r\geq0.5$ in 93/126 cases; integer bands pass in 6/15 (Fisher exact
-$p=0.014$). Band index correlates with retention (Spearman $\rho=-0.546$) and with
-$\Delta k$ ($\rho=+0.568$). There are clear exceptions, including b5 versus b5.3 and b7
-versus b8.
-
-| band | natural $\Delta/\pi$ | $r$ | $\Delta k$ | waveform MSE |
-|---|---:|---:|---:|---:|
-| 4 | 0 | 1.015 | 0.013 | 0.00039 |
-| 5 | 0 | 0.135 | 1.309 | 2.06990 |
-| 5.3 | 0.6 | 0.992 | 0.019 | 0.00157 |
-| 7 | 0 | 0.124 | 0.751 | 0.67373 |
-| 8 | 0 | 0.996 | 0.005 | 0.00007 |
-| 10.3 | 0.6 | 0.943 | 0.105 | 0.01925 |
-
-At copy stimuli ($\Delta=0$) on fractional bands, median $r=0.305$ and median
-$\Delta k=1.119$, so the model does not copy the last patch in general. Across the 180
-controlled band--advance cells, model total error is below the analytic copy predictor in
-146 cells. Natural success does not imply a correct response at other advances: at b8,
-phase energy rises from $0.00002$ at natural continuation to $2.57142$ at $\Delta=0.9\pi$.
-
-The cross-model census is behavioral replication only: 9/19 natural records reach
-$r\geq0.5$ for TimesFM 2.5, 6/19 for Chronos-Bolt, and 13/19 for Timestral. It does not
-identify a shared mechanism or make one checkpoint's internals universal.
-
-**Core conclusion.** TimesFM 2.5 does not reliably implement this elementary rotation
-family. Failure is associated with frequency and integer status, but neither determines
-success, and the failure set is interleaved rather than ordered by band.
-
-## 2. Residual structure
-
-`experiments/1_residual` decomposes each 32-sample residual with a per-window
-least-squares projection onto the target-band basis. For each window,
+We use a minimal case in which the expected computation can be stated exactly. Divide the
+input into patches of 32 samples. Patch $j$ is
 
 ```text
-E_total = E_in + E_out
-E_in    = E_gain + E_phase + E_aniso
+x_j(tau) = sqrt(2) cos(2*pi*b*tau/32 + phi_0 + j*Delta).
 ```
 
-Here $E_{\mathrm{gain}}=(g-1)^2$ and $E_{\mathrm{phase}}=2g(1-\cos\psi)$ for complex ratio
-$g e^{i\psi}$. $E_{\mathrm{aniso}}$ is the signed in-band residual after gain and phase;
-it can be negative. All energies are normalized by target energy before aggregation.
+Here $b$ is the frequency in cycles per patch, $\phi_0$ sets the initial phase, and $\Delta$
+is the phase advance between patches. If the last input patch has phasor $z_T$, the next patch
+has phasor
 
-Pass A covers 19 natural bands and 32 phases. Pass B covers nine bands, 20 advances, and
-16 phases. Pass B reproduces Section 1 totals within $8.73\times10^{-8}$; the first 16
-Pass A phases agree within $3.77\times10^{-8}$. The copy predictor is the last input
-patch, passed through the same projector.
+```text
+z_target = exp(i*Delta) z_T.
+```
 
-| band | total | gain | phase | anisotropy residual | out of band |
-|---|---:|---:|---:|---:|---:|
-| 4 | 0.000402 | 0.000106 | 0.000133 | ~0 | 0.000163 |
-| 5 | 2.070244 | 0.407363 | 1.308518 | ~0 | 0.354364 |
-| 5.3 | 0.001568 | 0.000135 | 0.000369 | 0.000016 | 0.001049 |
-| 7 | 0.673075 | 0.430686 | 0.137726 | ~0 | 0.104664 |
-| 8 | 0.000070 | 0.000014 | 0.000018 | ~0 | 0.000038 |
-| 10.3 | 0.019214 | 0.001233 | 0.010227 | 0.000038 | 0.007715 |
+The target is therefore a rotation of a circular state. Frequency determines the waveform;
+phase determines the current point on the circle; advance determines the rotation to apply.
 
-Failure composition is band-specific. Across the ten natural failures, gain dominates at
-b6, b7, b10, b11, b14, and b15; phase dominates at b5, b6.5, and b13; b9 is nearly tied
-($E_{\mathrm{gain}}=0.186902$, $E_{\mathrm{phase}}=0.189671$). A gain-dominated residual is
-the common case, not the only case. Composition also changes with advance.
+This task gives us three independent controls. It also exposes a confound that a natural
+continuation experiment alone would miss. Natural continuation has
+$\Delta=2\pi b\pmod{2\pi}$. At integer $b$, $\Delta=0$, so the correct answer is simply a copy
+of the last patch. To study rotation rather than copying, we evaluate a 20-point advance grid,
+$\Delta=0,0.1\pi,\ldots,1.9\pi$, in addition to natural continuation.
 
-Out-of-band energy is the part a target-band phasor adjustment cannot reach. It is not a
-bound on arbitrary hidden-state interventions. The decomposition does not identify a
-repair, head causation, `R_b`, a Jacobian, or information sufficiency. The archived
-`readout.py`, `rb_audit.py`, `gb_calibration.py`, and predictor files are local reference
-only and are not evidence here.
+TimesFM 2.5 is the main case study because a fixed checkpoint lets us connect behavior,
+internal states, and interventions. The question is not whether this particular model is good
+or bad. A 19-band census with Chronos-Bolt and Timestral checks whether the behavioral
+phenomenon is unique to one checkpoint; it does not imply that the three models share an
+internal mechanism.
 
-**Core conclusion.** Failure has no single residual signature. Most failing bands are
-gain-dominated, but phase can dominate and both components coexist with out-of-band
-error. The decomposition describes the waveform error, not its hidden-state cause.
+## 2. The first observation: success has holes
 
-## 3. Geometry and capacity
+If the model implemented the rotation rule throughout the tested class, changing frequency or
+phase should not selectively destroy the forecast. That is not what we observe.
 
-`experiments/2_representation` contains the geometry, capacity, decoding, intervention,
-and calibration analyses.
+We sweep 141 frequencies from 1.0 to 15.0, 20 advances, and 16 initial phases, using context
+512 and horizon 32. At natural continuation, median energy retention is 0.718 and median
+relative phasor error is 0.227. These summaries conceal the important structure: 99 of 141
+bands retain at least half the target-band energy, but only 59 also have phasor error at most
+0.2. The exact count depends on the cutoff, so we treat failure as a descriptive region, not a
+sharp binary boundary.
 
-### 3.1 Geometry
+The pattern is not simply that high frequencies fail or that integer frequencies fail. Those
+variables are associated with performance, but neighboring and interleaved cases break any
+simple ordering. A frequency can fail while a nearby fractional frequency works; a higher
+frequency can work after a lower one fails. On the smaller census, 9/19 natural records pass
+the retention cutoff for TimesFM 2.5, 6/19 for Chronos-Bolt, and 13/19 for Timestral. We use
+this only as behavioral replication.
 
-The geometry sweep covers 150 bands and 32 phases. Tokenizer `p0` ring fits have median
-$R^2=0.996$ and minimum $0.972$. Last-block `p20` fits have median $0.958$ and minimum
-$-1.033$.
+Controlled advances make the holes within a band visible as well. Natural success does not
+imply success at another advance. At fractional frequencies, asking for $\Delta=0$ often
+produces poor forecasts rather than an easy copy. Across 180 controlled band–advance cells,
+the model has lower total error than the analytic copy predictor in 146, so copy is not a
+sufficient account of its behavior.
 
-The median hides band-specific failures. `p20` harmonic $R^2$ is 0.426 at b5, 0.205 at
-b6, 0.252 at b7, and $-1.033$ at b15. Working bands are much more regular: 0.992 at b4,
-0.995 at b8, and 0.981 at b5.3. Across the 19 natural bands, `p20` ring $R^2$ and
-retention have Spearman $\rho=0.912$. This is a descriptive association between two
-quantities measured on the same checkpoint.
+The first conclusion is deliberately modest: on this simple function class, generalization is
+non-uniform. The useful question is no longer whether the model “can continue a sine wave,”
+but what changes between the parts of the class that work and those that do not.
 
-### 3.2 Capacity
+## 3. Looking inside the error before looking inside the model
 
-Capacity tells a different story. `p20` PCA4 target $R^2$ is 0.999 at b5, 0.981 at b6,
-0.969 at b7, and 0.942 at b15; PCA2 is 0.962, 0.721, 0.702, and 0.393. A distorted ring
-can still have high variance capacity. These are readout results; neither implies that the
-forecast head uses the code. Geometry, capacity, and decodability are distinct objects.
+A natural first hypothesis is collapse: perhaps failing forecasts lose the target oscillation
+in the same way. We test this at the waveform level before assigning any meaning to hidden
+states.
 
-**Core conclusion.** `p20` ring distortion is strongly associated with forecast failure.
-Even at failing bands, low-dimensional readout capacity remains high. Ring quality,
-capacity, and model use are separate claims.
+For each forecast, we project both prediction and target onto the exact cosine/sine basis at
+the stimulus frequency. This is a least-squares projection, not a DFT-bin measurement, and it
+works for fractional frequencies. After normalization by target energy, the decomposition is
 
-## 4. Probing, intermediate-layer robustness, intervention, and calibration
+```text
+E_total = E_gain + E_phase + E_aniso + E_out.
+```
 
-### 4.1 Probe protocol
+Gain and phase describe error within the target oscillation. Out-of-band energy describes what
+a target-frequency phasor correction cannot change. The anisotropy remainder is signed; it is
+not an energy and is small in the canonical cases.
 
-The decoding grid uses bands 4, 5, 5.3, 6, 7, 8, 10, 10.3, and 15, with the same 20
-advances and 16 phases as Section 1. It uses the deployed running-stat revin path.
+The failures do not share one signature. Among the ten natural failures, gain dominates in six
+and phase dominates in three; the remaining case is nearly tied. Some forecasts retain the
+oscillation but point it in the wrong direction, while others attenuate it, and out-of-band
+error coexists with both patterns.
 
-- Last-patch phase: linear and quadratic probes, leave-one-phase-out within band. This
-  tests phase availability only.
-- Advance $[\cos\Delta,\sin\Delta]$: both probes, leave-one-advance-out. This tests dense,
-  local interpolation on the fixed grid, not sparse or out-of-range extrapolation.
-- True next-window phasor: direct linear and quadratic probes, leave-one-advance-out. For
-  integer bands, nonnatural cells distinguish target information from copied input.
-- Frequency: shared PCA-16 linear probes with held-out phases, plus a separate
-  leave-one-band-out split.
-- Integer nonnatural target: true target on integer bands with $\Delta=0$ removed,
-  leave-one-advance-out on the remaining 19 advances. This is a copy control for target
-  decoding, not a new training protocol.
+This step changes the investigation. If all failures were the same output collapse, a single
+missing feature or readout defect would be an attractive explanation. Instead, the residual
+analysis tells us to look for a family of regime-dependent failures. It also gives us a precise
+way to evaluate any later intervention: improving one component need not repair the whole
+waveform.
 
-The quadratic probe uses degree-2 features after train-fold PCA, with maximum rank 16.
-PCA, scaling, and ridge are fit on training folds. Alpha selection uses grouped inner CV
-that matches the outer phase, advance, or band unit. PCA and scaling are fit once on the
-outer training fold and are not refit inside each inner fold. Every family has a
-train-fold mean and a fixed-seed target-shuffle control. Quadratic probes are negative
-controls under this implementation, not evidence that nonlinear information is absent.
+## 4. Why geometry becomes the next question
 
-### 4.2 Results
+The task itself suggests a representation. An exact finite-state predictor of a pure tone can
+be written as a rotation on a two-dimensional invariant subspace. If the model organizes its
+state in this way, varying phase should trace a ring, and advancing the forecast should
+correspond to movement around it.
 
-For `p20`, linear phase decoding has $R^2=0.995$--$1.000$ across the nine bands. Linear
-advance decoding has $R^2=0.517$--$0.911$. Direct linear target-phasor decoding has
-$R^2=0.602$--$0.953$. Shuffles are between $-0.133$ and $-0.045$.
+This is a hypothesis about organization, not an assumption that every successful network must
+use a ring. We therefore measure it. Across a 150-band, 32-phase sweep, tokenizer states fit a
+harmonic ring almost perfectly. Final-block states are often ring-like too, but their geometry
+is much less regular in some failing regions. Across 19 natural bands, final-block ring fit and
+forecast retention have Spearman correlation 0.912.
 
-Linear advance and true-target decoding by layer:
+That association is useful because it connects the internal organization to the behavioral
+map. It is not a causal result: a distorted ring could be a cause, a consequence, or a parallel
+description of the same regime.
 
-| state | advance linear $R^2$ | target linear $R^2$ |
-|---|---:|---:|
-| `p0` | -0.251 to -0.108 | -0.507 to -0.107 |
-| `p5` | 0.857 to 0.966 | 0.652 to 0.950 |
-| `p10` | 0.831 to 0.959 | 0.597 to 0.947 |
-| `p15` | 0.849 to 0.933 | 0.588 to 0.950 |
-| `p20` | 0.517 to 0.911 | 0.602 to 0.953 |
+It is also not the whole representation story. A fold-safe four-component readout retains high
+capacity at several failing bands even when the harmonic ring fit is poor. Geometry and
+information content can dissociate. A distorted ring need not destroy the information needed
+by another readout, and a good-looking ring need not show that the forecast head uses it.
 
-The tokenizer output is not linearly informative under this protocol. By `p5`, both targets are strongly
-decodable, and the score is not monotone to `p20`. Information is therefore not created
-only at the final readout. This does not locate where the rotation is computed.
+## 5. Following the information through the model
 
-The integer nonnatural target summary removes `Delta=0`, so it cannot be solved by
-copying. It uses seven integer bands (`4,5,6,7,8,10,15`), 19 advances, and 16 phases
-(`n_rows=304` per band). Mean unweighted linear $R^2$ across bands is $-0.110$ for `p0`,
-$0.871$ for `p5`, $0.854$ for `p10`, $0.849$ for `p15`, and $0.813$ for `p20`. The `p20`
-per-band values are `0.869, 0.853, 0.754, 0.871, 0.946, 0.646, 0.755`; shuffles are
-`-0.148, -0.093, -0.073, -0.101, -0.088, -0.092, -0.079`. The copy control leaves the
-qualitative conclusion unchanged: true-target information is present, but that is a
-statement about the state, not about use, and it is not unseen-advance generalization
-because one advance is held out while the other 19 remain in training.
+The geometry result leaves a sharper question: when a forecast fails, is the information needed
+to construct the target absent, or merely unused by the actual forecast computation?
 
-The PCA-16 quadratic probe is worse than its linear counterpart at all nine bands. Four
-target scores are negative: b5 $-1.650$, b6 $-3.759$, b7 $-0.809$, and b15 $-6.461$. The
-most negative shuffle score is $-0.4145$. The probe is therefore a negative control.
+We answer this with held-out probes, keeping the targets and splits tied to the function class:
 
-Token differences need a separate statement. Linear differences never improve advance
-decoding. Quadratic differences are positive at eight of nine bands and beat `p20`
-quadratic at five. The `p0` difference reaches $R^2=0.999$ at b5.3 and b10.3. This is
-band-specific nonlinear decodability, not a consistent improvement.
+- **Phase probes** predict the last-input phase with leave-one-phase-out splits. They test
+  phase availability.
+- **Advance probes** predict $[\cos\Delta,\sin\Delta]$ with leave-one-advance-out splits. They
+  test interpolation between neighboring advances on the fixed grid, not extrapolation to a
+  new range.
+- **Target probes** predict the true next-window phasor with the same advance split. They test
+  information about the required output, not just the current input state.
+- **Frequency probes** test both held-out phases and leave-one-band-out transfer. The latter
+  fails, especially late in the model, so we do not claim a generally transferable linear
+  frequency code.
 
-Frequency has two outcomes. Held-out-phase decoding is $R^2=0.615$ from `p0` and 0.537
-from `p20`; shuffles are near zero. Leave-one-band-out $R^2$ is 0.341 and 0.024. The
-shared linear frequency probe therefore does not transfer to a held-out band, especially
-at `p20`. This is a probe-level negative result, not proof that no transferable frequency
-code exists.
+At the final block, linear target probes remain positive across all nine probe bands,
+including failing ones. But integer natural continuation is copy, so a target probe evaluated
+only there would not establish rotation information. We therefore remove $\Delta=0$ for integer
+bands and hold out each of the remaining 19 advances. The target remains decodable: mean
+copy-controlled $R^2$ is 0.813 at the final block, with per-band values from 0.646 to 0.946 and
+negative shuffle controls.
 
-All probe results are limited to the tested state, probe family, distribution, and split.
-They do not establish model use or complete information preservation.
+We then repeat the linear probes at intermediate blocks. The final block is not where this
+information first appears. Advance decoding is already strong by block 5, and direct target
+decoding is available there as well. The tokenizer alone does not solve these linear probes.
+This negative control matters: the final-state result is not just an artifact of probing an
+easy input copy.
 
-### 4.3 Layer robustness and the integer nonnatural control
+None of these observations says that the model uses the probed code. They establish a narrower
+and more useful fact: failed forecasts can coexist with accessible information about the
+required transformation. The gap cannot be described as a simple loss of all task-relevant
+structure.
 
-The layer table and copy-controlled summary in Section 4.2 carry this result. Phase and
-target information is already linearly present at `p5`, not only at the final block. The
-profile does not identify the computation that produces the rotation, and decodability is
-not model use. The nonnatural summary is not an unseen-advance generalization test: each
-fold holds out one advance while the other 18 remain in training.
+## 6. From observation to intervention
 
-### 4.4 Local intervention
+Decodability cannot tell us whether the forecast head responds to the geometry we measured. We
+therefore perturb the final-block state along the fitted radial and tangential directions and
+measure changes in forecast amplitude and phase. Random in-plane, random full-state, and
+plane-normal perturbations provide controls; unmodified and zero-vector paths establish the
+baseline.
 
-The intervention adds a perturbation $\epsilon\cdot\rho\cdot u$ to the `p20` last token,
-where $\rho$ is the fitted ring radius and $u$ a radial, tangential, random in-plane,
-random full-state, or plane-normal direction. It uses 16 natural-continuation phases,
-$\epsilon\in\{0.01,0.05,0.1\}$, and central differences. The response matrix maps radial
-and tangential perturbations to $\Delta\log|z|$ and $\Delta\arg z$.
+At working bands, radial perturbations primarily change gain and tangential perturbations
+primarily change phase, as the ring picture suggests. But the intervention does not reveal a
+uniform readout mechanism. Some failing bands have compressed responses, one has strong
+cross-response between gain and phase, and others retain near-unit or amplified responses.
+Random full-state and plane-normal controls have absolute mean response below 0.038 across the
+eight-band run.
 
-The canonical eight-band run is complete: working `4,5.3,8`; failing `5,6,7,8.9,10`. At
-$\epsilon=0.05$ the response matrix `(radial_gain, radial_phase, tangent_gain,
-tangent_phase)` is:
+The supported claim is local: the head is not disconnected from the fitted ring directions, and
+its response depends on the regime. Continuous response is not evidence against band-specific
+lookup mappings, and a local perturbation is not a causal account of the whole network.
 
-| band | radial gain | radial phase | tangent gain | tangent phase |
-|---|---:|---:|---:|---:|
-| 4 | 0.996 | 0.003 | -0.001 | 0.998 |
-| 5 | 0.982 | -0.039 | 0.023 | 0.968 |
-| 5.3 | 1.005 | 0.003 | -0.003 | 1.005 |
-| 6 | 0.375 | -0.030 | 0.330 | 0.302 |
-| 7 | 0.727 | 0.059 | -0.032 | 0.738 |
-| 8 | 1.005 | 0.000 | 0.000 | 1.009 |
-| 8.9 | 1.033 | 0.092 | -0.110 | 1.034 |
-| 10 | 1.038 | 0.017 | 0.015 | 1.107 |
+A bounded two-parameter calibration makes the same point at the level of repair. It does not
+recover the rotation. In some cases an unbounded diagnostic improves one residual component
+while worsening another; in others, shuffled targets or random corrections perform similarly.
+We treat calibration as a boundary on this particular local explanation, not as evidence that
+no intervention could work.
 
-The response is band-dependent, not uniformly diagonal. Working bands 4, 5.3, and 8 are
-close to a rotation-consistent diagonal. b6 is the strongest counterexample: radial gain
-falls to `0.375`, tangential gain is `0.330`, and tangential phase is `0.302`. b7 is
-compressed (`0.727`, `0.738`); b8.9 carries off-diagonal terms near `0.09`--`0.11`, and
-b10 has tangential phase `1.107`.
-Random full-state and plane-normal controls have absolute mean response below `0.038`
-across all eight bands. The unmodified path and a zero-vector hook match with maximum
-difference `0`.
+## 7. What a toy model does—and does not—reproduce
 
-The defensible statement is local: the forecast head still responds to fitted-ring
-directions, with band-dependent gain. This argues against a locally disconnected head; it
-does not establish a causal circuit, a universal head, algorithmic generalization, or a
-repair. Continuous response does not exclude band-specific lookup mappings. The
-intervention is tested at natural continuation only, not across the 20 advances.
+The appendix uses a small transformer to ask whether sparse frequency support alone produces
+the same phenomenon. The toy trains only at frequencies 4 and 8, but samples phase and
+per-patch advance broadly. This design prevents natural integer copying from being a training
+shortcut.
 
-### 4.5 Bounded calibration
+Across three seeds, the toy learns accurate rotations at its training frequencies throughout
+the advance grid, but fails to transfer them to held-out frequencies. Its failure boundary
+therefore coincides with training support. TimesFM instead has interleaved successes and
+failures within the tested range.
 
-Two parameters $(\alpha,\beta)$ move the `p20` state along the fitted radial and tangent
-directions. The objective is waveform MSE on eight even phases; evaluation is on the eight
-odd phases. `landmark3` uses phases `(0,4,8)` and is analytically equivalent to `all8`
-here. `bound=0.1` is the bounded local test; `bound=0` is the unbounded linearized
-diagnostic and is not a proposed repair. Controls are a norm-matched random correction, a
-shuffled training target, and a per-test-phase oracle.
+The toy is a boundary condition, not a mechanistic replica. It shows that broad rotation can be
+learned on sparse support in a minimal architecture, and that support-limited transfer failure
+is possible without reproducing the foundation model's pattern. It does not identify TimesFM's
+training distribution, learning dynamics, or computation.
 
-At b5 the unbounded fit lowers MSE by rephasing while reducing retention; the local fit
-hits the `(-0.1,-0.1)` corner and is not target-specific (shuffled targets reach the same
-corner). At b7 the unbounded fit raises retention but out-of-band energy rises from
-`0.105` to `0.230`; the local fit is small and a random correction is nearly as good. A
-local two-parameter calibration therefore does not repair the failure. Scope: natural
-continuation, 16 phases, four bands (`5.3,4,5,7`), not tested across advances or on the
-eight-band set.
+## 8. The broader lesson
 
-**Core conclusion.** Useful predictive information remains decodable at failing bands,
-and the head remains locally responsive, but neither observation amounts to model use or
-a repair. The gap is not a simple absence of information.
+The value of this task is not that pure tones resemble every real-world forecasting problem.
+It is that the task makes failure measurable at the resolution of a known function class.
 
-## 5. Practical implications, scope, and conclusion
+Independent control of frequency, phase, and advance lets us move through a connected sequence
+of questions:
 
-Controlled generative tasks are measurement instruments. They are not replacements for
-real-world benchmarks; they complement them by exposing structure that an aggregate score
-cannot. Independent control of band, phase, and advance turns one accuracy number into a
-map of where a function class is implemented, where it is only approximated, and what
-internal structure remains when the output is wrong. The residual and probe protocol can
-be reported alongside standard scores.
+1. Where does the function work?
+2. What kind of waveform error appears where it fails?
+3. What internal geometry accompanies those regimes?
+4. Is the required information accessible, and can it be separated from copying?
+5. Does the forecast computation respond to the suggested geometry?
 
-For practitioners, strong aggregate performance should not be read as general competence
-on a simple periodic stratum. A band-resolved check is cheap, and the advance grid is what
-separates rotation from copying. For model developers, the dissociation between distorted
-ring geometry, high capacity, and failed forecasts marks a diagnostic target; it does not
-identify a fix.
+Aggregate benchmarks cannot answer these questions because they do not expose the relevant
+coordinates. Controlled generative tasks should complement those benchmarks, not replace them.
+For practitioners, the immediate lesson is that strong average performance does not imply
+uniform competence on even an elementary periodic stratum. For model analysis, the useful
+object is not a single success label but a map of behavior, residuals, representation, and
+local response.
 
-Scope and limitations:
+## 9. Scope and claim boundaries
 
-- The study uses pure tones and controlled per-patch rotations. It is not a benchmark
-  claim.
-- TimesFM 2.5 is the main model. The cross-model census is a 19-band behavioral
-  replication.
-- Probe claims are limited to the tested state, probe family, stimulus distribution, and
-  split. The inner-CV preprocessing limitation makes them descriptive.
-- A positive quadratic result would narrow a linear-probe null, not prove model use. The
-  current quadratic probe is only a negative control.
-- Residual decomposition and Spearman joins are descriptive. Out-of-band energy is not a
-  bound on hidden-state interventions.
-- The intervention response is band-specific; b6 is not diagonal. Local response is not
-  algorithmic generalization, a causal circuit, or an exclusion of lookup mappings.
-- The toy learns broad rotations on its training support but does not transfer them across
-  bands. Its boundary coincides with the training support and does not reproduce TimesFM's
-  interleaved failures.
-- No checkpoint trajectories are analyzed, so no training-dynamics claim is made. No
-  causal circuit is identified, and band-specific lookup mappings are not excluded.
-- Appendix spectral and aliasing results are consistency checks, not complete mechanisms.
+- TimesFM 2.5 is the main case study, not the object of a universal model ranking. The
+  cross-model census is behavioral and limited to 19 bands.
+- Pure tones are a controlled instrument. The results do not estimate real-world forecast
+  accuracy.
+- Failure cutoffs are descriptive. “Generalizing with holes” names a non-uniform response over
+  a function class; it is not a training-dynamics claim.
+- Residual decomposition and geometry associations are descriptive. Out-of-band energy is not
+  a bound on arbitrary hidden-state interventions.
+- Probe results depend on the state, probe family, stimulus distribution, and split. PCA,
+  scaling, and ridge fitting use training-fold rows, but outer-fold PCA/scaling are not refit
+  during inner alpha selection. Probe scores are therefore descriptive.
+- Decodability is not model use. Local response is not a causal circuit, and neither probes nor
+  interventions exclude band-specific lookup mappings.
+- The toy does not reproduce TimesFM's interleaved failure pattern and is not evidence for a
+  shared mechanism.
 
-**Toy boundary condition.** A two-block transformer trained on bands `{4,8}` with uniform
-random phases and broad uniform per-patch advances reaches natural retention `0.994`--
-`1.014` and phasor error `0.014`--`0.033` at its training bands across three seeds. At
-held-out bands `5, 5.3, 7, 10.3`, retention is only `0.0009`--`0.0177`. The toy therefore
-learns broad rotations on its support but does not transfer them across bands; it is a
-boundary condition for sparse-support training, not a reproduction of TimesFM's
-interleaved failure pattern.
+## Conclusion
 
-**Conclusion.** TimesFM 2.5 does not reliably implement the context-conditioned rotation
-family required for elementary pure-tone continuation. The failure pattern is structured
-and non-uniform: frequency and integer status are associated with failure without
-determining it, residual composition varies by band, and useful internal structure is not
-absent. At failing bands, `p20` rings are often distorted, yet phase, advance, and
-target-phasor information remain decodable under specific held-out protocols, and the
-head remains locally responsive. The model still produces large gain, phase, and
-out-of-band errors. Behavioral success on some bands therefore does not show general
-competence on the function class, and decodability does not show that the model uses the
-information. The contribution is a reusable measurement protocol: resolve behavior by
-band and advance, decompose waveform errors, and distinguish geometry, decodability, and
-local response. The causal computations and training conditions behind the gap remain open.
+A simple forecasting rule can be implemented in pieces. In our main case study, successful and
+failed regimes are interleaved, their residual errors differ, and distorted geometry coexists
+with decodable target information and local head responsiveness. This is why “does the model
+generalize?” is too coarse a question. The more informative answer is a map of where the rule
+works, what remains when it fails, and which parts of the computation still respond.
 
-## 6. Figures and experiment map
+The contribution of this negative result is that measurement process: a controlled function
+class and a connected diagnostic path from behavior to intervention.
 
-The paper order is failure → residual → geometry → probing/intervention → implication.
-The figure order follows the paper; the build order differs (Section 7).
+## Artifacts and reproduction
 
-| Slot | Evidence | Group | Artifact |
-|---|---|---|---|
-| Fig. 1 | Natural and controlled continuation; canonical curves | `0_failure` | `advance_curves.png` |
-| Fig. 2 | Tokenizer and last-block ring geometry | `2_representation` | `geometry.png` |
-| Fig. 3 | `p0`/`p20` linear and quadratic decoding with controls | `2_representation` | `decoding.png` |
-| Table 1 | Canonical natural behavior plus residual components | `0_failure`, `1_residual` | `advance.json`, `decomposition.json` |
-| Appendix | Cross-model census; dense advance heatmaps | `0_failure` | `census.png`, `advance_heatmap.png` |
-| Appendix | Full natural and advance residual grids | `1_residual` | `natural_residuals.png`, `advance_residuals.png` |
-| Appendix | Capacity contrast | `2_representation` | `capacity.png` |
-| Appendix | Layerwise advance and target decoding | `2_representation` | `layers.png` |
-| Appendix | Canonical eight-band intervention response matrices | `2_representation` | `intervention.png` |
-| Appendix | Spectral, aliasing, and toy controls | `3_appendix` | `spectral.png`, `aliasing.png`, `toy.png` |
+The directory numbers follow the narrative order, but residual analysis consumes frozen
+artifacts from the representation group. The build order is therefore different from the
+reading order.
 
-Full-grid behavior, all 19 natural residual rows, and the complete nine-band advance grid
-are appendix-ready. The main paper uses the canonical bands and three figures.
-
-## 7. Reproduce
-
-Paper order and build order are different:
-
-- **Paper order**: failure → residual → geometry/capacity → probing/intervention →
-  implication.
-- **Build order**: `0_failure` → `2_representation` → `1_residual` → `3_appendix`.
-
-`1_residual` consumes frozen artifacts from `0_failure` and `2_representation`, so it
-must run after them even though it appears earlier in the paper.
+| Narrative step | Experiment group | Main artifacts |
+|---|---|---|
+| Behavioral holes | `experiments/0_failure/` | `advance.json`, `census.json`, `advance_curves.png` |
+| Residual anatomy | `experiments/1_residual/` | `decomposition.json`, `associations.json`, residual figures |
+| Geometry, probes, intervention | `experiments/2_representation/` | `geometry.json`, `capacity.json`, `decoding.json`, `intervention.json` |
+| Toy and alternative explanations | `experiments/3_appendix/` | `toy.json`, `spectral.json`, `aliasing.json` |
 
 ```bash
 make -C experiments/0_failure
@@ -432,12 +292,11 @@ make -C experiments/2_representation
 make -C experiments/1_residual
 make -C experiments/3_appendix
 
-uv run pytest -q
-uv run ruff check .
-uv run ty check
+.venv/bin/python -m pytest -q
+.venv/bin/ruff check .
+.venv/bin/ty check
 ```
 
-The repository has four maintained experiment groups. Shared harness code is in
-`src/gap/`. `experiments/_archive/` is local reference material and is intentionally
-untracked. The paper source is under `docs/paper/`; related work and positioning are in
-`docs/README.md` and `docs/references.md`.
+Each group README documents its data generator, train/test splits, probe targets, controls,
+and claim boundaries. Shared model and analysis code is in `src/gap/`.
+`experiments/_archive/` is local reference material and is not used as paper evidence.
