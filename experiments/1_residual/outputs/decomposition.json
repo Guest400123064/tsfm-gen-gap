@@ -64,8 +64,8 @@
     "advance_n_phase": 16,
     "sources": {
       "behavior": "experiments/0_failure/outputs/advance.json",
-      "capacity": "experiments/1_representation/outputs/capacity.json",
-      "decoding": "experiments/1_representation/outputs/decoding.json"
+      "capacity": "experiments/2_representation/outputs/capacity.json",
+      "decoding": "experiments/2_representation/outputs/decoding.json"
     }
   },
   "conventions": {

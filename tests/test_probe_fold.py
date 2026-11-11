@@ -1,6 +1,7 @@
 from types import SimpleNamespace
 
 import numpy as np
+import pytest
 import torch
 
 from gap import backends, probe
@@ -92,25 +93,41 @@ def test_quadratic_pca_excludes_test_fold(monkeypatch):
 class _FakeModule:
     def __init__(self):
         self.hooks = []
+        self.calls = 0
 
     def register_forward_hook(self, hook):
         self.hooks.append(hook)
         return SimpleNamespace(remove=lambda: self.hooks.remove(hook))
 
+    def fire(self, output):
+        self.calls += 1
+        for hook in self.hooks:
+            hook(self, (), output)
+
 
 class _FakeBackbone:
-    def __init__(self):
+    def __init__(self, n_blocks=20):
+        self.o = 128
         self.tokenizer = _FakeModule()
-        self.stacked_xf = [_FakeModule()]
+        self.stacked_xf = [_FakeModule() for _ in range(n_blocks)]
 
-    def decode(self, _horizon, chunk, _masks):
+    def _run(self, chunk):
         token = torch.arange(4).reshape(1, 4, 1)
         channel = torch.arange(3).reshape(1, 1, 3)
-        state = chunk.sum(dim=1).reshape(-1, 1, 1) + token + channel
-        for hook in self.tokenizer.hooks:
-            hook(self.tokenizer, (), state)
-        for hook in self.stacked_xf[0].hooks:
-            hook(self.stacked_xf[0], (), (2 * state,))
+        base = chunk.sum(dim=1).reshape(-1, 1, 1) + token + channel
+        self.tokenizer.fire(base)
+        for i, block in enumerate(self.stacked_xf):
+            block.fire((base + (i + 1) * 1000,))
+
+    def decode(self, _horizon, chunk, _masks):
+        self._run(chunk)
+
+    def __call__(self, patches, _masks):
+        self._run(patches.sum(dim=1))
+
+
+def _capture_layers(model, x, layers, **kwargs):
+    return backends.capture_timesfm_layers(model, x, layers, batch=2, **kwargs)
 
 
 def test_all_token_capture_preserves_last_token():
@@ -122,3 +139,56 @@ def test_all_token_capture_preserves_last_token():
     assert complete[1].shape == (3, 4, 3)
     np.testing.assert_array_equal(complete[0][:, -1], old[0])
     np.testing.assert_array_equal(complete[1][:, -1], old[1])
+
+
+def test_layer_indices_are_one_indexed_blocks():
+    model = SimpleNamespace(model=_FakeBackbone())
+    x = np.arange(3 * 64, dtype=np.float32).reshape(3, 64)
+    states = _capture_layers(model, x, (0, 5, 10, 15, 20))
+    np.testing.assert_array_equal(states[5] - states[0], 5000.0)
+    np.testing.assert_array_equal(states[10] - states[0], 10000.0)
+    np.testing.assert_array_equal(states[15] - states[0], 15000.0)
+    np.testing.assert_array_equal(states[20] - states[0], 20000.0)
+
+
+def test_multi_layer_capture_matches_single_layer_capture():
+    x = np.arange(3 * 64, dtype=np.float32).reshape(3, 64)
+    layers = (0, 5, 10, 15, 20)
+    model = SimpleNamespace(model=_FakeBackbone())
+    multi = _capture_layers(model, x, layers)
+    for layer in layers:
+        single = _capture_layers(SimpleNamespace(model=_FakeBackbone()), x, (layer,))
+        np.testing.assert_array_equal(multi[layer], single[layer])
+
+
+def test_full_layer_capture_preserves_last_token():
+    x = np.arange(3 * 64, dtype=np.float32).reshape(3, 64)
+    model = SimpleNamespace(model=_FakeBackbone())
+    full = _capture_layers(model, x, (0, 20), full_layers=(0, 20))
+    last = _capture_layers(model, x, (0, 20))
+    assert full[0].shape == (3, 4, 3)
+    assert full[20].shape == (3, 4, 3)
+    np.testing.assert_array_equal(full[0][:, -1], last[0])
+    np.testing.assert_array_equal(full[20][:, -1], last[20])
+
+
+def test_capture_rejects_out_of_range_layers():
+    model = SimpleNamespace(model=_FakeBackbone())
+    x = np.arange(2 * 64, dtype=np.float32).reshape(2, 64)
+    for layer in (-1, 21):
+        with pytest.raises(ValueError, match="layers"):
+            _capture_layers(model, x, (layer,))
+    with pytest.raises(ValueError, match="full_layers"):
+        _capture_layers(model, x, (0,), full_layers=(5,))
+    with pytest.raises(ValueError, match="horizon"):
+        _capture_layers(model, x, (0,), horizon=129)
+
+
+def test_capture_runs_once_per_chunk():
+    model = SimpleNamespace(model=_FakeBackbone())
+    x = np.arange(5 * 64, dtype=np.float32).reshape(5, 64)
+    _capture_layers(model, x, (0, 5, 20))
+    backbone = model.model
+    assert backbone.tokenizer.calls == 3
+    assert backbone.stacked_xf[4].calls == 3
+    assert backbone.stacked_xf[19].calls == 3

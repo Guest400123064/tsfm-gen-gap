@@ -1,9 +1,15 @@
+import importlib.util
+from pathlib import Path
+
 import numpy as np
 import pytest
 
 from gap import data, probe
 
 PERIOD = data.DEFAULT_PERIOD
+TOY_SCRIPT = (
+    Path(__file__).resolve().parents[1] / "experiments/3_appendix/scripts/toy.py"
+)
 
 
 def test_tone_matches_cosine():
@@ -211,3 +217,28 @@ def test_projection_phase_conventions():
     assert probe.project(controlled_y[0], b) == pytest.approx(
         np.sqrt(2) * np.exp(1j * (controlled_last[0] + delta)), abs=1e-6
     )
+
+
+def test_toy_natural_metrics_align_band_rows(monkeypatch):
+    spec = importlib.util.spec_from_file_location("appendix_toy", TOY_SCRIPT)
+    assert spec is not None and spec.loader is not None
+    toy = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(toy)
+
+    _x, y, _, _ = data.pure_tone_contexts(
+        toy.NATURAL_BANDS, toy.PHASES, context=toy.CONTEXT, horizon=toy.HORIZON
+    )
+    hidden = np.zeros((len(y), toy.HIDDEN))
+    monkeypatch.setattr(
+        toy, "_forward", lambda model, inputs, batch: (y.copy(), hidden)
+    )
+    monkeypatch.setattr(
+        toy,
+        "_decode",
+        lambda *_: {"linear_r2": 0.0, "mean_r2": 0.0, "shuffle_r2": 0.0},
+    )
+
+    records = toy.evaluate_natural(None, 64)
+    for band in toy.NATURAL_BANDS:
+        assert records[f"{band:g}"]["r"] == pytest.approx(1.0)
+        assert records[f"{band:g}"]["dk"] == pytest.approx(0.0)

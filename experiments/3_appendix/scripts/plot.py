@@ -1,4 +1,4 @@
-"""Plot appendix controls: spectral, DFT, toy, and aliasing."""
+"""Plot appendix controls: spectral, toy, and aliasing."""
 
 from __future__ import annotations
 
@@ -56,50 +56,117 @@ def plot_spectral(data: dict) -> plt.Figure:
     return fig
 
 
-def plot_dft(data: dict) -> plt.Figure:
-    """Retention and ring fit across cross-bin coupling."""
-    apply_style()
-    alphas = sorted(data["runs"], key=float)
-    retention, ring = [], []
-    for alpha in alphas:
-        metrics = data["runs"][alpha]["metrics"]
-        retention.append(np.mean([value["r"] for value in metrics.values()]))
-        ring.append(np.mean([value["ring_r2"] for value in metrics.values()]))
-    fig, axes = plt.subplots(1, 2, figsize=(TEXT_WIDTH, 2.5), constrained_layout=True)
-    axes[0].plot(alphas, retention, marker="o", color=INK)
-    axes[0].set_ylim(0.98, 1.01)
-    axes[0].set_ylabel("mean retention")
-    axes[0].set_title("DFT control: retention")
-    axes[1].plot(alphas, ring, marker="s", color=ACCENT)
-    axes[1].set_ylim(0.98, 1.001)
-    axes[1].set_ylabel("mean ring $R^2$")
-    axes[1].set_title("DFT control: geometry")
-    for axis in axes:
-        axis.set_xlabel("cross-bin coupling $\\alpha$")
-    return fig
+def _seed_runs(data: dict) -> list[dict]:
+    return [data["runs"][seed] for seed in sorted(data["runs"], key=int)]
+
+
+def _natural_panel(axis, runs: list[dict], bands: list[float], key: str) -> None:
+    for run in runs:
+        axis.plot(
+            bands,
+            [run["natural"][f"{band:g}"][key] for band in bands],
+            color=MUTED,
+            lw=0.7,
+            alpha=0.7,
+        )
+    mean = [
+        np.mean([run["natural"][f"{band:g}"][key] for run in runs]) for band in bands
+    ]
+    axis.plot(bands, mean, marker="o", color=INK)
+    axis.axhline(0.5, color=ACCENT, ls=(0, (2, 2)), lw=0.8)
+
+
+def _advance_panel(
+    axis, runs: list[dict], bands: list[float], colors: dict[float, str]
+) -> None:
+    deltas = np.asarray(
+        [
+            cell["delta"]
+            for cell in sorted(
+                runs[0]["controlled"][f"{bands[0]:g}"]["deltas"].values(),
+                key=lambda cell: cell["delta"],
+            )
+        ]
+    )
+    for band in bands:
+        curves = []
+        for run in runs:
+            cells = sorted(
+                run["controlled"][f"{band:g}"]["deltas"].values(),
+                key=lambda cell: cell["delta"],
+            )
+            curves.append([cell["dk"] for cell in cells])
+        curves = np.asarray(curves)
+        axis.plot(
+            deltas / np.pi,
+            curves.mean(axis=0),
+            color=colors[band],
+            label=f"b{band:g}",
+        )
+        axis.fill_between(
+            deltas / np.pi,
+            curves.min(axis=0),
+            curves.max(axis=0),
+            color=colors[band],
+            alpha=0.15,
+            lw=0,
+        )
+    axis.axvline(0.0, color=MUTED, ls=(0, (2, 2)), lw=0.8)
+    axis.axhline(1.0, color=ACCENT, ls=(0, (2, 2)), lw=0.8)
+    axis.set_xlabel("per-patch advance $\\Delta/\\pi$")
+    axis.set_ylabel("phasor error $\\Delta k$")
+    axis.legend(fontsize=6)
 
 
 def plot_toy(data: dict) -> plt.Figure:
-    """Held-out band retention and ring fit for the SimTFM diet."""
+    """Natural bands and controlled advances for the sparse-band SimTFM."""
     apply_style()
-    alphas = sorted(data["runs"], key=float)
-    bands = sorted(data["runs"][alphas[0]]["metrics"], key=float)
-    fig, axes = plt.subplots(1, 2, figsize=(TEXT_WIDTH, 2.7), constrained_layout=True)
-    colors = plt.cm.viridis(np.linspace(0.1, 0.9, len(alphas)))
-    for alpha, color in zip(alphas, colors, strict=True):
-        metrics = data["runs"][alpha]["metrics"]
-        retention = [metrics[band]["r"] for band in bands]
-        ring = [metrics[band]["ring_r2"] for band in bands]
-        axes[0].plot(bands, retention, marker="o", color=color, label=f"α={alpha}")
-        axes[1].plot(bands, ring, marker="s", color=color, label=f"α={alpha}")
-    axes[0].axhline(0.5, color=ACCENT, ls=(0, (2, 2)), lw=0.8)
-    axes[0].set_ylabel("energy retention $r$")
-    axes[0].set_title("Train {4,8}: held-out bands")
-    axes[1].set_ylabel("last-layer ring $R^2$")
-    axes[1].set_title("Ring fit")
-    for axis in axes:
-        axis.set_xlabel("band $b$")
-        axis.legend(fontsize=6)
+    runs = _seed_runs(data)
+    bands = data["design"]["natural_bands"]
+    train_bands = set(data["design"]["train_bands"])
+    train = [band for band in data["design"]["controlled_bands"] if band in train_bands]
+    held_out = [
+        band for band in data["design"]["controlled_bands"] if band not in train_bands
+    ]
+
+    fig, axes = plt.subplots(2, 2, figsize=(TEXT_WIDTH, 5.0), constrained_layout=True)
+    _natural_panel(axes[0, 0], runs, bands, "r")
+    axes[0, 0].set_xlabel("band $b$")
+    axes[0, 0].set_ylabel("energy retention $r$")
+    axes[0, 0].set_title(f"Natural continuation ({len(runs)} seeds)")
+
+    for run in runs:
+        target = [run["natural"][f"{band:g}"]["target"]["linear_r2"] for band in bands]
+        ring = [run["natural"][f"{band:g}"]["ring_r2"] for band in bands]
+        axes[0, 1].plot(bands, target, color=MUTED, lw=0.7, alpha=0.7)
+        axes[0, 1].plot(bands, ring, color=MUTED, lw=0.7, alpha=0.7)
+    mean_target = [
+        np.mean([run["natural"][f"{band:g}"]["target"]["linear_r2"] for run in runs])
+        for band in bands
+    ]
+    mean_ring = [
+        np.mean([run["natural"][f"{band:g}"]["ring_r2"] for run in runs])
+        for band in bands
+    ]
+    axes[0, 1].plot(bands, mean_target, marker="o", color=INK, label="target $R^2$")
+    axes[0, 1].plot(bands, mean_ring, marker="s", color=ACCENT, label="ring $R^2$")
+    axes[0, 1].axhline(0.0, color=MUTED, lw=0.8)
+    axes[0, 1].set_xlabel("band $b$")
+    axes[0, 1].set_ylabel("held-out-phase fit")
+    axes[0, 1].set_title("State: target decode and ring")
+    axes[0, 1].legend(fontsize=6)
+
+    _advance_panel(axes[1, 0], runs, train, {4: INK, 8: ACCENT})
+    axes[1, 0].set_title("Controlled advances: training bands")
+    held_colors = dict(
+        zip(
+            held_out,
+            plt.cm.viridis(np.linspace(0.05, 0.9, len(held_out))),
+            strict=True,
+        )
+    )
+    _advance_panel(axes[1, 1], runs, held_out, held_colors)
+    axes[1, 1].set_title("Controlled advances: held-out bands")
     return fig
 
 
@@ -133,7 +200,6 @@ def main(argv=None) -> int:
     parser.add_argument(
         "--spectral", type=Path, default=HERE.parent / "outputs/spectral.json"
     )
-    parser.add_argument("--dft", type=Path, default=HERE.parent / "outputs/dft.json")
     parser.add_argument("--toy", type=Path, default=HERE.parent / "outputs/toy.json")
     parser.add_argument(
         "--aliasing", type=Path, default=HERE.parent / "outputs/aliasing.json"
@@ -145,7 +211,6 @@ def main(argv=None) -> int:
         plot_spectral(json.loads(args.spectral.read_text())),
         args.output_dir / "spectral.png",
     )
-    save_figure(plot_dft(json.loads(args.dft.read_text())), args.output_dir / "dft.png")
     save_figure(plot_toy(json.loads(args.toy.read_text())), args.output_dir / "toy.png")
     save_figure(
         plot_aliasing(json.loads(args.aliasing.read_text())),

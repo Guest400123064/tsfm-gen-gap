@@ -1,4 +1,4 @@
-"""Plot Sec 2 ring geometry, capacity, and decoding results."""
+"""Plot ring geometry, capacity, decoding, and layer robustness results."""
 
 from __future__ import annotations
 
@@ -242,6 +242,66 @@ def plot_decoding(data: dict) -> plt.Figure:
     return fig
 
 
+def plot_layers(data: dict) -> plt.Figure:
+    """Linear advance and target decoding across captured layers."""
+    apply_style()
+    bands = [f"{float(band):g}" for band in data["design"]["bands"]]
+    layers = ["p0", *(f"p{p}" for p in data["design"].get("layers", [5, 10, 15, 20]))]
+    families = [
+        ("delta", r"Advance $\Delta$ (linear)"),
+        ("target", "Target phasor (linear)"),
+    ]
+    values = {}
+    for family, _title in families:
+        try:
+            values[family] = np.asarray(
+                [
+                    [
+                        data["bands"][band]["layers"][family][layer]["linear"]["score"][
+                            "r2"
+                        ]
+                        for band in bands
+                    ]
+                    for layer in layers
+                ]
+            )
+        except KeyError as error:
+            raise KeyError(
+                "layers.png needs a decoding.json rerun with the layer probes"
+            ) from error
+
+    fig, axes = plt.subplots(1, 2, figsize=(TEXT_WIDTH, 2.6), constrained_layout=True)
+    image = None
+    for ax, (family, title) in zip(axes, families, strict=True):
+        image = ax.imshow(
+            values[family],
+            cmap="viridis",
+            vmin=-0.2,
+            vmax=1.0,
+            origin="upper",
+            aspect="auto",
+        )
+        ax.set_xticks(np.arange(len(bands)), [f"b{band}" for band in bands], fontsize=6)
+        ax.set_yticks(np.arange(len(layers)), layers, fontsize=6)
+        ax.grid(False)
+        ax.set_title(title, fontsize=8)
+        for row in range(len(layers)):
+            for column in range(len(bands)):
+                value = values[family][row, column]
+                ax.text(
+                    column,
+                    row,
+                    f"{value:.2f}",
+                    ha="center",
+                    va="center",
+                    fontsize=4.8,
+                    color="white" if value < 0.55 else INK,
+                )
+    colorbar = fig.colorbar(image, ax=axes, pad=0.012, fraction=0.025)
+    colorbar.set_label("held-out $R^2$", fontsize=6)
+    return fig
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
@@ -271,9 +331,14 @@ def main(argv=None) -> int:
         plot_capacity(json.loads(args.capacity.read_text())),
         args.output_dir / "capacity.png",
     )
+    decoding = json.loads(args.decoding.read_text())
     save_figure(
-        plot_decoding(json.loads(args.decoding.read_text())),
+        plot_decoding(decoding),
         args.output_dir / "decoding.png",
+    )
+    save_figure(
+        plot_layers(decoding),
+        args.output_dir / "layers.png",
     )
     return 0
 

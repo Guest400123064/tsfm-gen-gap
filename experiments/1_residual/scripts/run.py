@@ -167,8 +167,8 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
 
     advance_path = ROOT / "experiments/0_failure/outputs/advance.json"
-    capacity_path = ROOT / "experiments/1_representation/outputs/capacity.json"
-    decoding_path = ROOT / "experiments/1_representation/outputs/decoding.json"
+    capacity_path = ROOT / "experiments/2_representation/outputs/capacity.json"
+    decoding_path = ROOT / "experiments/2_representation/outputs/decoding.json"
     advance_source = json.loads(advance_path.read_text())
     capacity_source = json.loads(capacity_path.read_text())
     decoding_source = json.loads(decoding_path.read_text())

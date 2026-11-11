@@ -1,228 +1,181 @@
-# PLAN — behavior, representation, and residuals
+# PLAN — a complete negative-result paper
 
-**Status**: Section 1 behavior, Section 2 representation, and Section 3 full-waveform
-residuals are implemented. Documentation claims are aligned with the current artifacts.
-One artifact refresh remains open: the Group 1 figures are older than the final plotting
-and probe code. Readout, intervention, and causal analyses remain deferred.
+**Implementation status:** completed. The maintained artifacts now include five-layer
+probing, the integer nonnatural control, eight-band intervention, and the three-seed toy.
+Validation: 113 tests, ruff, ty, and Makefile dry-runs pass. The five-page PDF (four-page
+main text plus appendix/references) was preview-compiled with temporary package stubs;
+the official compile still requires the missing `newtxtext` and `placeins` packages.
 
-## 0. Object and claim boundary
+## 0. Central claim and manuscript contract
 
-For 32-sample input patches,
+**Title:** *Time Series Foundation Models Generalize with Holes on Circle Rotations*.
 
-```text
-x_j(τ) = A cos(2πbτ/32 + φ + jΔ).
-```
+The paper studies structured, non-uniform generalization on an elementary controlled
+function class. It does not claim training dynamics, a causal circuit, a universal
+mechanism, or a successful repair. “In the process of generalization” is prohibited:
+there is no checkpoint-trajectory evidence. Continuous intervention responses do not rule
+out band-specific lookup mappings.
 
-`Δ` is total per-patch advance, in radians. Natural continuation is
-`Δ=2πb (mod 2π)`; `Δ=0` is a repeated-patch copy stimulus, including for fractional `b`.
-The target is the next 32 samples, the first quarter of TimesFM 2.5's native 128-sample
-output patch.
+The evidence chain is:
 
-The paper asks three questions:
+1. **Failure:** TimesFM 2.5 succeeds and fails at interleaved bands in a dense controlled
+   sweep; frequency and integer status are associated with failure but do not determine
+   it. A small cross-model census is behavioral replication only.
+2. **Output phenotype:** exact residual decomposition shows heterogeneous gain, phase,
+   and out-of-band error, not one universal output collapse.
+3. **Representation:** last-block ring distortion tracks failure, but predictive
+   information remains decodable. Geometry, capacity, and decodability are distinct.
+4. **Use and local repair:** the forecast head remains locally responsive to fitted-ring
+   directions with band-dependent gain; bounded two-parameter calibration does not
+   recover the rotation. This argues against complete information absence and a locally
+   disconnected head, without proving algorithmic generalization or excluding every fix.
+5. **Implication:** controlled generative tasks are measurement instruments. Independent
+   control of band, phase, and advance exposes residual and representational structure
+   hidden by aggregate real-world scores. They complement, not replace, benchmarks.
 
-1. Does TimesFM implement the tested context-conditioned rotation family?
-2. What phase, frequency, advance, and target information is decodable from `p0` and
-   `p20`?
-3. What does the complete waveform residual contain?
+Presentation follows the negative-results guidance in
+https://jngr5.com/jngr/without_hurting_publication_chances/: contribution as insight,
+methodological rigor, diagnostic analysis, neutral language, explicit boundaries, and a
+balanced conclusion. Do not apologize for the absence of a repair.
 
-Geometry, probes, residual components, and their joins are descriptive. A positive
-held-out probe supports decodability from that state, probe family, distribution, and
-split. It does not show model use. A linear null followed by quadratic recovery would
-only show a limitation of the linear probe.
+## 1. Required experiment and code changes
 
-Casing is fixed: `p0` and `p20` are lowercase; scalars are italic; vectors are bold
-italic lowercase; matrices are bold uppercase.
+### 1.1 Align experiment order with the paper
 
-## 1. Section 1 — behavior
+Rename the maintained groups and update every Makefile, test, README, and reference:
 
-### Protocol
+- `0_failure/` stays unchanged in role: behavior and controlled advance sweep.
+- `2_residual/` becomes `1_residual/`.
+- `1_representation/` becomes `2_representation/`.
+- `3_appendix/` stays appendix-only.
+- `_archive/` remains untracked local reference and is never used as paper evidence.
 
-- Model `google/timesfm-2.5-200m-pytorch`, context 512, horizon 32, seed 0.
-- Bands `1.0,1.1,…,15.0` (141), advances `0,0.1π,…,1.9π` (20), phases 16.
-- Natural records are extracted from their grid cells. There is no duplicate natural
-  sweep.
-- Copy-last-patch is analytic: `r=1`, `Δk=|exp(iΔ)-1|`.
-- Each cell stores phase count, mean/std `r` and `Δk`, complex mean `khat`, mean
-  absolute phase error, phase scatter, and normalized full-waveform MSE.
-- Canonical main curves: b4, b5, b5.3, b7, b8, b10.3. Full heatmaps are appendix
-  figures.
-- The cross-model census covers 19 bands. It is a behavioral replication, not a
-  universality claim.
+Use the smallest consistent reorganization. Do not introduce a new framework or result
+schema. Merge duplicate plotting and state-capture code where doing so removes real
+duplication; do not merge distinct experiments merely to reduce file count. Remove the
+DFT experiment from maintained targets/docs. Fold spectral and aliasing controls into one
+appendix group. Keep unbounded calibration only as a diagnostic within calibration, not
+as an independent narrative section.
 
-### Evidence
+### 1.2 Add intermediate-layer robustness control
 
-The 2,820-cell artifact passes grid, finiteness, phase-count, and natural/copy-label
-validation. At natural advance, median `r=0.718`, median `Δk=0.227`, and median waveform
-MSE is `0.0697`. Using these descriptive cuts:
+Extend the existing decoding experiment rather than creating a parallel probe stack:
 
-- 99/141 cells have `r≥0.5`.
-- 59/141 have `r≥0.8`.
-- 59/141 have `Δk≤0.2`.
-- 59/141 pass both `r≥0.5` and `Δk≤0.2`.
+- Capture last-token states from tokenizer `p0`, selected intermediate blocks
+  `p5/p10/p15`, and final block `p20` on the deployed running-stat revin path.
+- Reuse the existing nine bands (`4,5,5.3,6,7,8,10,10.3,15`), 20 advances, and 16 phases.
+- Decode advance `[cos Delta, sin Delta]` and true next-window phasor with the existing
+  linear protocol and leave-one-advance-out split. Existing final-state phase, quadratic,
+  token-difference, and frequency results remain available but are appendix controls.
+- Validate zero bookkeeping errors, finite outputs, fold alignment, and exact natural
+  integer/copy semantics. Add focused tests to existing test files.
+- Report whether target/advance decodability persists before `p20`; do not infer where
+  rotation is computed from probe scores alone.
 
-The joint count is threshold-dependent: 36/59/87 cells pass `r≥0.5` with
-`Δk≤0.1/0.2/0.3`. At `r≥0.8` and `Δk≤0.2`, 52/141 pass.
+### 1.3 Consolidate all existing intervention artifacts
 
-Fractional bands pass `r≥0.5` in 93/126 cases; integer bands pass in 6/15 (Fisher exact
-`p=0.014`). Band index correlates with `r` (Spearman `ρ=-0.546`) and `Δk`
-(`ρ=+0.568`). Frequency and integer status are therefore associated with failure, but
-neither determines it. Canonical b5 vs b5.3 and b7 vs b8 are clear exceptions.
+The current canonical intervention covers four bands; additional existing artifacts add
+b8, b8.9, b6, and b10. The combined maintained run must cover eight distinct bands:
 
-Canonical behavior: b4/b8/b5.3 have `r=1.015/0.996/0.992` and
-`Δk=0.013/0.005/0.019`; b5/b7 have `r=0.135/0.124` and `Δk=1.309/0.751`.
-Fractional-band copy stimuli have median `r=0.305` and `Δk=1.119`.
+- working: `4,5.3,8`;
+- failing: `5,6,7,8.9,10`;
+- 16 phases; epsilon `0.01,0.05,0.1` ring radii; central differences;
+- radial/tangent directions plus random in-plane, full-state, and plane-normal controls.
 
-Artifacts: `outputs/{census,advance}.json`;
-`figs/{census,advance_heatmap,advance_curves}.png`.
+The response is band-dependent (approximately 1 at b5/b10/b8.9, compressed at b7, and
+weaker at b6). Never summarize it as a universally intact head. Preserve baseline and
+zero-hook consistency checks. Keep natural-continuation scope explicit. Calibration keeps
+held-out odd-phase evaluation, bounded local fits, random and shuffled-target controls;
+unbounded results only illustrate residual tradeoffs.
 
-## 2. Section 2 — representation
+### 1.4 Redesign the appendix toy as a controlled reproduction
 
-### Protocol
+Retain a toy appendix section, but remove the window sweep and DFT toy. Use the existing
+raw-waveform `SimTFM` and shared data/probe utilities:
 
-`experiments/1_representation` contains:
+- Train on sparse band support `{4,8}`, sampling phases and per-patch advances broadly so
+  the training signal is rotation rather than integer-natural copy; use at least three
+  fixed training seeds and report variability.
+- Evaluate natural continuation on integers `1..15` plus `5.3,10.3`, with held-out phases.
+- Evaluate controlled natural and nonnatural advances at training and held-out bands so
+  integer natural copy cannot be confused with rotation information.
+- Measure retention, phasor error, final-state ring fit, and held-out target-phasor
+  decoding using the same train/test logic as the main probe where practical.
+- The intended question is whether a minimal sparse-support model can reproduce the
+  coexistence of non-uniform forecasts, usable state structure, and target decodability.
+  Report the outcome even if it does not. Do not infer TimesFM's training data or cause
+  from the toy.
 
-- `geometry.py`: 150-band × 32-phase harmonic ring protocol.
-- `capacity.py`: `p0` vs `p20` landmark and fold-safe PCA2/PCA4 capacity.
-- `decoding.py`: bands 4, 5, 5.3, 6, 7, 8, 10, 10.3, 15; 20 advances; 16 phases;
-  deployed running-stat revin path.
-- `plot.py`: `geometry.png`, `capacity.png`, `decoding.png`.
+No new dependencies, broad architecture search, or training-dynamics claim.
 
-| Target | States | Probe and split |
-|---|---|---|
-| Last-patch phase | `p0`, `p20` last token | linear + quadratic; leave-one-phase-out within band |
-| Advance `[cosΔ,sinΔ]` | `p0`/`p20` last and `h_t-h_{t-1}` | linear + quadratic; leave-one-`Δ`-out within band |
-| True next-window phasor | `p0`, `p20` last token | direct linear + quadratic; leave-one-`Δ`-out within band |
-| Frequency | `p0`, `p20` last token | shared PCA-16 linear; held-out phases and leave-one-band-out |
+## 2. Probe and data protocol that must be explicit
 
-The fixed 20-point leave-one-`Δ`-out protocol tests dense/local interpolation. Neighboring
-advances remain in training. It does not test sparse-grid or out-of-range extrapolation.
+For every experiment README, document data generation, target construction, sample axes,
+fit/evaluation split, controls, and exactly what a positive/negative result licenses.
 
-Quadratic means degree-2 features after train-fold PCA with maximum rank 16. PCA,
-scaling, and ridge are fit on training folds. Outer leave-one-`Δ`-out folds use grouped
-inner alpha CV. PCA and scaling are fit once on the outer training fold, not refit inside
-each inner fold. Every family has a mean and one fixed-seed target shuffle.
-
-### Evidence
-
-Tokenizer `p0` harmonic ring `R²` has median 0.996 and minimum 0.972. The last block has
-median 0.958 and minimum `-1.033`.
-
-`p20` ring fits are strongly associated with failure. Harmonic `R²` is 0.426 at b5,
-0.205 at b6, 0.252 at b7, and `-1.033` at b15. Working bands are 0.992 at b4, 0.995 at
-b8, and 0.981 at b5.3. Across 19 natural bands, ring `R²` and retention have Spearman
-`ρ=0.912`.
-
-Capacity diverges from ring quality. `p20` PCA4 target `R²` is 0.999 at b5 and 0.969 at
-b7; PCA2 is 0.962 and 0.702. High capacity can coexist with a distorted ring.
-
-`p20` linear phase decoding is `0.995–1.000`; linear advance is `0.517–0.911`; direct
-linear target decoding is `0.602–0.953`. The old b5/b5.3 linear-target-null result did
-not replicate under this dense grid and is not comparable to the old sparse six-`Δ`
-result.
-
-The quadratic probe is worse at all nine bands. Target scores are negative at
-b5/b6/b7/b15 (`-1.650/-3.759/-0.809/-6.461`); the largest shuffle magnitude is
-`-0.4145`. It is a negative control. It does not test whether nonlinear information is
-absent.
-
-Linear token differences never improve advance decoding. Quadratic differences are
-positive at 8/9 bands and beat `p20` quadratic at 5/9. The `p0` difference reaches
-`0.999` at b5.3 and b10.3. This is band-specific nonlinear decodability, not a
-consistent improvement and not a claim about model use.
-
-Frequency held-out-phase `R²` is 0.615 (`p0`) and 0.537 (`p20`). Leave-one-band-out is
-0.341 and 0.024. The shared linear probe does not transfer to a held-out band, especially
-at `p20`. This is a probe-level negative result, not proof that no transferable frequency
-code exists.
-
-### Outcome-dependent writing rules
-
-1. Report all nine bands and both frequency splits with controls.
-2. Do not infer model use from geometry, capacity, or decodability.
-3. Do not call quadratic probing a nonlinear-recovery test.
-4. State the negative leave-one-band-out result directly.
-5. No `R_b`, local-Jacobian, residual-causality, repair, or calibration claim.
-
-## 3. Section 3 — full-waveform residuals
-
-### Protocol and validation
-
-`experiments/2_residual` uses one TimesFM load for both passes. Pass A has 19 natural
-bands and 32 phases, ordered as Section 1's 16 full-circle phases followed by their
-interleaved midpoints. Pass B has nine bands, 20 advances, and 16 phases. Both use
-context/horizon 512/32 and the deployed forecast path.
-
-Every window uses the shared least-squares band basis, target-energy normalization, and
-per-window decomposition before aggregation. Wrapped phase uses circular aggregates.
-Copy is the last input patch and uses the same projector.
-
-The exact identities are:
+Main controlled stimuli are
 
 ```text
-E_total = E_in + E_out
-E_in    = E_gain + E_phase + E_aniso
+x_j(tau) = sqrt(2) cos(2*pi*b*tau/32 + phi_0 + j*Delta)
 ```
 
-`E_gain` and `E_phase` are non-negative. `E_aniso` is a signed residual after gain and
-phase, not an energy. Integer-band anisotropy is numerical zero. In the advance pass it
-ranges from `-0.00326` to `0.00935`.
+with 32 samples per patch, context 512, horizon 32, and natural
+`Delta = 2*pi*b mod 2*pi`. Natural integer continuation is also copy; the 20-advance grid
+is therefore essential, not optional. At nonnatural advances the true target phasor is
+the last-input phasor multiplied by `exp(i*Delta)`.
 
-Pass B matches Section 1 within `8.73e-8`; Pass A first-16 subsets match within
-`3.77e-8`. The artifact has 19 natural and 180 advance records, all finite, with no raw
-predictions.
+Probe protocol:
 
-### Evidence
+- Phase target: last-input phase; leave-one-phase-out within band. This tests phase
+  availability only.
+- Advance target: `[cos Delta,sin Delta]`; leave-one-advance-out within band. This tests
+  dense/local interpolation on the fixed grid, not sparse or out-of-range extrapolation.
+- Target phasor: true next-window coefficient; leave-one-advance-out within band. For
+  integer bands, nonnatural cells distinguish target information from copied input.
+- Frequency: shared probe with held-out phases and leave-one-band-out; report negative
+  transfer without claiming absence of any frequency code.
+- PCA, scaling, ridge, and alpha selection must be training-fold controlled. Document the
+  existing limitation that outer-fold PCA/scaling are not refit inside inner alpha CV.
+- Mean and fixed-seed shuffled-target controls accompany probe families. Quadratic probes
+  are negative controls under this implementation, not evidence of nonlinear absence.
+- Decodability is not model use. Only direct intervention supports local causal response.
 
-Natural b5 has total/gain/phase/out energies `2.07024/0.40736/1.30852/0.35436`; b7 has
-`0.67308/0.43069/0.13773/0.10466`. Successful b5.3 has total `0.00157`, out `0.00105`,
-and anisotropy residual `1.6e-5`; b10.3 has total `0.01921` and residual `3.8e-5`.
+## 3. Manuscript and documentation order
 
-Among the ten natural failures (`r<0.5`):
+Rewrite the root README as the canonical manuscript and then write the actual four-page
+`docs/paper/AnonymousSubmission2027.tex`; it is currently only the AAAI template.
 
-- Gain-dominated: b6, b7, b10, b11, b14, b15.
-- Phase-dominated: b5, b6.5, b13.
-- Nearly tied: b9.
+Main text:
 
-Most failures are gain-dominated. b5 and b7 are illustrative examples, not a balanced
-split.
+1. Introduction and controlled rotation task.
+2. Failure identification.
+3. Residual structure.
+4. Geometry and capacity.
+5. Probing, intermediate-layer robustness, intervention, and bounded calibration.
+6. Practical implications, scope, and balanced conclusion.
 
-Across advances, b8 phase energy ranges from `0.00002` naturally to `2.57142` at `0.9π`.
-Model total is below copy in 146/180 cells. Copy has `g=1`, zero out-of-band energy, and
-maximum fractional anisotropy magnitude `0.00119`.
+Main figures: behavior; residual/geometry; decoding/intervention. Keep calibration compact.
+Appendix:
 
-Spearman joins are separated into 19-band natural and 9-band decoding samples in
-`outputs/associations.json`. They are descriptive, not causal.
+1. Full behavior and cross-model evidence.
+2. Full probing and intermediate-layer controls.
+3. Full residuals, eight-band intervention, and calibration diagnostics.
+4. Spectral/aliasing controls and the redesigned toy reproduction.
 
-Out-of-band energy only means unreachable by changing the target-band phasor. It is not
-an intervention bound. No `G_b`, hidden-state intervention, `R_b`, Jacobian, readout,
-repair, calibration, or causal claim is part of Section 3. Archived readout and
-predictor artifacts stay local and are not evidence.
+Update `experiments/README.md`, every maintained group README, `docs/README.md`, figure
+maps, and reproduction commands. Expand READMEs beyond summaries: all designs and splits
+must be reproducible without reading scripts. Keep claims synchronized with artifacts.
 
-## 4. Validation and release checklist
+## 4. Verification and acceptance
 
-- `phase_advance_contexts` honors horizons beyond 32; natural fractional generators match
-  `pure_tone_contexts`; integer wraparound labels natural `Δ=0` correctly.
-- Synthetic quadratic probe recovers `cos(φ+Δ),sin(φ+Δ)` while matched linear cannot.
-  Outer and inner folds are disjoint; PCA excludes test rows.
-- Section 1 JSON: 2,820 finite cells, 16 phases each, natural labels at expected
-  columns, no raw predictions.
-- Section 2 JSON: all preregistered bands, states, splits, controls, and families; no
-  NaN/Inf.
-- Section 3 JSON: 19 natural and 180 advance cells; finite values; analytic copy checks;
-  no raw predictions; Section 1 consistency gates pass at `1e-5`.
-- Run all four default Makefiles end to end.
-- Inspect every generated PNG for labels, natural markers, residual components, copy
-  references, legibility, and JSON agreement.
-- Run `pytest -q`, `ruff check .`, `ty check`, and the ponytail self-review.
-- Keep `experiments/_archive/` untracked.
-
-## 5. Open items
-
-1. Regenerate the Group 1 JSON with the current `probe.py`. The figures have been redrawn
-   after the label and annotation fixes, but the JSON still predates the probe refactor.
-   Check the b5.3 annotation after the full rerun.
-2. Decide whether to keep token-difference results in the main figure or move them to
-   the appendix.
-3. Write the 4-page paper draft from the corrected claims.
-4. Causal steering and hidden-state interventions remain appendix/future work. They are
-   not part of the current evidence chain.
+- Preserve user changes; do not reset, commit, or delete `_archive/`.
+- Run focused tests after code movement, then `uv run pytest -q`, `uv run ruff check .`,
+  and `uv run ty check`.
+- Run inexpensive generation paths end to end where feasible; do not claim refreshed
+  model results unless the corresponding scripts actually ran. Existing numeric claims
+  must remain tied to existing artifacts, with new experiments clearly marked pending
+  until outputs exist.
+- Inspect generated figures after any plotting changes.
+- Compile the paper if a LaTeX toolchain is available; otherwise report that limitation.
+- Review the final diff against this plan: no lookup-table exclusion, training-dynamics,
+  universal-head, probe-as-use, or repair claim; no stale paths or stale old section order.

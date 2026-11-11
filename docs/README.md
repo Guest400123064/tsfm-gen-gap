@@ -1,13 +1,14 @@
 # Related work and positioning
 
-**Paper**: *Time Series Foundation Models Struggle on Circle Maps* (AI4TS @ AAAI-27
-workshop; 4 pages; double-blind).
+**Paper**: *Time Series Foundation Models Generalize with Holes on Circle Rotations*
+(AI4TS @ AAAI-27 workshop; 4 pages; double-blind).
 
 **Scope.** One question: does a time series foundation model learn a context-conditioned
 rotation family on pure tones, or only a small support of it? TimesFM 2.5 is the main
 model. Chronos-Bolt and Timestral form a 19-band behavioral replication.
 
-The full bibliography is in [`references.md`](./references.md). Current claims and the
+The full bibliography is in [`references.md`](./references.md); the paper's BibTeX
+database is [`paper/references.bib`](./paper/references.bib). Current claims and the
 experiment map are in [`../README.md`](../README.md). The design and open items are in
 [`../.agents/PLAN.md`](../.agents/PLAN.md).
 
@@ -15,23 +16,34 @@ experiment map are in [`../README.md`](../README.md). The design and open items 
 
 ## 0. Current claim
 
-TimesFM 2.5 fails on a structured subset of pure-tone next-patch forecasts. Frequency and
-integer status are associated with failure, but neither determines it. The last-block
-`p20` ring geometry is often distorted at failing bands, and ring fit quality tracks
-retention across the tested natural bands. Yet phase and target-phasor information remain
-linearly decodable under held-out probes. The full-waveform residual has no single
-signature: most failures are gain-dominated, while b5, b6.5, and b13 are phase-dominated.
+TimesFM 2.5 fails on a structured, non-uniform subset of pure-tone next-patch forecasts.
+Frequency and integer status are associated with failure, but neither determines it; the
+failing and working bands are interleaved. The last-block `p20` ring geometry is often
+distorted at failing bands, and ring fit quality tracks retention across the tested
+natural bands. Yet phase, advance, and target-phasor information remain linearly decodable
+under held-out probes, and a fold-safe low-dimensional readout keeps high capacity at
+failing bands. The full-waveform residual has no single signature: most failures are
+gain-dominated, while b5, b6.5, and b13 are phase-dominated.
 
-The defensible claim is descriptive:
+The forecast head remains locally responsive to fitted-ring directions, with band-dependent
+gain, but bounded two-parameter calibration does not recover the rotation. Phase, advance,
+and target information is already linearly decodable at `p5`, not only at the final block;
+the canonical eight-band intervention is complete, the response is band-specific, and b6
+is not diagonal. The appendix toy learns broad rotations on `{4,8}` but does not transfer
+them across bands; it is a boundary condition for sparse-support training, not a TimesFM
+replica. The defensible claim is descriptive:
 
 1. A band-resolved behavioral failure on a minimal function class.
-2. A controlled per-patch phase-advance stress test.
+2. A controlled per-patch phase-advance stress test that separates rotation from copying
+   at integer bands.
 3. A dissociation between distorted geometry, high decodability, and failed forecasts,
    plus a residual taxonomy.
 
-We do not claim a causal circuit, a repair, a readout-misalignment mechanism, or that
-`p20` frequency coding transfers across held-out bands. The quadratic probe is a negative
-control, not proof that nonlinear information is absent. The cross-model census is a
+We describe structured, non-uniform, partial function-class generalization. We do not
+claim a causal circuit, a repair, a readout-misalignment mechanism, training dynamics, or
+that `p20` frequency coding transfers across held-out bands. The quadratic probe is a
+negative control, not proof that nonlinear information is absent. Continuous intervention
+response does not exclude band-specific lookup mappings. The cross-model census is a
 replication, not a universality claim.
 
 ---
@@ -191,15 +203,27 @@ states. It tests phase, advance, target phasor, and frequency with fixed probe f
 and held-out splits. Quadratic probing is worse than linear at all nine bands and is
 reported as a negative control. The shared linear frequency probe does not transfer to a
 held-out band. This is a probe-level result, not a claim that no transferable frequency
-code exists. No causal steering is included.
+code exists. `decoding.py` captures `p5`, `p10`, and `p15` as well as `p0` and `p20`, and
+computes an integer nonnatural target summary that removes `Delta=0`. The tokenizer output
+is not linearly informative about advance or the true target; by `p5` both are strongly
+decodable (advance `0.857`--`0.966`, target `0.652`--`0.950`), and `p20` is not higher. The
+copy-controlled integer summary gives mean unweighted target `R^2` of `0.871` at `p5`,
+`0.854` at `p10`, `0.849` at `p15`, and `0.813` at `p20` (`p0` is `-0.110`). Information
+is therefore already present before the final block, but this does not locate where the
+rotation is computed and is not unseen-advance generalization. The local `p20`
+intervention/calibration analyses are in `2_representation`, with a canonical eight-band
+intervention. Decodability is not model use; continuous intervention response does not
+exclude band-specific lookup mappings.
 
 ---
 
 ## 7. Contribution and reviewer objections
 
 **Contribution.** A band-resolved failure on a minimal function class; a controlled
-phase-advance stress test; and a descriptive anatomy that separates distorted ring
-geometry, high decodability, and heterogeneous waveform residuals.
+phase-advance stress test that separates rotation from copying; and a descriptive anatomy
+that separates distorted ring geometry, high decodability, local head responsiveness, and
+heterogeneous waveform residuals. Controlled generative tasks serve as measurement
+instruments that complement, not replace, benchmarks.
 
 **What is not new.** TSFMs fail on synthetic periodic tasks (2501.00889, 2610.02058,
 2409.10840, 2502.06037, 2608.14106); spectral shift matters (2511.05619); patching creates
@@ -219,10 +243,12 @@ benchmarks can hide structured failures.
 - *"One model."* TimesFM 2.5 is the main model because a fixed checkpoint makes the
   internals well defined. Chronos-Bolt and Timestral are behavioral replications.
 
-**Suggested framing.** "A strong TSFM fails on simple pure-tone continuation. Its
-last-block rings are distorted at failing bands, yet the predictive statistics remain
-decodable. The gap is not a simple loss of information; it is a failure to implement the
-learned function class."
+**Suggested framing.** "A strong TSFM generalizes with holes on simple pure-tone
+continuation: some bands work, interleaved others fail, and the pattern is associated
+with frequency and integer status without being determined by either. Its last-block rings
+are distorted at failing bands, yet predictive statistics remain decodable and the head
+stays locally responsive. The gap is not a simple loss of information; it is partial,
+structured under-implementation of the learned function class."
 
 ---
 
@@ -233,20 +259,23 @@ learned function class."
 - Why do decodable phase and target information fail to produce the correct forecast?
 - Does the residual taxonomy correspond to distinct computations, or only to distinct
   waveform errors?
-- Can a controlled intervention change the forecast in the direction predicted by the
-  representation?
-- Does the pattern reproduce in a toy model under controlled frequency and phase-advance
-  coverage?
+- Which computation produces the band-specific local intervention response?
+- Does the toy's support boundary share a mechanism with TimesFM, beyond both being
+  sparse-support effects?
 
-These are future work. The current paper does not answer them causally.
+These are future work. The current paper does not answer them causally; the local `p20`
+intervention/calibration analyses are in `2_representation`, and the canonical eight-band
+intervention is complete.
 
 ---
 
 ## 9. Repository conventions
 
 - `docs/README.md` (this file) — related work and positioning.
-- `docs/references.md` — bibliography.
-- `docs/paper/` — AAAI-27 LaTeX source and figures.
-- `../README.md` — current claims and experiment map.
+- `docs/references.md` — bibliography notes.
+- `docs/paper/` — anonymous 4-page workshop source (`AnonymousSubmission2027.tex`),
+  `references.bib`, and figures.
+- `../README.md` — canonical manuscript, claims, figure map, and reproduce commands.
+- `../experiments/README.md` — group order, build order, and conventions.
 - `../.agents/PLAN.md` — experiment design and open items.
 - `../src/gap/` — shared harness; `../experiments/` — numbered experiments.
