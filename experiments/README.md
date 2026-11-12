@@ -8,7 +8,8 @@ TimesFM 2.5 is the case study; the object of study is a simple controlled functi
 |---|---|---|
 | `0_failure/` | Where does continuation fail? | model census; dense 141-band × 20-advance sweep |
 | `2_residual/` | What kind of error is it? | gain/phase/anisotropy/out-of-band decomposition |
-| `1_representation/` | What remains in the state, and is it used? | geometry; capacity; five-layer decoding; p20 intervention |
+| `1_representation/` | What geometry and information remain? | ring geometry; capacity; five-layer decoding |
+| `1_representation/` | Does the head respond to those directions? | controlled p20 intervention |
 | `3_appendix/` | Do simple controls change the interpretation? | spectral and aliasing controls; sparse-support toy |
 
 The shared analysis grid is all integer bands `1..15` plus `4.5,5.3,6.5,10.3`, 16 initial

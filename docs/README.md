@@ -16,18 +16,18 @@ experiment map are in [`../README.md`](../README.md). The design and open items 
 ## 0. Current claim
 
 TimesFM 2.5 fails on a structured subset of pure-tone next-patch forecasts. Frequency and
-integer status are associated with failure, but neither determines it. The last-block
-`p20` ring geometry is often distorted at failing bands, and ring fit quality tracks
-retention across the tested natural bands. Yet phase and target-phasor information remain
-linearly decodable under held-out probes. The full-waveform residual has no single
-signature: most failures are gain-dominated, while b5, b6.5, and b13 are phase-dominated.
+integer status are associated with failure, but neither determines it. The full-waveform
+residual has no single signature: most failures are gain-dominated, while b5, b6.5, and
+b13 are phase-dominated. The last-block `p20` ring geometry is often distorted at failing
+bands, and ring fit quality tracks retention across the tested natural bands. Yet phase
+and target-phasor information remain linearly decodable under held-out probes.
 
 The defensible claim is descriptive:
 
 1. A band-resolved behavioral failure on a minimal function class.
 2. A controlled per-patch phase-advance stress test.
-3. A dissociation between distorted geometry, high decodability, and failed forecasts,
-   plus a residual taxonomy.
+3. A heterogeneous residual taxonomy.
+4. A dissociation between distorted geometry, high decodability, and failed forecasts.
 
 We do not claim a causal circuit, a repair, a readout-misalignment mechanism, or that
 `p20` frequency coding transfers across held-out bands. The quadratic probe is a negative
@@ -198,8 +198,9 @@ These are probe- and intervention-specific results, not claims about every code 
 ## 7. Contribution and reviewer objections
 
 **Contribution.** A band-resolved failure on a minimal function class; a controlled
-phase-advance stress test; and a descriptive anatomy that separates distorted ring
-geometry, high decodability, and heterogeneous waveform residuals.
+phase-advance stress test; and a descriptive anatomy that separates heterogeneous
+waveform residuals, distorted ring geometry, high decodability, and band-dependent local
+response.
 
 **What is not new.** TSFMs fail on synthetic periodic tasks (2501.00889, 2610.02058,
 2409.10840, 2502.06037, 2608.14106); spectral shift matters (2511.05619); patching creates
@@ -213,16 +214,17 @@ benchmarks can hide structured failures.
 - *"This is spectral shift."* Prior work uses coarse bands and does not resolve the
   integer lattice, controlled phase advance, or the forecast path.
 - *"Accessibility versus response is already known."* We do not claim that gap as new. We
-  localize it by band and add ring geometry and residual composition.
+  localize it by band and add residual composition, ring geometry, and local response.
 - *"A probe null is not evidence."* We report both positive decoding and negative
   transfer, with shuffle controls, and do not turn either into a use claim.
 - *"One model."* TimesFM 2.5 is the main model because a fixed checkpoint makes the
   internals well defined. Chronos-Bolt and Timestral are behavioral replications.
 
-**Suggested framing.** "A strong TSFM fails on simple pure-tone continuation. Its
-last-block rings are distorted at failing bands, yet the predictive statistics remain
-decodable. The gap is not a simple loss of information; it is a failure to implement the
-learned function class."
+**Suggested framing.** "A strong TSFM fails on simple pure-tone continuation. The
+waveform errors have no single signature. Last-block rings are distorted at failing
+bands, yet the predictive statistics remain decodable; direct perturbations show that
+their local use varies by band. The gap is not a simple loss of information, but neither
+is it a completed account of the learned function class."
 
 ---
 
