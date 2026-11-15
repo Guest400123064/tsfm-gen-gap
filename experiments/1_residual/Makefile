@@ -4,7 +4,7 @@ HF ?= $(ROOT)/.venv/bin/hf
 
 OUTPUTS = outputs/decomposition.json outputs/associations.json
 FIGS = figs/natural_residuals.png figs/advance_residuals.png
-FROZEN = $(ROOT)/experiments/0_failure/outputs/advance.json $(ROOT)/experiments/1_representation/outputs/capacity.json $(ROOT)/experiments/1_representation/outputs/decoding.json
+FROZEN = $(ROOT)/experiments/0_failure/outputs/advance.json $(ROOT)/experiments/2_representation/outputs/capacity.json $(ROOT)/experiments/2_representation/outputs/decoding.json
 
 .PHONY: all checkpoints clean
 

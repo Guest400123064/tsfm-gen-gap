@@ -74,7 +74,22 @@ def harmonic_geometry(
 def ring_directions(
     a: np.ndarray, b: np.ndarray, phases: np.ndarray
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Unit radial and phase-increasing tangent directions of a fitted ring."""
+    """Local radial and tangential directions of a fitted harmonic ring.
+
+    Parameters
+    ----------
+    a, b : numpy.ndarray
+        Harmonic coefficients from :func:`harmonic_geometry`, shape ``(dim,)``.
+    phases : numpy.ndarray
+        Phase labels of shape ``(n_phase,)``.
+
+    Returns
+    -------
+    radial, tangent : tuple of numpy.ndarray
+        Unit directions of shape ``(n_phase, dim)``. ``radial`` points away from
+        the ring center; ``tangent`` is orthogonalized against ``radial`` and
+        follows increasing phase.
+    """
     a = np.asarray(a, dtype=float)
     b = np.asarray(b, dtype=float)
     phases = np.asarray(phases, dtype=float)
@@ -82,6 +97,7 @@ def ring_directions(
         raise ValueError("a and b must be matching one-dimensional arrays")
     if phases.ndim != 1:
         raise ValueError("phases must be one-dimensional")
+
     cos = np.cos(phases)[:, None]
     sin = np.sin(phases)[:, None]
     radial = cos * a + sin * b

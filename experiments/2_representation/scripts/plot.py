@@ -281,15 +281,22 @@ def plot_layers(data: dict) -> plt.Figure:
             origin="upper",
             aspect="auto",
         )
-        ax.set_xticks(
-            np.arange(len(bands)),
-            [f"b{band}" for band in bands],
-            fontsize=5,
-            rotation=45,
-        )
+        ax.set_xticks(np.arange(len(bands)), [f"b{band}" for band in bands], fontsize=6)
         ax.set_yticks(np.arange(len(layers)), layers, fontsize=6)
         ax.grid(False)
         ax.set_title(title, fontsize=8)
+        for row in range(len(layers)):
+            for column in range(len(bands)):
+                value = values[family][row, column]
+                ax.text(
+                    column,
+                    row,
+                    f"{value:.2f}",
+                    ha="center",
+                    va="center",
+                    fontsize=4.8,
+                    color="white" if value < 0.55 else INK,
+                )
     colorbar = fig.colorbar(image, ax=axes, pad=0.012, fraction=0.025)
     colorbar.set_label("held-out $R^2$", fontsize=6)
     return fig

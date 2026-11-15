@@ -128,7 +128,7 @@ def main(argv=None) -> int:
         "--bands",
         type=float,
         nargs="+",
-        default=data.BANDS,
+        default=[4.0, 5.0, 5.3, 6.0, 7.0, 8.0, 8.9, 10.0],
     )
     parser.add_argument("--n-phase", type=int, default=N_PHASE)
     parser.add_argument("--eps", type=float, nargs="+", default=[0.01, 0.05, 0.1])

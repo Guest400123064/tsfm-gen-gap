@@ -6,7 +6,7 @@ import pytest
 
 SCRIPT = (
     Path(__file__).parents[1]
-    / "experiments/1_representation/scripts/phase_advance_geometry.py"
+    / "experiments/2_representation/scripts/phase_advance_geometry.py"
 )
 
 

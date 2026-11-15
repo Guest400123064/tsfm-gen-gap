@@ -192,7 +192,7 @@ def capture_timesfm_layers(
     if x.ndim != 2 or x.shape[1] % PATCH:
         raise ValueError("x must be (n, context) with context divisible by 32")
     mm = model.model
-    if revin and horizon > getattr(mm, "o", horizon):
+    if revin and horizon > mm.o:
         raise ValueError(
             "layer capture uses one prefill; horizon must not exceed output patch"
         )

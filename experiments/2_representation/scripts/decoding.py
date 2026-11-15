@@ -15,11 +15,11 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from gap import backends, data, probe  # noqa: E402
 
-BANDS = data.BANDS
-DELTAS = data.DELTAS
+BANDS = [4.0, 5.0, 5.3, 6.0, 7.0, 8.0, 10.0, 10.3, 15.0]
+DELTAS = np.arange(20) * np.pi / 10
 CONTEXT = 512
 HORIZON = 32
-N_PHASE = data.N_PHASE
+N_PHASE = 16
 PHASES = data.phase_grid(N_PHASE)
 SEED = 0
 LAYERS = (5, 10, 15, 20)
@@ -169,8 +169,11 @@ def main(argv=None) -> int:
     del p0_tokens, p20_tokens
 
     delta_folds = np.repeat(np.arange(len(DELTAS)), N_PHASE)
+    phase_folds = np.tile(np.arange(N_PHASE), len(DELTAS))
     if len(delta_folds) != len(DELTAS) * N_PHASE:
         raise ValueError("delta fold template does not match the per-band block")
+    if len(phase_folds) != len(DELTAS) * N_PHASE:
+        raise ValueError("phase fold template does not match the per-band block")
     delta_target = np.repeat(
         np.column_stack([np.cos(DELTAS), np.sin(DELTAS)]), N_PHASE, axis=0
     )
@@ -178,9 +181,9 @@ def main(argv=None) -> int:
     non_natural = {}
     for band in BANDS:
         index = band_rows(keys, band)
-        wrapped_phases = np.mod(last_phases[index], 2 * np.pi)
-        _, phase_folds = np.unique(np.round(wrapped_phases, 9), return_inverse=True)
-        phase_target = np.column_stack([np.cos(wrapped_phases), np.sin(wrapped_phases)])
+        phase_target = np.column_stack(
+            [np.cos(last_phases[index]), np.sin(last_phases[index])]
+        )
         coefficients = np.asarray([probe.project(row, band) for row in y[index]])
         target = np.column_stack([coefficients.real, coefficients.imag])
         if len(target) != len(delta_folds):
@@ -281,7 +284,7 @@ def main(argv=None) -> int:
             ),
             "phase_target": "last input patch phase",
             "target": "true next-window complex coefficient",
-            "phase_split": "leave-one-wrapped-actual-last-phase-out within band",
+            "phase_split": "leave-one-phase-out within band",
             "delta_target_split": "leave-one-delta-out within band",
             "layer_probes": (
                 "linear advance and true-target probes at p0/p5/p10/p15/p20 "
