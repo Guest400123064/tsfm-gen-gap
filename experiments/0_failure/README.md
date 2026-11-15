@@ -1,66 +1,53 @@
-# Group 0 — behavior
+# Group 0 — dense pure-tone sweep
 
 ## TLDR
 
-Natural continuation varies strongly with band: 93/126 fractional bands and 6/15 integer
-bands reach `r≥0.5`. The dense sweep reveals broad but incomplete rotation behavior;
-neither frequency nor integer status determines failure.
+The three-model sweep covers 60 bands from 0.25 to 15.0, 20 phase advances, and 16
+initial phases. It reports normalized MSE, not retention, so the behavioral results share
+one scale with the residual decomposition.
 
 ## What it does
 
-For patch `j=0..15` and within-patch time `τ=0..31`, the input is
+For patch `j` and within-patch time `τ`, the input is
 
 ```text
 x_j(τ) = sqrt(2) cos(2πbτ/32 + φ0 + jΔ).
 ```
 
-The target continues this rule for 32 samples. Natural continuation uses
-`Δ=2πb (mod 2π)`; `Δ=0` copies the last patch. Each patch has unit power.
+The context is 512 samples and the target is the next 32. Natural continuation uses
+`Δ = 2πb (mod 2π)`; controlled advances vary `Δ` independently of `b`. The bands are
+`0.25, 0.50, ..., 15.00`; the advance grid is `0, 0.1π, ..., 1.9π`. The phase grid has 16
+uniformly spaced initial phases.
 
-- `census.py`: TimesFM 2.5, Chronos-Bolt, and Timestral on the shared 19-band analysis
-  set and 16 phases. TimesFM/Bolt use context 512; Timestral uses 8192, so this is
-  behavioral replication, not a controlled architecture comparison.
-- `advance.py`: TimesFM 2.5 on all 141 one-decimal bands `1.0..15.0`, 20 advances
-  `0,0.1π,..,1.9π`, and 16 phases. This dense grid is the discovery sweep; no bands are
-  selected from its outcomes. Context/horizon are 512/32, seed 0.
+Each `(b, Δ)` cell averages NMSE over phases:
 
-The shared analysis set used downstream contains every integer `1..15` plus fixed
-near-integer contrasts `4.5,5.3,6.5,10.3`. The six bands in the curve figure illustrate
-successful/failing integer and fractional cases; they do not define the sample.
+```text
+NMSE = mean((prediction - target)^2) / mean(target^2).
+```
 
-Each cell averages `r=|ẑ|²/|z|²` and `Δk=|ẑ/z−1|` over phases, where `z` is the
-least-squares target-band coefficient. It also stores phase scatter and normalized
-waveform MSE. The analytic copy reference is `r=1`, `Δk=|exp(iΔ)−1|`.
+The same cell also stores the copy-predictor NMSE, the mean complex phasor ratio, and
+the exact decomposition into $E_{\mathrm{out}}$, $E_{\mathrm{gain}}$,
+$E_{\mathrm{phase}}$, and $E_{\mathrm{aniso}}$.
+Every model uses 512 context samples and a 32-step horizon, with batched inference.
+Timestral's longer native context is not used.
+
+`scripts/sweep.py` runs TimesFM 2.5, Chronos-Bolt, and Timestral; `scripts/reference.py`
+computes the task-aware analytical reference. `scripts/plot.py` draws
+the natural-continuation teaser, the TimesFM heatmap, and the cross-model appendix
+heatmaps; white points mark natural continuation.
 
 ## Results
 
-At natural advance, 99/141 cells have `r≥0.5`; 59/141 pass both `r≥0.5` and `Δk≤0.2`.
-The joint count is 36/59/87 at `Δk≤0.1/0.2/0.3`, so these are descriptive cuts, not a
-natural boundary. Band index correlates with `r` (`ρ=-0.546`) and `Δk` (`ρ=0.568`).
-Fractional-band copy has median `r=0.305`: the model does not generally copy input.
-
-| band | natural `Δ/π` | `r` | `Δk` | waveform MSE |
-|---|---:|---:|---:|---:|
-| 4 | 0 | 1.015 | 0.013 | 0.00039 |
-| 5 | 0 | 0.135 | 1.309 | 2.06990 |
-| 5.3 | 0.6 | 0.992 | 0.019 | 0.00157 |
-| 7 | 0 | 0.124 | 0.751 | 0.67373 |
-| 8 | 0 | 0.996 | 0.005 | 0.00007 |
-| 10.3 | 0.6 | 0.943 | 0.105 | 0.01925 |
-
-![Census](figs/census.png)
-
-![Advance heatmap](figs/advance_heatmap.png)
-
-![Advance curves](figs/advance_curves.png)
+The results are a dense collection rather than a fixed table: `outputs/sweep.json`
+contains the per-cell NMSE for every model. The heatmaps expose the interaction between
+band and advance; aggregate tables are derived from the same file.
 
 ## How to run
 
 ```bash
 make checkpoints
 make
-make clean
 ```
 
-Artifacts are `outputs/{census,advance}.json` and the three PNGs above. `--batch`
-controls inference batch size; no raw predictions are stored.
+Artifacts are `outputs/sweep.json`, `outputs/reference.json`, and the three PNGs under
+`figs/`.

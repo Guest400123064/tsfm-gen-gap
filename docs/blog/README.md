@@ -22,216 +22,184 @@ generative tasks can resolve failure modes that remain invisible under aggregate
 
 ## 1. Introduction
 
-Time series foundation models are designed to transfer across domains without
-task-specific training. Their development is driven largely by aggregate performance on
-broad real-world benchmarks. Such evaluation is essential for measuring practical utility,
-but it averages over heterogeneous series and regimes. A model can therefore perform well
-overall while failing systematically on a narrowly defined function class.
+Zero-shot forecasting has made time series foundation models (TSFMs) increasingly
+attractive for applications ranging from energy and transportation to e-commerce and
+healthcare. As their results on public benchmarks such as GIFT-Eval and fev-bench continue
+to improve, these averages are often treated as evidence of broad generalization. Yet
+aggregate performance can conceal systematic failures on narrow but elementary function
+classes. Identifying such failures requires evaluation tasks whose targets are known
+exactly.
 
-We investigate this possibility through a deliberately elementary task: continuation of
-a pure sinusoid. The signal is noiseless and stationary, and its future is determined by
-frequency and phase. For a patched forecaster, next-patch prediction reduces to a phase
-rotation. This task provides an exact oracle, independently controllable sufficient
-statistics, and a direct connection between waveform errors and internal geometry. It is
-thus useful not as a representative real-world benchmark, but as a measurement
-instrument for function-class generalization.
+We study one such task: continuing a noiseless sinusoidal wave. Each target patch is an
+exact phase rotation of the previous patch, so the sufficient statistics are the band, the
+current phase, and the phase advance. This construction removes observation noise and
+provides an exact description of the target, while retaining the context-conditioned
+rotation that patch-based forecasters must perform. Using TimesFM 2.5 as the primary
+case study, with Chronos-Bolt and Timestral as behavioral replications, we find broad but
+incomplete generalization.
+Failures are interleaved across frequency rather than following a simple cutoff: TimesFM
+2.5 has large error at band 7 but accurately continues the same waveform family at band 8
+(Figure 1).
 
-Our starting observation is that strong time series foundation models do not fully solve
-this task. TimesFM 2.5, Chronos-Bolt, and Timestral exhibit substantial failures on
-pure-tone continuation. We focus on TimesFM 2.5 for internal analysis because a fixed
-checkpoint provides a well-defined forecast path. The cross-model results establish that
-the behavioral phenomenon is not unique to one checkpoint; they are not a controlled
-comparison of architectures or training procedures.
+We trace this uneven boundary through three levels of analysis. An exact waveform
+decomposition separates gain, phase, and out-of-band error; harmonic geometry and
+multi-layer probes measure what phase information remains in the predictive state; and
+local perturbations test whether the final readout responds to the identified directions.
+These analyses reveal a structured, band-specific gap. Failures are heterogeneous at the
+waveform level, distorted phase geometry can coexist with decodable target information, and
+local causal responses vary across bands. We do not propose a repair or identify a complete
+circuit. Our contribution is a diagnostic account of how a strong TSFM partially implements
+an elementary rotation family, and of why aggregate benchmarks alone cannot expose this
+structure.
 
-The central finding is not simply that generalization fails. It is that generalization is
-structured and incomplete. TimesFM succeeds at many frequencies, including frequencies
-adjacent to failures. The resulting errors differ qualitatively across bands and phase
-advances. Internal states retain predictive information even when their low-dimensional
-phase geometry is distorted and the forecast is inaccurate. Finally, direct state edits
-can change the forecast in the expected directions, but the local response is not
-consistent across bands.
+![Figure 1](../../experiments/0_failure/figs/teaser.png)
 
-This sequence motivates four questions. First, where does the model fail within the
-rotation family? Second, what kinds of waveform errors constitute the failure? Third,
-what phase and target information remain in the internal state? Fourth, does the forecast
-head causally respond to the corresponding representational directions? Answering these
-questions turns an aggregate negative result into a band-resolved diagnostic account.
+**Figure 1: Natural continuation exposes non-monotone failures.** (a) TimesFM 2.5 NMSE
+under natural continuation across 60 bands; the vertical axis is logarithmic. Circles
+mark b7 and b8. (b,c) TimesFM forecasts at b7 and b8 with phase zero. Grey curves show
+the analytic target; orange curves show the model forecast.
 
-Our contributions are:
+## 2. Problem Formalization
 
-1. A dense behavioral map of pure-tone continuation and controlled phase advancement,
-   revealing broad but incomplete generalization with no sufficient frequency or integer
-   status explanation.
-2. An exact residual decomposition separating gain, phase, in-band remainder, and
-   out-of-band error, demonstrating heterogeneous failure phenotypes.
-3. A representation analysis connecting forecast failure to distorted phase geometry
-   while showing that geometric distortion and information availability are distinct.
-4. Multi-layer probing with explicit copy controls and direct local interventions that
-   distinguish decodability from causal response without conflating either with a repair.
+### 2.1 From time steps to patch-relative rotation
 
-More generally, our results argue for complementing aggregate benchmarks with small,
-fully controlled function classes. The contribution is a characterization of the
-generalization gap, not a training-mechanism claim or a fix.
-
-## 2. Pure-Tone Forecasting as a Controlled Function Class
-
-### 2.1 Patch-relative frequency and phase advancement
-
-Patch-based forecasting models perform computations at patch boundaries, making cycles
-per patch a natural frequency coordinate. Let `b` denote this band and let each patch
-contain 32 samples. For patch index `j` and within-patch time `τ`, we generate
+Pure-tone continuation is one of the simplest forecasting problems with a nontrivial
+frequency parameter. For a sampled tone `x_t = A cos(ωt + φ0)`, a model that identifies the
+angular frequency `ω` can extrapolate exactly from two consecutive observations:
 
 ```text
-x_j(τ) = sqrt(2) cos(2πbτ/32 + φ0 + jΔ),    j = 0, ..., 15,
+x_{t+1} = 2 cos(ω) x_t - x_{t-1}.
 ```
 
-where `φ0` is an initial phase and `Δ` is the phase advance between patches. The context
-contains 16 patches, or 512 samples, and the target is the following 32-sample patch.
-Natural continuation uses
+This is a linear recurrence whose only parameter is `ω`. At the sample level, different
+frequencies therefore share the same recurrence form; only the coefficient changes.
+
+Modern TSFMs, however, typically operate on fixed-size patches to shorten the backbone
+sequence and extend the effective look-back in time. If the patch embedder is removed, the
+backbone sees a sequence of patches rather than a sequence of samples. A patch boundary
+generally does not coincide with an integer number of signal periods, so consecutive
+patches are related by a phase advance rather than by an identical waveform. For a patch
+size `P`, patch `j` and within-patch time `τ` observe
 
 ```text
-Δ = 2πb  (mod 2π).
+x_j(τ) = A cos(2πbτ/P + φ0 + jΔ),    b = ωP / (2π),
 ```
 
-Let `z_j` denote the target-band harmonic phasor of patch `j`. The exact next-patch target
-is then
+where `b` is frequency in cycles per patch and `Δ = 2πb (mod 2π)` is the phase increment
+between patches.
 
-```text
-z_{j+1} = exp(iΔ) z_j.
-```
+This is the sense in which patching changes the problem. In continuous time, knowledge of
+`ω` specifies a single local linear recurrence. In patch time, the backbone sees a
+sequence of patch tokens (or raw patches if the embedder is removed). In signal space, the
+underlying patch vectors lie in a two-dimensional harmonic subspace, and the transition
+between consecutive vectors is a rotation by `Δ`. The backbone operates on their
+embeddings, not on the raw vectors, so this rotation is a property of the task rather than
+an assumed token-space operation. The rotation parameter captures only the boundary phase;
+the within-patch frequency `b` is carried by the patch content. The map from `b` to `Δ` is
+many-to-one: `b` and `b + 1` have the same `Δ` but different patch content, so a predictor
+cannot rely on `Δ` alone. Patching therefore exposes two coordinates: the within-patch band
+and the inter-patch advance. Under natural continuation they are coupled by `Δ = 2πb`; they
+can be varied separately. The underlying signal is still described by one `ω`; what changes
+is the patch-indexed representation available to the backbone. When `b` is an integer,
+`Δ = 0` and every patch is identical; continuation degenerates to copying the last patch.
 
-The sufficient statistics for this function class are therefore `(b, φj, Δ)`. This
-formulation makes pure-tone forecasting a context-conditioned rotation task rather than
-an unstructured curve-fitting problem.
+We therefore describe the problem in patch units rather than sample units. We use
+`b` cycles per patch as the frequency coordinate, and treat the phase advance `Δ` as a
+separate variable. This generalized rotation class contains natural continuation
+(`Δ = 2πb`), integer-band copy (`Δ = 0`), non-copy rotations at integer bands, and repeated
+or rotated patches at fractional bands. For this class, the band `b`, the phase `φ_T` of
+the most recent patch, and the advance `Δ` are predictive sufficient statistics; natural
+continuation is the special case `Δ = 2πb`.
 
-An exact symbolic predictor can be constructed from two patches. Given cosine/sine
-projections `z_{j-1}` and `z_j` at the true band, the phase advance is `arg(z_j/z_{j-1})`
-and the predicted next phasor is
+### 2.2 Task-aware analytical reference
 
-```text
-ẑ_{j+1} = (z_j / z_{j-1}) z_j.
-```
+Let `z_T` be the complex phasor of the most recent patch. Given the sufficient
+statistics, the next patch is one explicit rotation, `z_{T+1} = exp(iΔ) z_T`. We use a
+task-aware analytical reference: it estimates `b` and `Δ` from the observed context,
+projects the final patches at `b_hat`, and applies this rotation. It receives neither `b`
+nor `Δ`; both must be inferred from the same context as the model.
 
-For integer bands, the relevant projection is a DFT coefficient. For fractional bands, a
-least-squares harmonic projection is required because a single DFT bin does not exactly
-represent the patch. If necessary, the band can be selected from a candidate set by
-projection energy. The oracle therefore remains exact on the noiseless task without
-training.
+The reference is task-aware because it knows the rotation family. It is information-fair,
+in that it sees only the context, but its inductive bias is deliberately matched to the
+task: it knows the noiseless single-tone structure, whereas a TSFM has a broad learned
+prior and may support many tasks. This asymmetry is deliberate. The reference measures what an explicit program with the
+correct structural prior can achieve; it is not a neutral test of model capability.
 
-### 2.2 Natural continuation and the copy confound
+The reference is minimal at the level of sufficient statistics: once these statistics are
+known, no further task information is required. It is not claimed to be unique or
+computationally minimal. The forecast map also has multiple realizations—recurrence,
+direct regression, or lookup can be observationally equivalent on this class—and a shared
+model may implement a broader computation that supports other tasks. We do not claim that
+a TSFM represents or decodes `b` or `Δ`, and we do not attempt to identify a circuit.
 
-Natural continuation alone cannot fully characterize rotation behavior. At integer bands,
-the natural advance is a multiple of `2π`, so every patch is identical to its predecessor.
-A correct forecast can consequently be produced by copying the last input patch without
-estimating frequency or applying a phase rotation.
+## 3. Behavioral Evaluation
 
-We therefore vary `Δ` independently of `b`. Controlled stimuli retain the same harmonic
-form but use advances spanning the full circle. At integer bands, non-zero advances
-provide targets that cannot be solved by copy. At fractional bands, controlled advances
-separate the current signal frequency from the requested phase transformation. These
-controls are essential for distinguishing input retention, target information, and
-rotation behavior.
+### 3.1 Experiment setup
 
-The discovery experiment evaluates TimesFM 2.5 on 141 one-decimal bands from 1.0 to 15.0,
-20 advances `0, 0.1π, ..., 1.9π`, and 16 uniformly spaced initial phases. Context and
-horizon are fixed to 512 and 32 samples, with seed 0. A separate census evaluates TimesFM
-2.5, Chronos-Bolt, and Timestral on 19 analysis bands and 16 phases. Timestral uses a
-longer context, so this census is behavioral replication rather than an architecture-controlled comparison.
+We evaluate TimesFM 2.5, Chronos-Bolt, and Timestral on 60 bands from 0.25 to 15.0 with
+spacing 0.25, 20 phase advances from 0 to $1.9\pi$ with spacing $0.1\pi$, and 16 uniformly
+spaced initial phases. The context is 512 samples and the horizon is 32 steps. Each model
+sees 19,200 contexts. All models use 512 context samples; Timestral's longer native context
+is not used. Inference details, including the median forecast, are in Appendix B.1.
 
-All downstream analyses share the same 19 bands: every integer from 1 through 15 plus the
-fixed near-integer contrasts 4.5, 5.3, 6.5, and 10.3. These contrasts distinguish integer
-status from local frequency effects. The full grid contains 16 phases and 20 advances;
-no outcome-based subset is used for fitting or evaluation.
+For each $(b,\Delta)$ cell we compute
 
-### 2.3 Behavioral failures are structured but not binary
+$$
+\mathrm{NMSE}=\frac{\operatorname{mean}\left((\hat y-y)^2\right)}
+{\operatorname{mean}\left(y^2\right)}
+$$
 
-We use two complementary target-band statistics. Energy retention is
+over the 32 target samples, then average over the 16 initial phases.
 
-```text
-r = |ẑ|² / |z|²,
-```
+### 3.2 Results
 
-and phasor error is
+Figure 2 shows the TimesFM 2.5 NMSE over the full $b\times\Delta$ grid. NMSE is high over
+most of the grid, with a few sharply better regions; failures are not confined to a
+narrow set of isolated bands.
 
-```text
-Δk = |ẑ/z - 1|,
-```
+![Figure 2](../../experiments/0_failure/figs/heatmap.png)
 
-which combines gain and phase error. Both are averaged over phases within each cell. We
-also retain normalized full-waveform MSE for the residual analysis.
+**Figure 2: Band–advance interaction in TimesFM 2.5.** log10 NMSE over 60 bands and 20
+phase advances. White points mark natural continuation, $\Delta=2\pi b$; integer cells
+on this path are copy targets. Lower is better.
 
-At natural advance, 99 of 141 cells have `r ≥ 0.5`, while 59 satisfy both `r ≥ 0.5` and
-`Δk ≤ 0.2`. Changing the phasor threshold to 0.1 or 0.3 changes the joint count to 36 or
-87, respectively. These thresholds are descriptive and should not be interpreted as a
-natural success boundary.
+Table 1 compares the models over four subsets of the corpus.
 
-The spatial pattern is more informative than any single count. Band index is associated
-with retention and phasor error, but the relationship is not monotone. Fractional bands
-pass the retention cut in 93 of 126 cases, compared with 6 of 15 integer bands, yet
-integer status is not a sufficient explanation. Band 5 fails while band 5.3 succeeds;
-band 7 fails while band 8 succeeds. Such adjacent contrasts rule out explanations based
-only on a global frequency cutoff or integer membership.
+| corpus | TimesFM 2.5 | Chronos-Bolt | Timestral-209M | Task-aware ref. |
+|---|---:|---:|---:|---:|
+| All bands, all $\Delta$ | 0.701 | 0.878 | 0.136 | 0.000 |
+| Fractional natural | 0.160 | 0.717 | 0.002 | 0.000 |
+| Integer controlled | 0.683 | 0.889 | 0.061 | 0.000 |
+| Integer natural (copy) | 0.655 | 0.628 | 0.215 | 0.000 |
 
-The behavioral result is therefore neither universal success nor universal failure. The
-model implements substantial portions of the rotation family but leaves structured holes
-within it.
+**Table 1: Mean NMSE by corpus.** Averages are over 16 initial phases and all cells in
+each row; lower is better. The task-aware reference is privileged, not a neutral baseline;
+its NMSE is at machine precision on this noiseless class, so the column is an exact
+reference rather than a fitted model.
 
-### 2.4 Residual decomposition reveals heterogeneous failures
+Three patterns stand out. First, no model solves the full grid; the full-grid means are
+0.70 for TimesFM, 0.88 for Chronos-Bolt, and 0.14 for Timestral. Second, the ordering is
+not uniform across subsets: Timestral is strongest overall, while the gap between TimesFM
+and Chronos-Bolt depends on the band and advance. On fractional natural cells the means are
+0.16, 0.72, and 0.002, so TimesFM and Timestral outperform their copy subsets while
+Chronos-Bolt does not. Third, for TimesFM and Timestral the copy subset is not the easiest
+one. Integer natural cells, where the target is exactly the last input patch, have mean
+NMSE 0.66 for TimesFM, 0.63 for Chronos-Bolt, and 0.21 for Timestral, while the
+corresponding integer controlled cells have means 0.68, 0.89, and 0.06.
 
-We next characterize the failed forecasts without assuming a single error mechanism. For
-prediction `ŷ` and target `y`, exact least-squares projection onto the target-band
-cosine/sine basis gives phasors `ẑ` and `z`. Define
+We additionally decomposed high-error cells into out-of-band, gain, phase, and
+anisotropic components; no single correction explains all failing cells. Appendix C gives
+the derivation and checks.
 
-```text
-khat = ẑ/z,    g = |khat|,    ψ = arg(khat).
-```
+## 4. Geometry, Information, and Use
 
-After normalization by target energy, total waveform error decomposes as
+### 4.1 Ring geometry
 
-```text
-E_total = E_in + E_out,
-E_in    = E_gain + E_phase + E_aniso,
-```
-
-where
-
-```text
-E_gain  = (g - 1)²,
-E_phase = 2g(1 - cos ψ).
-```
-
-`E_out` is the out-of-band component, and `E_aniso` is the signed in-band remainder
-`E_in - E_gain - E_phase`. The latter is not a non-negative energy. This distinction is
-particularly relevant for fractional bands, where rectangular-window leakage makes the
-target-band subspace an incomplete description of the full waveform.
-
-Natural and controlled-advance evaluations use the same 19 bands, 16 phases, and 20
-advances. A last-input-patch copy predictor passes through the identical projection and
-normalization. Every decomposed cell is checked against the corresponding behavioral
-artifact within `1e-5`.
-
-The residuals do not share one dominant phenotype. At band 5, total error is 2.070, with
-substantial gain, phase, and out-of-band components; phase error is the largest. At band
-7, total error is 0.674 and gain error dominates. Across the controlled grid, the mixture
-varies with both band and advance. Model error is below copy error in 307 of 380
-controlled cells, showing that controlled behavior is not generally reducible to input
-repetition.
-
-This decomposition has two consequences. First, a single waveform-level correction is
-unlikely to explain or repair all failures. Second, target-band calibration and full
-waveform accuracy are not equivalent: changing `ẑ` can reduce gain or phase error but
-cannot remove `E_out` within that subspace. A causal account must therefore explain more
-than a single aggregate MSE or target-band coefficient.
-
-## 3. Internal Geometry, Information, and Local Response
-
-### 3.1 Harmonic rings provide a geometry to test
-
-The residual analysis establishes what the forecast gets wrong but not what happens to
-the predictive state. A pure tone admits an exact two-dimensional harmonic
-representation: varying phase traces a circle in a cosine/sine plane. A trained network
-need not adopt this geometry, but its presence provides a concrete hypothesis about how
-phase could be represented.
+The behavioral results establish where the forecast fails, not what happens to the
+predictive state. A pure tone admits an exact two-dimensional harmonic representation:
+varying phase traces a circle in a cosine/sine plane. A trained network need not adopt
+this geometry, but its presence provides a concrete hypothesis about how phase could be
+represented.
 
 We denote tokenizer output by `p0` and transformer block `N` by `pN`, using last-token
 states unless otherwise specified. For dense geometry analysis, we scan 150 bands from
@@ -250,19 +218,13 @@ These measurements concern frequency and phase geometry. The ring radius describ
 scale of each state trajectory, but all current stimuli have unit power. They therefore
 do not establish an amplitude code or how radius responds to changes in signal power.
 
-### 3.2 Geometric distortion does not imply information loss
+### 4.2 Information without use
 
 Ring quality alone is not a sufficient measure of representational capacity. We compare
 the landmark plane with PCA2 and PCA4 target-phasor probes, fitting PCA and regression
 without held-out phases. At bands 5 and 7, final-block ring fits are 0.386 and 0.221,
 whereas PCA4 target `R²` reaches 0.998 and 0.955. Thus, a distorted two-dimensional ring
 can coexist with highly recoverable target information in a slightly larger subspace.
-
-This result changes the interpretation of the geometry failure. The issue is not simply
-whether a circle is visually or statistically intact. It is how the required information
-is distributed across dimensions and whether the forecast path can use it.
-
-### 3.3 Controlled probing tests which information remains
 
 We evaluate linear target, phase, advance, and frequency probes on last-token states from
 `p0`, `p5`, `p10`, `p15`, and `p20`. The deployed reversible-normalization path is used
@@ -293,12 +255,11 @@ On integer bands, excluding `Δ=0` leaves mean target `R²` of 0.861 at `p5` and
 probe transfers poorly from `p0` but substantially better from `p20`, although neither
 result identifies a universal frequency code.
 
-Taken together, geometry and decoding distinguish three quantities: the regularity of the
-state manifold, the information available to an external probe, and the accuracy of the
-forecast. They are related but not interchangeable. In particular, decodability alone
-does not establish model use.
+Geometry and decoding therefore distinguish two quantities: the regularity of the state
+manifold and the information available to an external probe. They are related but not
+interchangeable; in particular, decodability alone does not establish model use.
 
-### 3.4 Local interventions test causal response, not a repair
+### 4.3 Local causal use
 
 To test whether forecast computation responds to the identified geometry, we perturb the
 final-block last token along radial and tangential directions derived from each band's
@@ -315,18 +276,19 @@ cross terms, and band 15 has a tangent-to-phase response of -1.593. Random contr
 absolute mean responses no larger than 0.089, and all deployment-path checks match
 exactly.
 
-These results establish local causal sensitivity to state directions. They also rule out
-a single band-independent readout calibration as an adequate description of the observed
-responses. However, they do not identify a circuit, exclude band-specific lookup
-mappings, or demonstrate that a global rotation operation is implemented. Nor do they
-constitute a repair: a local response measured at one band need not transfer to another,
-and target-band corrections cannot address out-of-band residual energy by themselves.
+These results provide causal evidence that the final readout uses the ring-aligned
+directions. They do not identify a circuit, exclude band-specific lookup mappings, or
+demonstrate that a global rotation operation is implemented. Nor are they a repair: a
+local response measured at one band need not transfer to another, and target-band
+corrections cannot address out-of-band error by themselves.
 
-The resulting picture is therefore not that predictive directions are absent or entirely
-ignored. It is that the mapping from retained information to forecast behavior varies
-across the function class.
+Taken together, the three measurements dissociate geometry, information, and use. A
+distorted ring can coexist with decodable target information, and the readout can respond
+to ring-aligned directions without that response transferring uniformly across bands. The
+failure is therefore not an absence of geometry or information; it is a band-specific
+mapping from retained information to forecast.
 
-## 4. Related Work
+## 5. Related Work
 
 Prior evaluation studies have shown that time series foundation models can fail on
 synthetic periodic signals and that aggregate zero-shot performance can conceal specific
@@ -348,7 +310,7 @@ on the same controlled grid. Ring geometry supplies an additional measurement be
 probe accuracy, while interventions test a specific local response rather than claiming
 a complete mechanism.
 
-## 5. Discussion and Conclusion
+## 6. Discussion and Conclusion
 
 We studied an elementary forecasting function class in which the target is an exact
 phase rotation. A strong time series foundation model succeeds across much of this class
@@ -366,7 +328,7 @@ The absence of a repair delimits the result rather than completing a mechanism s
 Our diagnostic chain nevertheless provides actionable measurements: performance maps
 instead of only averages, residual phenotypes instead of only MSE, and separate tests of
 geometry, information availability, and causal response. Each measurement is possible
-because the data-generating process and oracle are known.
+because the data-generating process is known.
 
 Controlled generative tasks should therefore complement, not replace, real-world
 benchmarks. Benchmarks measure practical performance across heterogeneous data;
@@ -398,3 +360,139 @@ Finally, a three-seed toy transformer trained on bands `{4,8}` with broad random
 learns controlled rotations at its training bands but does not transfer forecasts or
 target decoding to held-out bands. This provides a minimal sparse-support reproduction,
 not evidence about TimesFM's training distribution or mechanism.
+
+## Appendix A: Patch-relative frequency and phase advance
+
+Let `f` be frequency in cycles per sample and let `P = 32` be the patch size. The
+patch-relative band is `b = P f`. For a continuous tone with phase `φ0`,
+
+```text
+x(t) = A cos(2π f t + φ0)
+     = A cos(2π b t / P + φ0).
+```
+
+At patch boundaries `t = jP`, the phase is `φ0 + 2π j b`. The phase increment between
+adjacent patches is therefore
+
+```text
+Δ = 2π b  (mod 2π).
+```
+
+If `b` is an integer, `Δ = 0`: the patch at every boundary has the same phase, and natural
+continuation is exactly the copy task. If `b` is fractional, `Δ ≠ 0`: the within-patch
+frequency is unchanged, but consecutive patches are related by a phase rotation.
+
+Patching therefore does more than rescale frequency. It makes the per-patch phase advance
+an independent degree of freedom. Our controlled sweep varies `Δ` while holding `b` fixed:
+at integer `b`, non-zero advances break the copy solution; at fractional `b`, they separate
+the signal frequency from the requested rotation. This is why the main text uses
+`b` cycles per patch rather than `f` cycles per sample.
+
+A length-32 patch at fractional `b` is not periodic, so cosine/sine projections at
+neighboring frequencies are not orthogonal. We therefore use a least-squares projection
+onto the cosine/sine basis at a candidate `b`; the fit is exact when the candidate equals
+the signal band. At integer `b` this reduces to the orthogonal harmonic projection. The phase-ratio reference follows directly from
+`z_{j+1} = exp(iΔ) z_j`.
+
+## Appendix B: Inference details and cross-model heatmaps
+
+### B.1 Inference protocol
+
+All models receive the same 512-sample noiseless context and return a 32-step forecast.
+We use the median forecast: TimesFM 2.5 uses its point forecast, Chronos-Bolt uses the
+0.5 quantile, and Timestral uses its median output. No covariates, output clipping,
+rounding, or differencing is applied. Chronos-Bolt receives the full 512-sample context
+despite its longer native context; Timestral likewise uses 512 samples rather than its
+longer native context. The batch size is 64, and all other model defaults are unchanged. The task-aware
+reference searches the 60 candidate bands and estimates $\Delta$ from patch phasors; the
+true band and advance are never supplied.
+
+### B.2 Cross-model heatmaps
+
+![Figure B1](../../experiments/0_failure/figs/appendix_heatmaps.png)
+
+**Figure B1: Cross-model band–advance heatmaps.** log10 NMSE for Chronos-Bolt and
+Timestral-209M on the same 60-band, 20-advance grid as Figure 2. White points mark
+natural continuation.
+
+## Appendix C: Error decomposition
+
+Let $H=32$ be the target-window length and $L=32$ the patch size. For a fixed band $b$,
+define the harmonic basis
+
+$$
+\phi_b(t)=
+\begin{bmatrix}
+\cos(2\pi b t/L)\\
+\sin(2\pi b t/L)
+\end{bmatrix},
+\qquad t=0,\ldots,H-1,
+$$
+
+and collect it in $\Phi\in\mathbb{R}^{H\times 2}$. The target is a pure tone, so
+$y=\Phi c$ for some coefficient vector $c$. The orthogonal projection onto this subspace,
+and its Gram matrix, are
+
+$$
+G=\Phi^\top\Phi,
+\qquad
+P=\Phi G^{-1}\Phi^\top.
+$$
+
+The forecast $\hat y$ need not lie in the subspace. Write $\hat c=\Phi^\dagger\hat y$ and
+$\hat y=P\hat y+(I-P)\hat y$. Since $Py=y$ and $(I-P)\hat y\perp P\hat y$,
+
+$$
+\begin{aligned}
+E_{\mathrm{total}}
+&=\frac{\lVert\hat y-y\rVert^2}{\lVert y\rVert^2}\\
+&=\frac{\lVert P\hat y-y\rVert^2}{\lVert y\rVert^2}
+ +\frac{\lVert(I-P)\hat y\rVert^2}{\lVert y\rVert^2}\\
+&=E_{\mathrm{in}}+E_{\mathrm{out}}.
+\end{aligned}
+$$
+
+In coefficient form,
+
+$$
+E_{\mathrm{in}}
+=\frac{(\hat c-c)^\top G(\hat c-c)}{c^\top G c},
+\qquad
+E_{\mathrm{out}}
+=\frac{\lVert(I-P)\hat y\rVert^2}{c^\top G c}.
+$$
+
+Define the complex coefficients $z=c_{\cos}-i c_{\sin}$ and
+$\hat z=\hat c_{\cos}-i\hat c_{\sin}$, together with
+$\kappa=\hat z/z$, $g=|\kappa|$, and $\psi=\arg\kappa$. Then
+
+$$
+E_{\mathrm{gain}}=(g-1)^2,
+\qquad
+E_{\mathrm{phase}}=2g(1-\cos\psi),
+$$
+
+and $|\kappa-1|^2=E_{\mathrm{gain}}+E_{\mathrm{phase}}$. The signed remainder is
+
+$$
+E_{\mathrm{aniso}}
+=E_{\mathrm{in}}-E_{\mathrm{gain}}-E_{\mathrm{phase}}
+=\frac{(\hat c-c)^\top G(\hat c-c)}{c^\top G c}
+-\frac{|\hat z-z|^2}{|z|^2}.
+$$
+
+For integer $b$, the cosine and sine over $H$ samples are orthogonal, so
+$G=(H/2)I$ and $E_{\mathrm{aniso}}=0$. For fractional $b$, $G$ has off-diagonal terms
+from rectangular-window leakage. The gain/phase split is isotropic in coefficient space,
+while $E_{\mathrm{in}}$ is a waveform energy weighted by $G$; their difference is
+$E_{\mathrm{aniso}}$. It can be positive or negative and is not an energy. The identity
+$E_{\mathrm{total}}=E_{\mathrm{gain}}+E_{\mathrm{phase}}+E_{\mathrm{aniso}}+E_{\mathrm{out}}$
+holds exactly for every cell.
+
+
+### C.1 Empirical checks
+
+We apply the decomposition to high-error cells, using $\mathrm{NMSE}>0.5$ only as a
+descriptive cut. The four components vary across bands; we observe no shared
+gain/phase/out-of-band signature and no single output-space correction that explains all
+high-error cells. These checks are descriptive and are not used to fit a correction.

@@ -6,7 +6,7 @@ TimesFM 2.5 is the case study; the object of study is a simple controlled functi
 
 | group | question | experiments |
 |---|---|---|
-| `0_failure/` | Where does continuation fail? | model census; dense 141-band × 20-advance sweep |
+| `0_failure/` | Where does continuation fail? | three-model 60-band × 20-advance NMSE sweep |
 | `2_residual/` | What kind of error is it? | gain/phase/anisotropy/out-of-band decomposition |
 | `1_representation/` | What geometry and information remain? | ring geometry; capacity; five-layer decoding |
 | `1_representation/` | Does the head respond to those directions? | controlled p20 intervention |

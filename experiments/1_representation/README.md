@@ -31,6 +31,9 @@ subset is used for fitting or evaluation. Dense geometry instead scans 150 bands
   head. Directions come from each band's fitted ring; magnitudes are
   `ε={0.01,0.05,0.1}` times its radius. Random in-plane, full-state, and plane-normal
   controls use `ε=0.05`. Baseline and zero-hook forecasts must match the unmodified path.
+- `phase_advance_geometry.py`: at b4, compare p0/p5/p10/p15/p20 rings across fixed phase
+  advances. It holds either the target phase or the last-patch phase fixed, and reports
+  ring fit, plane angle, and center shift relative to natural continuation.
 
 ## Probe targets and splits
 
@@ -87,6 +90,8 @@ is not a causal circuit or repair.
 
 ![Intervention](figs/intervention.png)
 
+![Phase-advance geometry](figs/phase_advance_geometry.png)
+
 ## How to run
 
 ```bash
@@ -95,6 +100,6 @@ make
 make clean
 ```
 
-Artifacts are `outputs/{geometry,capacity,decoding,intervention}.json` and the five PNGs
-above. All default grids are defined in `src/gap/data.py`; `--batch` controls inference
+Artifacts are `outputs/{geometry,capacity,decoding,intervention,phase_advance_geometry}.json`
+and the six PNGs above. All default grids are defined in `src/gap/data.py`; `--batch` controls inference
 memory, not the evaluated sample.
