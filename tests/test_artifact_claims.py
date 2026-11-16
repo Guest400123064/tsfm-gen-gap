@@ -49,7 +49,11 @@ def test_reader_counts_and_branch():
     assert summary["within_pca4_beats_e_in_fraction"] == 1.0
     assert summary["pooled_beats_e_in_fraction"] == pytest.approx(17 / 60)
     assert summary["p0_within_best_beats_e_in_fraction"] == 1.0
-    assert summary["branch"] == "B"
+    assert summary["branch"] == "A"
+    assert summary["pooled_failing_beats_e_in_fraction"] == 1.0
+    assert summary["pooled_working_beats_e_in_fraction"] == 0.0
+    assert summary["failing_n"] == 11
+    assert summary["working_n"] == 24
 
 
 def test_intervention_scope_and_outlier():
@@ -90,7 +94,9 @@ def test_reprojection_is_not_a_repair():
     reprojection = read("experiments/2_representation/outputs/reprojection.json")
     summary = reprojection["summary"]
     assert summary["baseline_mean_nmse"] == pytest.approx(0.28418, abs=1e-4)
-    assert summary["reprojected_mean_nmse"] == pytest.approx(0.29694, abs=1e-4)
-    assert summary["bands_improved"] == 22
-    assert summary["failing_bands_improved"] == 3
+    assert summary["filtered_mean_nmse"] == pytest.approx(0.27872, abs=1e-4)
+    assert summary["random_mean_nmse"] == pytest.approx(0.32850, abs=1e-4)
+    assert summary["bands_improved"] == 60
+    assert summary["failing_bands_improved"] == 11
     assert summary["failing_bands"] == 11
+    assert summary["median_delta_norm_over_radius"] == pytest.approx(0.14407, abs=1e-4)

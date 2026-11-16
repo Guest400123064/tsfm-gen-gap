@@ -12,13 +12,13 @@ successful and failing frequencies are interleaved, and neither frequency nor in
 status alone determines the outcome. Internal analysis of TimesFM 2.5 shows that the input representation is not
 the bottleneck: tokenizer phase rings are near-exact at every natural band. Average ring quality
 declines with depth, and p20 ring quality is strongly associated with forecast error. The
-target phasor nevertheless remains linearly recoverable within each band, including at
-failing bands, but a reader pooled across held-out bands does not recover it. Local
-ring-direction interventions are near unit on most tested bands, with b15 as an exception,
-so the head is not locally blind. This is consistent with a band-local
-availability--utilization gap, although we do not measure model use directly: the model
-retains phase information and a responsive head, but does not expose a band-general
-readout under one linear shared probe. We do not identify a
+target phasor nevertheless remains linearly recoverable within each band. A coarse reader
+pooled across held-out bands beats the model's in-band error at every failing band, but
+not at working bands where the model is more precise. Local ring-direction interventions
+are near unit on most tested bands, with b15 as an exception. Removing the p20 off-ring
+component improves every failing band, but only modestly. This is consistent with a
+band-local representation gap upstream of an intact local head, not a missing code or a
+disconnected readout. We do not identify a
 repair or a circuit; controlled generative tasks expose structure that aggregate scores
 conceal.
 
@@ -227,7 +227,7 @@ $$
 
 The association is descriptive, not causal localization.
 
-### 4.2 The information outlives the format, but only band-locally
+### 4.2 The information outlives the format; a coarse shared code is recoverable
 
 Ring quality does not exhaust the information in a state. At `p20`, we train readers on
 the even phases and test on the odd phases. The reader predicts the target phasor
@@ -248,10 +248,15 @@ the band. This establishes that phase information is present, not that a single 
 can use it.
 
 To test sharing, we pool one ridge reader across bands and hold out contiguous blocks of
-10 bands. The pooled reader beats the model's `E_in` on only 17 of 60 held-out bands
-(28%). We find no evidence for a simple shared linear phasor readout: the information is
-available, but band-local under this probe. This is a Branch B outcome, not a claim that
-no nonlinear or band-conditioned code exists.
+10 bands. It beats the model's `E_in` on 17 of 60 held-out bands overall, but that
+aggregate mixes two regimes. On the 11 failing natural bands, the pooled reader wins
+11/11 (median NMSE 0.330 vs model `E_in` 0.849; shuffle control 1.012). On the 24 working
+bands (model NMSE < 0.05), it wins 0/24 (median 0.576 vs 0.013): the model is far more
+precise where it succeeds. A coarse shared linear phase code therefore exists, but it is
+not precise enough to replace the model on working bands. The 17/60 aggregate is not
+evidence against sharing; it reflects the model's precision on working bands. This is a
+Branch A outcome. The reader still uses the known band `b` to synthesize the waveform, so
+it tests a shared phase/amplitude code, not a band-free decoder.
 
 ![Figure 3](../../experiments/2_representation/figs/figure3.png)
 
@@ -279,28 +284,30 @@ This is a negative localization result, not proof that local sensitivity is irre
 near-unit derivative means that the head can apply a ring-aligned direction that is
 supplied to it; it does not mean that the model produced the correct direction or that
 the baseline forecast is accurate. The head is not locally blind, but local response does
-not provide a simple band-level explanation of failure. A direct test of the format is
-also negative: projecting p20 to the nearest landmark-fitted ring changes natural mean
-NMSE from 0.284 to 0.297; 22/60 bands improve, but only 3/11 failing bands do (Appendix D).
+not provide a simple band-level explanation of failure. A direct test of the off-ring
+component is more informative: a least-squares harmonic filter on all 16 phases reduces
+natural mean NMSE from 0.284 to 0.279, improves 60/60 bands and 11/11 failing bands, while
+a random removal of the same norm worsens to 0.329. The median removed component is 0.144
+of the ring radius. Off-ring distortion is therefore a real but partial contributor: after
+filtering, the failures remain (Appendix D).
 
-### 4.4 Synthesis: a band-local availability--utilization hypothesis
+### 4.4 Synthesis: a band-local representation gap
 
 Taken together, the measurements rule out the simplest failure stories. The input is not
-the bottleneck: p0 rings and a p0 reader are intact. Information is not absent:
-within-band phasor readers recover it. The head is not locally disconnected: most
-ring-direction edits are near unit, with b15 as an explicit exception. Yet the
-information does not pool under one shared linear readout, and local head sensitivity
-does not track failure.
+the bottleneck: p0 rings and a p0 reader are intact. Information is not absent: a coarse
+shared phasor code beats the model at every failing band. The head is not locally
+disconnected: most ring-direction edits are near unit, with b15 as an explicit exception.
+Removing the off-ring p20 component improves every failing band, but modestly; failures
+remain after filtering.
 
-This is consistent with a **band-local availability--utilization gap**: TimesFM 2.5
-retains phase information and a responsive head, but does not expose a band-general
-readout under our probe. We do not measure model use directly, and we test only one
-linear, non-band-conditioned shared reader. The synthesis is therefore a hypothesis about
-the band-specific interface between representation and forecast, not a measured
-utilization mechanism.
+This is consistent with a **band-local representation gap** upstream of an intact local
+head. The model's p20 state carries a distorted phase format, and the head transmits it:
+after off-ring filtering the forecast improves, but the remaining gain/phase error is still
+on the ring. We do not identify the layer where the distortion is introduced, and we test
+only natural continuation and one checkpoint.
 
-This conclusion is scoped to TimesFM 2.5 and to natural continuation. We do not claim a
-universal TSFM mechanism, a circuit, or a repair.
+This conclusion is scoped to TimesFM 2.5. We do not claim a universal TSFM mechanism, a
+circuit, or a repair.
 
 ## 5. Related Work
 
@@ -331,15 +338,14 @@ rotation. TimesFM 2.5 succeeds across much of this class but fails at structured
 of frequencies. The failure is not explained by missing input: tokenizer phase rings are
 near-exact at every natural band. It is also not explained by a dead final readout:
 ring-direction perturbations are near unit on most tested bands, with b15 as an
-exception. What distinguishes the failing bands is better described as the band-local
-organization of the retained phase information: a within-band reader recovers the target
-phasor, but one linear reader pooled across held-out bands does not.
+exception. What distinguishes the failing bands is better described as a band-local distortion of
+the retained phase format: a coarse reader pooled across held-out bands beats the model at
+every failing band, and removing the p20 off-ring component improves every failing band.
 
-This is consistent with a **band-local availability--utilization gap**. The model retains
-the information and a locally responsive head, but does not expose a band-general readout
-under our probe. We do not measure model use directly, so this is a hypothesis about the
-interface between representation and forecast, not a measured utilization mechanism. It
-avoids claiming a circuit or a repair.
+This is consistent with a **band-local representation gap** upstream of an intact local
+head. The model retains the information and a locally responsive head, but its p20 phase
+format is distorted, and off-ring filtering improves without repairing the forecast. We
+do not identify where the distortion enters, and we avoid claiming a circuit or a repair.
 
 The absence of a repair delimits the result rather than completing a mechanism story.
 Our diagnostic chain nevertheless provides actionable measurements: performance maps
@@ -365,8 +371,9 @@ out-of-distribution diagnostic, not the primary natural benchmark.
 
 Reader conclusions are restricted to the tested states, targets, model path, and splits.
 Within-band readers are trained per band and are upper bounds. The pooled reader is one
-linear, non-band-conditioned readout with contiguous held-out blocks; its failure rules
-out a simple shared linear phasor readout, not every nonlinear or band-conditioned code.
+linear, non-band-conditioned readout with contiguous held-out blocks. It reveals a coarse
+shared code but is not precise enough to replace the model on working bands; it does not
+exhaust nonlinear or band-conditioned codes.
 A reader output contains only the target band, so we compare it with model in-band error,
 not total NMSE. Successful decoding does not establish model use.
 
@@ -524,15 +531,17 @@ out-of-band error never dominates. The components vary across bands, and no sing
 output-space correction explains all high-error cells. These checks are descriptive and
 are not used to fit a correction.
 
-## Appendix D: Ring projection
+## Appendix D: Off-ring filtering
 
-If the p20 format were the only missing piece, projecting the state onto the fitted ring
-before the head should improve the forecast. We test this directly: for every natural band
-and phase, we fit the landmark ring (phases 0,4,8), project the last-token p20 state to the
-nearest point on that ellipse, replace the state, and rerun the deployed head.
+If the p20 format were the only missing piece, removing its off-ring component should
+improve the forecast. We fit `c + a cos φ + b sin φ` by least squares on all 16 phases,
+replace each state by its fitted value at its own phase, and rerun the deployed head. The
+phase labels are already used for the fit, so this adds no information.
 
-The result is negative. Natural mean NMSE is 0.284 at baseline and 0.297 after projection.
-Only 22/60 bands improve, and only 3/11 failing bands improve; the largest worsening is
-0.297 NMSE and the largest improvement is 0.132. A ring-consistent state is therefore not
-sufficient by itself. This is consistent with the band-local interface interpretation, but
-it does not identify where that interface is computed.
+Natural mean NMSE drops from 0.284 to 0.279. All 60 bands improve, including all 11 failing
+bands; the largest improvement is 0.024. A random removal with the same per-state norm
+worsens mean NMSE to 0.329. The median removed component is 0.144 of the ring radius.
+
+The effect is real but small: off-ring distortion contributes to failure, but filtering
+does not repair it. The remaining error is consistent with an on-ring gain/phase error.
+This is a diagnostic edit, not a repair.

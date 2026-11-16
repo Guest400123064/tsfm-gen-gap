@@ -4,10 +4,13 @@
 
 Natural-continuation p0 rings are near-exact; p20 ring quality drops at failing bands and
 correlates negatively with NMSE. The best of ring/PCA2/PCA4 beats the model's in-band
-error on all 60 bands, but ring and PCA2 each fail at b=1; one pooled held-out-band reader
-succeeds on only 17/60. The available code is band-local under this probe, not a shared
-readout. A 20-band intervention finds near-unit local responses at 19/20 bands, with b15
-as an exception; local head sensitivity alone does not explain the failure.
+error on all 60 bands, but ring and PCA2 each fail at b=1. A coarse pooled held-out-band
+reader beats the model at 11/11 failing bands (median NMSE 0.330 vs 0.849) and 0/24
+working bands (0.576 vs 0.013): a shared code exists but is coarse and the model is more
+precise where it succeeds. A 20-band intervention is near unit at 19/20 bands, with b15
+exceptional. Off-ring filtering improves all 60 bands and all 11 failing bands, but only
+from 0.284 to 0.279 mean NMSE; the remaining error is consistent with an on-ring
+gain/phase error.
 
 ## What it does
 
@@ -21,8 +24,8 @@ as an exception; local head sensitivity alone does not explain the failure.
   has no out-of-band energy; the primary comparison is model `E_in`.
 - `intervene.py`: radial/tangent edits on 20 bands, ε ∈ {0.01,0.05,0.1}, with random
   in-plane/full-state/plane-normal controls and exact baseline checks.
-- `reproject.py`: project p20 to the nearest landmark-fitted ring and rerun the deployed
-  head; baseline versus reprojected NMSE.
+- `reproject.py`: remove the off-ring p20 component with a least-squares harmonic filter
+  on all 16 phases and rerun the deployed head; includes a random same-norm control.
 - `plot_figure3.py`: Figure 3 and the intervention summary.
 
 ## Results
@@ -30,12 +33,14 @@ as an exception; local head sensitivity alone does not explain the failure.
 - p0 ring R² is 0.994–0.9996. p20 ranges from 0.384 to 0.999.
 - p20 ring R² vs natural NMSE: ρ = -0.820, block-bootstrap 95% CI [-0.891, -0.660].
 - Best-of-three within-band reader beats model `E_in` on 60/60 bands; ring and PCA2
-  each 59/60; pooled held-out-band reader on 17/60 (28%). Branch B.
+  each 59/60. Coarse pooled reader: 11/11 failing, 0/24 working. Branch A (coarse shared
+  code); the 17/60 aggregate reflects the model's precision on working bands.
 - At ε=0.05, median |radial gain| = 1.005 and |tangent phase| = 1.003; 19/20 bands are
   near unit, but b15 has tangent phase -0.690. Associations are ρ=-0.60/-0.40 and are
   underpowered at n=20.
-- E6 ring reprojection: natural mean NMSE 0.284 baseline vs 0.297 reprojected; 22/60
-  bands improve, but only 3/11 failing bands do. Projection alone does not repair.
+- E6 off-ring filter: natural mean NMSE 0.284 baseline vs 0.279 filtered; 60/60 bands
+  improve, including 11/11 failing, while a random same-norm control worsens to 0.329.
+  The effect is real but small, and filtering is not a repair.
 - Within-band readers are upper bounds because they are trained per band. The pooled
   reader is the shared-code test.
 

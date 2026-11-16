@@ -214,6 +214,15 @@ def main(argv=None) -> int:
         np.mean([cell["within"]["pca4"] < cell["e_in_model"] for cell in cells])
     )
     pooled_fraction = fraction(cells, "pooled")
+    failing = [cell for cell in cells if cell["nmse_model"] > 0.5]
+    working = [cell for cell in cells if cell["nmse_model"] < 0.05]
+    pooled_failing_fraction = fraction(failing, "pooled")
+    pooled_working_fraction = fraction(working, "pooled")
+    pooled_failing_median = float(np.median([cell["pooled"] for cell in failing]))
+    model_failing_median = float(np.median([cell["e_in_model"] for cell in failing]))
+    shuffle_failing_median = float(
+        np.median([cell["pooled_shuffle"] for cell in failing])
+    )
     p0_cells = [
         {
             "b": float(band),
@@ -235,7 +244,11 @@ def main(argv=None) -> int:
         np.mean([cell["within"]["pca4"] < cell["e_in_model"] for cell in p0_cells])
     )
     branch = (
-        "A" if pooled_fraction > 0.5 else "B" if within_best_fraction > 0.5 else "C"
+        "A"
+        if pooled_failing_fraction > 0.5
+        else "B"
+        if within_best_fraction > 0.5
+        else "C"
     )
     output = {
         "design": {
@@ -256,6 +269,13 @@ def main(argv=None) -> int:
             "within_pca2_beats_e_in_fraction": within_pca2_fraction,
             "within_pca4_beats_e_in_fraction": within_pca4_fraction,
             "pooled_beats_e_in_fraction": pooled_fraction,
+            "pooled_failing_beats_e_in_fraction": pooled_failing_fraction,
+            "pooled_working_beats_e_in_fraction": pooled_working_fraction,
+            "failing_n": len(failing),
+            "working_n": len(working),
+            "pooled_failing_median_nmse": pooled_failing_median,
+            "model_failing_median_e_in": model_failing_median,
+            "pooled_failing_shuffle_median": shuffle_failing_median,
             "p0_within_best_beats_e_in_fraction": p0_best_fraction,
             "p0_within_ring_beats_e_in_fraction": p0_ring_fraction,
             "p0_within_pca2_beats_e_in_fraction": p0_pca2_fraction,

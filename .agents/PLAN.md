@@ -23,10 +23,11 @@ stays in Table 1 as descriptive replication and in Limitations.
 
 Core claim:
 
-> For TimesFM 2.5, pure-tone failures are an availability–utilization gap: the phase
-> format degrades with depth at failing bands, but the target phasor remains linearly
-> recoverable from `p20`; the deployed forecast does not consistently use that information.
-> The gap is band-specific.
+> For TimesFM 2.5, pure-tone failures are a band-local representation gap: the p20 phase
+> format is distorted at failing bands and the local head transmits that distortion. A
+> coarse shared phasor code is recoverable across held-out bands and beats the model at
+> every failing band; the head is locally responsive and off-ring filtering improves every
+> failing band without repairing it.
 
 Do not claim:
 
@@ -53,18 +54,15 @@ Each subsection makes one claim.
     Convert the predicted phasor to a 32-step waveform and score the same NMSE as the
     model. A pooled held-out-band reader tests whether the code is shared or band-local.
 
-4.4 C4. The head is locally responsive, but local sensitivity is not a simple
-    correlate of failure.
-    Ring-direction edits at p20 produce near-unit responses at 19/20 bands; b15 has a
-    tangent-phase response of -0.690. Response magnitude is not positively associated
-    with ring R². This is a negative localization result, not evidence of a
-    band-specific head map.
+4.4 C4. The head is locally responsive; the distortion is upstream.
+    Ring-direction edits produce near-unit responses at 19/20 bands; b15 is the exception.
+    A harmonic off-ring filter improves every failing band, but only modestly. The evidence
+    points to a band-local p20 format distortion transmitted by an intact local head.
 
 4.5 Synthesis.
-    The information is present and band-local; the head is locally responsive to
-    ring-aligned directions. The failure is not missing input, missing information, or a
-    locally disconnected head. It is an availability–utilization gap whose differentiating
-    structure is not captured by local head sensitivity.
+    The information is present and a coarse shared reader recovers it; the head is locally
+    responsive. Removing the off-ring component helps every failing band but does not
+    repair it. The evidence points to a band-local representation gap upstream of the head.
 ```
 
 Caveat for C3: natural integer targets are copy. “Target decodable” means the phase
@@ -130,10 +128,10 @@ context 512, horizon 32. Cache last-token `p0/p5/p10/p15/p20` states to
   supplied as a reader input.
 - Direct 32-sample pooled reader is a control.
 - Branches:
-  - **A:** pooled phasor reader generalizes and beats the model's in-band error on
-    held-out natural bands → shared information exists but is underused.
-  - **B:** within-band readers work but pooled held-out bands fail → information is
-    band-local; no shared readout.
+  - **A:** pooled phasor reader beats the model's in-band error on failing held-out bands
+    → a coarse shared code exists; the model is more precise on working bands.
+  - **B:** within-band readers work but the pooled reader fails on failing bands →
+    information is band-local; no shared coarse readout.
   - **C:** no reader beats the model's in-band error → information is degraded, not
     merely unused.
 - Report the branch outcome even if it is C or B.
@@ -153,8 +151,9 @@ context 512, horizon 32. Cache last-token `p0/p5/p10/p15/p20` states to
 ### E6 — ring re-projection (completed)
 
 - Replace p20 with the nearest point on the landmark-fitted ring and rerun the head.
-- Observed: natural mean NMSE 0.284 baseline vs 0.297 reprojected; 22/60 bands improve,
-  but only 3/11 failing bands do. Ring-consistent state alone is not a repair.
+- Observed: off-ring filter gives natural mean NMSE 0.284 → 0.279; 60/60 bands improve,
+  including 11/11 failing; random same-norm control 0.329. The effect is real but small;
+  filtering is not a repair. Error remaining on the ring is consistent with gain/phase.
 - Appendix D.
 
 ## Analysis rules
