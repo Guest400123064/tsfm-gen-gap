@@ -19,7 +19,8 @@ CONTEXT = 512
 HORIZON = 32
 N_PHASE = 16
 NATIVE_HORIZON = 128
-BANDS = np.round(np.arange(0.25, 15.01, 0.25), 2)[::3]
+BANDS = np.round(np.arange(0.25, 15.01, 0.25), 2)
+DEFAULT_BANDS = np.r_[BANDS[:57:3], BANDS[59]]
 
 
 def response(
@@ -118,6 +119,39 @@ def plane_normal(
     return directions / np.linalg.norm(directions, axis=1, keepdims=True)
 
 
+def even_ring(states: np.ndarray, phases: np.ndarray) -> dict:
+    """Fit the even-phase harmonic ring used by the geometry group."""
+    even = np.arange(0, len(phases), 2)
+    odd = np.arange(1, len(phases), 2)
+    design = np.column_stack(
+        [np.ones(len(even)), np.cos(phases[even]), np.sin(phases[even])]
+    )
+    center, a, b = np.linalg.lstsq(design, states[even], rcond=None)[0]
+    coefficients = np.column_stack([a, b])
+    plane = np.linalg.svd(coefficients, full_matrices=False)[0].T
+    train_prediction = (
+        center + np.cos(phases[even])[:, None] * a + np.sin(phases[even])[:, None] * b
+    )
+    test_prediction = (
+        center + np.cos(phases[odd])[:, None] * a + np.sin(phases[odd])[:, None] * b
+    )
+    train_residual = np.sum((states[even] - train_prediction) ** 2)
+    test_residual = np.sum((states[odd] - test_prediction) ** 2)
+    train_variation = np.sum((states[even] - states[even].mean(axis=0)) ** 2)
+    test_variation = np.sum((states[odd] - states[odd].mean(axis=0)) ** 2)
+    singular = np.linalg.svd(coefficients, compute_uv=False)
+    return {
+        "center": center,
+        "a": a,
+        "b": b,
+        "plane": plane,
+        "radius": float(np.sqrt((np.linalg.norm(a) ** 2 + np.linalg.norm(b) ** 2) / 2)),
+        "harmonic_r2": float(1 - test_residual / (test_variation + 1e-30)),
+        "train_r2": float(1 - train_residual / (train_variation + 1e-30)),
+        "condition": float(singular[1] / (singular[0] + 1e-30)),
+    }
+
+
 def band_seed(seed: int, band: float) -> int:
     """Stable per-band control seed, independent of band-list position."""
     return seed + round(1000 * float(band))
@@ -129,7 +163,7 @@ def main(argv=None) -> int:
         "--bands",
         type=float,
         nargs="+",
-        default=BANDS.tolist(),
+        default=DEFAULT_BANDS.tolist(),
     )
     parser.add_argument("--n-phase", type=int, default=N_PHASE)
     parser.add_argument("--eps", type=float, nargs="+", default=[0.01, 0.05, 0.1])
@@ -174,7 +208,7 @@ def main(argv=None) -> int:
         _p0, p20 = backends.capture_timesfm(
             model, x, horizon=HORIZON, batch=args.batch, revin=True
         )
-        geom = geometry.harmonic_geometry(p20, last_phases)
+        geom = even_ring(p20, last_phases)
         a = np.asarray(geom["a"], dtype=float)
         b = np.asarray(geom["b"], dtype=float)
         plane = np.asarray(geom["plane"], dtype=float)

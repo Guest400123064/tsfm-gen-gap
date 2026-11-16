@@ -52,11 +52,12 @@ Each subsection makes one claim.
     Convert the predicted phasor to a 32-step waveform and score the same NMSE as the
     model. A pooled held-out-band reader tests whether the code is shared or band-local.
 
-4.4 C4. The head is locally responsive, but local sensitivity is not the
-    differentiating factor.
-    Ring-direction edits at p20 produce near-unit diagonal gain/phase responses at
-    working and failing bands alike; response magnitude does not track ring R².
-    This is a negative localization result, not evidence of a band-specific head map.
+4.4 C4. The head is locally responsive, but local sensitivity is not a simple
+    correlate of failure.
+    Ring-direction edits at p20 produce near-unit responses at 19/20 bands; b15 has a
+    tangent-phase response of -0.690. Response magnitude is not positively associated
+    with ring R². This is a negative localization result, not evidence of a
+    band-specific head map.
 
 4.5 Synthesis.
     The information is present and band-local; the head is locally responsive to
@@ -144,8 +145,9 @@ context 512, horizon 32. Cache last-token `p0/p5/p10/p15/p20` states to
 - Baseline and zero-hook forecasts must match exactly.
 - Per band: diagonal radial→gain and tangent→phase response, cross-term magnitude.
 - Correlate response summaries with p20 ring R².
-- Observed: median |radial gain| = 0.997, |tangent phase| = 0.998; correlations with
-  ring R² are weak (0.15 and 0.07). Report this as a negative localization result.
+- Observed: median |radial gain| = 1.005, |tangent phase| = 1.003; b15 tangent phase
+  is -0.690. Correlations with ring R² are -0.60 and -0.40 and are underpowered.
+  Report this as a negative localization result.
 
 ### E6 — optional ring re-projection
 
@@ -246,8 +248,8 @@ Mark old values as superseded; do not mix them with the new flow:
   - ρ = 0.907 vs 0.912 in the old residual/representation prose;
   - Δ-linear probe ρ = 0.0;
   - integer non-copy R² = 0.861 vs 0.871.
-- `phase_advance_geometry.py` is current but only b4; keep as Appendix D, not a main
-  claim.
+- `phase_advance_geometry.py` and `ring_depth.py` were removed as stale or superseded
+  probes.
 - Old `1_residual` associations/joins are gone; new `1_residual` output is current.
 
 ## Acceptance checklist

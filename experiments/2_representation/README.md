@@ -3,11 +3,11 @@
 ## TLDR
 
 Natural-continuation p0 rings are near-exact; p20 ring quality drops at failing bands and
-correlates negatively with NMSE. Within-band phasor readers beat the model's in-band error
-on all 60 bands, but a reader pooled across contiguous held-out bands does so on only 28%
-of bands. The available code is therefore band-local, not a shared readout. A 20-band
-intervention finds near-unit local responses even where the ring is distorted, so local
-head sensitivity alone does not explain the failure.
+correlates negatively with NMSE. The best of ring/PCA2/PCA4 beats the model's in-band
+error on all 60 bands, but ring and PCA2 each fail at b=1; one pooled held-out-band reader
+succeeds on only 17/60. The available code is band-local under this probe, not a shared
+readout. A 20-band intervention finds near-unit local responses at 19/20 bands, with b15
+as an exception; local head sensitivity alone does not explain the failure.
 
 ## What it does
 
@@ -25,12 +25,13 @@ head sensitivity alone does not explain the failure.
 
 ## Results
 
-- p0 ring R² is 0.994–0.999. p20 ranges from 0.384 to 0.999.
+- p0 ring R² is 0.994–0.9996. p20 ranges from 0.384 to 0.999.
 - p20 ring R² vs natural NMSE: ρ = -0.820, block-bootstrap 95% CI [-0.891, -0.660].
-- Within-band reader beats model `E_in` on 60/60 bands; pooled held-out-band reader on
-  17/60 (28%). Branch B: information exists but is band-local.
-- At ε=0.05, median |radial gain| = 0.997 and |tangent phase| = 0.998; the correlation
-  with ring R² is weak (ρ = 0.15 and 0.07). Local responsiveness is not band-specific.
+- Best-of-three within-band reader beats model `E_in` on 60/60 bands; ring and PCA2
+  each 59/60; pooled held-out-band reader on 17/60 (28%). Branch B.
+- At ε=0.05, median |radial gain| = 1.005 and |tangent phase| = 1.003; 19/20 bands are
+  near unit, but b15 has tangent phase -0.690. Associations are ρ=-0.60/-0.40 and are
+  underpowered at n=20.
 - Within-band readers are upper bounds because they are trained per band. The pooled
   reader is the shared-code test.
 
@@ -43,6 +44,5 @@ make
 
 Artifacts: `outputs/states.npz`, `outputs/geometry.json`, `outputs/readout.json`,
 `outputs/intervention.json`, `outputs/figure3_summary.json`, and `figs/figure3.png`.
-`phase_advance_geometry` remains as an appendix probe.
 
 ![Figure 3](figs/figure3.png)

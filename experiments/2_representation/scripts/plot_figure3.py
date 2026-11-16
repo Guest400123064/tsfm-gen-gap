@@ -112,7 +112,9 @@ def main(argv=None) -> int:
     p20 = np.asarray([record["p20"]["harmonic_r2"] for record in geometry["bands"]])
     reader = {float(cell["b"]): cell for cell in readout["bands"]}
     e_in = np.asarray([reader[float(b)]["e_in_model"] for b in bands])
-    within = np.asarray([reader[float(b)]["within"]["ring"] for b in bands])
+    within_ring = np.asarray([reader[float(b)]["within"]["ring"] for b in bands])
+    within_pca2 = np.asarray([reader[float(b)]["within"]["pca2"] for b in bands])
+    within_pca4 = np.asarray([reader[float(b)]["within"]["pca4"] for b in bands])
     pooled = np.asarray([reader[float(b)]["pooled"] for b in bands])
     integer = np.isclose(bands % 1, 0)
 
@@ -145,9 +147,20 @@ def main(argv=None) -> int:
     axes[1].set_title("(b) geometry vs failure", loc="left")
     axes[1].legend(frameon=False, fontsize=6.5, loc="lower left")
 
-    axes[2].scatter(e_in, within, c="#D55E00", s=9, label="within")
-    axes[2].scatter(e_in, pooled, c="#0072B2", s=9, label="pooled")
-    limit = max(float(np.max(e_in)), float(np.max(within)), float(np.max(pooled))) * 1.2
+    axes[2].scatter(e_in, within_ring, c="#D55E00", s=7, label="ring")
+    axes[2].scatter(e_in, within_pca2, c="#E69F00", s=7, label="PCA2")
+    axes[2].scatter(e_in, within_pca4, c="#009E73", s=7, label="PCA4")
+    axes[2].scatter(e_in, pooled, c="#0072B2", s=7, label="pooled")
+    limit = (
+        max(
+            float(np.max(e_in)),
+            float(np.max(within_ring)),
+            float(np.max(within_pca2)),
+            float(np.max(within_pca4)),
+            float(np.max(pooled)),
+        )
+        * 1.2
+    )
     axes[2].plot([0, limit], [0, limit], color="0.6", lw=0.6, ls="--")
     axes[2].set_xscale("symlog", linthresh=1e-3)
     axes[2].set_yscale("symlog", linthresh=1e-3)
@@ -155,9 +168,8 @@ def main(argv=None) -> int:
     axes[2].set_ylim(0, limit)
     axes[2].set_xlabel("model in-band error")
     axes[2].set_ylabel("reader NMSE")
-    axes[2].set_title(
-        "(c) readers (orange=within, blue=pooled)", loc="left", fontsize=8
-    )
+    axes[2].set_title("(c) readers", loc="left", fontsize=8)
+    axes[2].legend(frameon=False, fontsize=5.8, loc="lower right", ncol=2)
 
     save_figure(fig, args.figure)
     print(f"wrote {args.summary}")

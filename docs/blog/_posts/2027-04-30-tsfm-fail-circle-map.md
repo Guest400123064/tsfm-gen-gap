@@ -1,3 +1,6 @@
+> **Archived:** This is an earlier blog version with superseded 141/150/19-band numbers.
+> The current draft is [`docs/blog/README.md`](../README.md).
+
 # Time Series Foundation Models Struggle on Circle Maps
 
 ## Abstract

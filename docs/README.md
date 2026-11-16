@@ -5,20 +5,21 @@
 # Related work and positioning
 
 **Paper**: *Time Series Foundation Models Generalize with Holes on Circle Rotations*
-(AI4TS @ AAAI-27 workshop; 4 pages; double-blind).
+(AI4TS @ AAAI-27 workshop; archived earlier analysis; the current draft is `blog/README.md`).
 
 **Scope.** One question: does a time series foundation model learn a context-conditioned
 rotation family on pure tones, or only a small support of it? TimesFM 2.5 is the main
 model. Chronos-Bolt and Timestral form a 19-band behavioral replication.
 
 The full bibliography is in [`references.md`](./references.md); the paper's BibTeX
-database is [`paper/references.bib`](./paper/references.bib). Current claims and the
-experiment map are in [`../README.md`](../README.md). The design and open items are in
-[`../.agents/PLAN.md`](../.agents/PLAN.md).
+database is [`paper/references.bib`](./paper/references.bib). The current draft is
+[`blog/README.md`](blog/README.md); the experiment map is
+[`../experiments/README.md`](../experiments/README.md). Archived paper sources are under
+[`paper/`](paper/).
 
 ---
 
-## 0. Current claim
+## 0. Superseded claim (provenance only)
 
 TimesFM 2.5 fails on a structured, non-uniform subset of pure-tone next-patch forecasts.
 Frequency and integer status are associated with failure, but neither determines it; the
@@ -32,7 +33,7 @@ gain-dominated, while b5, b6.5, and b13 are phase-dominated.
 The forecast head remains locally responsive to fitted-ring directions, with band-dependent
 gain, but bounded two-parameter calibration does not recover the rotation. Phase, advance,
 and target information is already linearly decodable at `p5`, not only at the final block;
-the canonical eight-band intervention is complete, the response is band-specific, and b6
+the legacy eight-band intervention is complete, the response is band-specific, and b6
 is not diagonal. The appendix toy learns broad rotations on `{4,8}` but does not transfer
 them across bands; it is a boundary condition for sparse-support training, not a TimesFM
 replica. The defensible claim is descriptive:
@@ -202,7 +203,7 @@ nonlinearly or in an unselected subspace.
 - **2609.02893** Yoo and Skapars, probe generalization as subspace selection.
 - **2605.18537** Modell, manifold probes.
 
-**Current probe boundaries.** The maintained analysis uses `p0` and `p20` last-token
+**Legacy probe boundaries.** The archived analysis uses `p0` and `p20` last-token
 states. It tests phase, advance, target phasor, and frequency with fixed probe families
 and held-out splits. Quadratic probing is worse than linear at all nine bands and is
 reported as a negative control. The shared linear frequency probe does not transfer to a
@@ -215,7 +216,7 @@ copy-controlled integer summary gives mean unweighted target `R^2` of `0.871` at
 `0.854` at `p10`, `0.849` at `p15`, and `0.813` at `p20` (`p0` is `-0.110`). Information
 is therefore already present before the final block, but this does not locate where the
 rotation is computed and is not unseen-advance generalization. The local `p20`
-intervention/calibration analyses are in `2_representation`, with a canonical eight-band
+intervention/calibration analyses are in `2_representation`, with a legacy eight-band
 intervention. Decodability is not model use; continuous intervention response does not
 exclude band-specific lookup mappings.
 
@@ -268,7 +269,7 @@ structured under-implementation of the learned function class."
   sparse-support effects?
 
 These are future work. The current paper does not answer them causally; the local `p20`
-intervention/calibration analyses are in `2_representation`, and the canonical eight-band
+intervention/calibration analyses are in `2_representation`, and the legacy eight-band
 intervention is complete.
 
 ---
@@ -277,7 +278,7 @@ intervention is complete.
 
 - `docs/README.md` (this file) — related work and positioning.
 - `docs/references.md` — bibliography notes.
-- `docs/paper/` — anonymous 4-page workshop source (`AnonymousSubmission2027.tex`),
+- `docs/paper/` — archived workshop source (`AnonymousSubmission2027.tex`); the current draft is `docs/blog/README.md`,
   `references.bib`, and figures.
 - `../README.md` — canonical manuscript, claims, figure map, and reproduce commands.
 - `../experiments/README.md` — group order, build order, and conventions.

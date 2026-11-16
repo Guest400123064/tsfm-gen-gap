@@ -154,12 +154,19 @@ def main(argv=None) -> int:
     phases = cache["phases"]
     target = cache["target"].reshape(len(bands), len(phases), HORIZON)
     states = cache[LAYER].reshape(len(bands), len(phases), -1)
+    states_p0 = cache["p0"].reshape(len(bands), len(phases), -1)
     z_target = target_phasors(target, bands)
     geometry = json.loads(args.geometry.read_text())
     model = {float(record["b"]): record for record in geometry["bands"]}
     within = {
         float(band): within_band(
             states[index], target[index], float(band), phases, z_target[index]
+        )
+        for index, band in enumerate(bands)
+    }
+    within_p0 = {
+        float(band): within_band(
+            states_p0[index], target[index], float(band), phases, z_target[index]
         )
         for index, band in enumerate(bands)
     }
@@ -191,13 +198,45 @@ def main(argv=None) -> int:
             f"pooled={cell['pooled']:.3f}"
         )
 
-    within_fraction = float(
-        np.mean([cell["within_best"] < cell["e_in_model"] for cell in cells])
+    def fraction(records: list[dict], key: str) -> float:
+        return float(
+            np.mean([record[key] < record["e_in_model"] for record in records])
+        )
+
+    within_best_fraction = fraction(cells, "within_best")
+    within_ring_fraction = float(
+        np.mean([cell["within"]["ring"] < cell["e_in_model"] for cell in cells])
     )
-    pooled_fraction = float(
-        np.mean([cell["pooled"] < cell["e_in_model"] for cell in cells])
+    within_pca2_fraction = float(
+        np.mean([cell["within"]["pca2"] < cell["e_in_model"] for cell in cells])
     )
-    branch = "A" if pooled_fraction > 0.5 else "B" if within_fraction > 0.5 else "C"
+    within_pca4_fraction = float(
+        np.mean([cell["within"]["pca4"] < cell["e_in_model"] for cell in cells])
+    )
+    pooled_fraction = fraction(cells, "pooled")
+    p0_cells = [
+        {
+            "b": float(band),
+            "e_in_model": model[float(band)]["e_in"],
+            "within": within_p0[float(band)],
+        }
+        for band in bands
+    ]
+    for cell in p0_cells:
+        cell["within_best"] = min(cell["within"][reader] for reader in READERS)
+    p0_best_fraction = fraction(p0_cells, "within_best")
+    p0_ring_fraction = float(
+        np.mean([cell["within"]["ring"] < cell["e_in_model"] for cell in p0_cells])
+    )
+    p0_pca2_fraction = float(
+        np.mean([cell["within"]["pca2"] < cell["e_in_model"] for cell in p0_cells])
+    )
+    p0_pca4_fraction = float(
+        np.mean([cell["within"]["pca4"] < cell["e_in_model"] for cell in p0_cells])
+    )
+    branch = (
+        "A" if pooled_fraction > 0.5 else "B" if within_best_fraction > 0.5 else "C"
+    )
     output = {
         "design": {
             "layer": LAYER,
@@ -212,10 +251,18 @@ def main(argv=None) -> int:
             "metric": "NMSE; model comparison uses E_in because probe has zero E_out",
         },
         "summary": {
-            "within_beats_e_in_fraction": within_fraction,
+            "within_best_beats_e_in_fraction": within_best_fraction,
+            "within_ring_beats_e_in_fraction": within_ring_fraction,
+            "within_pca2_beats_e_in_fraction": within_pca2_fraction,
+            "within_pca4_beats_e_in_fraction": within_pca4_fraction,
             "pooled_beats_e_in_fraction": pooled_fraction,
+            "p0_within_best_beats_e_in_fraction": p0_best_fraction,
+            "p0_within_ring_beats_e_in_fraction": p0_ring_fraction,
+            "p0_within_pca2_beats_e_in_fraction": p0_pca2_fraction,
+            "p0_within_pca4_beats_e_in_fraction": p0_pca4_fraction,
             "branch": branch,
         },
+        "p0_bands": p0_cells,
         "bands": cells,
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)

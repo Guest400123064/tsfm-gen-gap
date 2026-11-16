@@ -3,8 +3,7 @@
 ### What a controlled function class reveals about time series foundation models
 
 **Status.** This top-level README is an earlier narrative and artifact map. It is
-superseded by [`docs/blog/README.md`](docs/blog/README.md) for the current four-page
-draft. Numerical claims below are retained for provenance only; the current behavior,
+superseded by [`docs/blog/README.md`](docs/blog/README.md) for the current draft. Numerical claims below are retained for provenance only; the current behavior,
 residual, geometry, reader, and intervention artifacts are the ones listed in the
 experiment groups.
 
@@ -278,7 +277,8 @@ class and a connected diagnostic path from behavior to intervention.
 
 ## Artifacts and reproduction
 
-The build order is behavior → residual; the representation group is independent.
+The build order is behavior → residual → representation; representation reads the
+behavior sweep and the residual decomposition for model `E_in`.
 
 | Narrative step | Experiment group | Main artifacts |
 |---|---|---|
@@ -295,7 +295,6 @@ make -C experiments/3_appendix
 
 .venv/bin/python -m pytest -q
 .venv/bin/ruff check .
-.venv/bin/ty check
 ```
 
 Each group README documents its data generator, train/test splits, probe targets, controls,
