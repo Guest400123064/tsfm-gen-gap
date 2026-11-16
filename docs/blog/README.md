@@ -279,7 +279,9 @@ This is a negative localization result, not proof that local sensitivity is irre
 near-unit derivative means that the head can apply a ring-aligned direction that is
 supplied to it; it does not mean that the model produced the correct direction or that
 the baseline forecast is accurate. The head is not locally blind, but local response does
-not provide a simple band-level explanation of failure.
+not provide a simple band-level explanation of failure. A direct test of the format is
+also negative: projecting p20 to the nearest landmark-fitted ring changes natural mean
+NMSE from 0.284 to 0.297; 22/60 bands improve, but only 3/11 failing bands do (Appendix D).
 
 ### 4.4 Synthesis: a band-local availability--utilization hypothesis
 
@@ -521,3 +523,16 @@ descriptive cut. Among the 11 natural failures, gain dominates at 7 bands and ph
 out-of-band error never dominates. The components vary across bands, and no single
 output-space correction explains all high-error cells. These checks are descriptive and
 are not used to fit a correction.
+
+## Appendix D: Ring projection
+
+If the p20 format were the only missing piece, projecting the state onto the fitted ring
+before the head should improve the forecast. We test this directly: for every natural band
+and phase, we fit the landmark ring (phases 0,4,8), project the last-token p20 state to the
+nearest point on that ellipse, replace the state, and rerun the deployed head.
+
+The result is negative. Natural mean NMSE is 0.284 at baseline and 0.297 after projection.
+Only 22/60 bands improve, and only 3/11 failing bands improve; the largest worsening is
+0.297 NMSE and the largest improvement is 0.132. A ring-consistent state is therefore not
+sufficient by itself. This is consistent with the band-local interface interpretation, but
+it does not identify where that interface is computed.

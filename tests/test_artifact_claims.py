@@ -84,3 +84,13 @@ def test_table1_mean_nmse():
         ]
         means = tuple(sum(cell["mse_mean"] for cell in row) / len(row) for row in rows)
         assert means == pytest.approx(expected[name], abs=1e-3)
+
+
+def test_reprojection_is_not_a_repair():
+    reprojection = read("experiments/2_representation/outputs/reprojection.json")
+    summary = reprojection["summary"]
+    assert summary["baseline_mean_nmse"] == pytest.approx(0.28418, abs=1e-4)
+    assert summary["reprojected_mean_nmse"] == pytest.approx(0.29694, abs=1e-4)
+    assert summary["bands_improved"] == 22
+    assert summary["failing_bands_improved"] == 3
+    assert summary["failing_bands"] == 11

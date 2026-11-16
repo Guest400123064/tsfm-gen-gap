@@ -21,6 +21,8 @@ as an exception; local head sensitivity alone does not explain the failure.
   has no out-of-band energy; the primary comparison is model `E_in`.
 - `intervene.py`: radial/tangent edits on 20 bands, ε ∈ {0.01,0.05,0.1}, with random
   in-plane/full-state/plane-normal controls and exact baseline checks.
+- `reproject.py`: project p20 to the nearest landmark-fitted ring and rerun the deployed
+  head; baseline versus reprojected NMSE.
 - `plot_figure3.py`: Figure 3 and the intervention summary.
 
 ## Results
@@ -32,6 +34,8 @@ as an exception; local head sensitivity alone does not explain the failure.
 - At ε=0.05, median |radial gain| = 1.005 and |tangent phase| = 1.003; 19/20 bands are
   near unit, but b15 has tangent phase -0.690. Associations are ρ=-0.60/-0.40 and are
   underpowered at n=20.
+- E6 ring reprojection: natural mean NMSE 0.284 baseline vs 0.297 reprojected; 22/60
+  bands improve, but only 3/11 failing bands do. Projection alone does not repair.
 - Within-band readers are upper bounds because they are trained per band. The pooled
   reader is the shared-code test.
 
@@ -43,6 +47,9 @@ make
 ```
 
 Artifacts: `outputs/states.npz`, `outputs/geometry.json`, `outputs/readout.json`,
-`outputs/intervention.json`, `outputs/figure3_summary.json`, and `figs/figure3.png`.
+`outputs/intervention.json`, `outputs/figure3_summary.json`, `outputs/reprojection.json`,
+`figs/figure3.png`, and `figs/reprojection.png`.
 
 ![Figure 3](figs/figure3.png)
+
+![E6 ring reprojection](figs/reprojection.png)

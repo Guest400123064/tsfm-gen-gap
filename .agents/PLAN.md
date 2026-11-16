@@ -5,9 +5,10 @@
 - `0_failure/` is current: 60 bands, 20 advances, 16 phases, three models, NMSE, raw
   forecasts, task-aware reference, Figure 1/2, Table 1.
 - `1_residual/` is current: exact decomposition from stored forecasts.
-- `2_representation/` E0–E5 are now complete: states, even/odd ring geometry,
-  within/pooled readers, and 20-band intervention. E6 and the direct-32 reader were
-  skipped. Old capacity/decoding/calibration scripts and outputs are deleted.
+- `2_representation/` E0–E6 are now complete: states, even/odd ring geometry,
+  within/pooled readers, 20-band intervention, and nearest-landmark-ring reprojection.
+  The direct-32 reader was skipped. Old capacity/decoding/calibration scripts and
+  outputs are deleted.
 - `docs/blog/README.md` §4, abstract, introduction, §3 framing, Table 1, Figure 2,
   discussion, and limitations are refreshed. The root README and `docs/README.md` carry
   superseded banners. The archived `docs/paper/` is not part of this refresh.
@@ -149,12 +150,12 @@ context 512, horizon 32. Cache last-token `p0/p5/p10/p15/p20` states to
   is -0.690. Correlations with ring R² are -0.60 and -0.40 and are underpowered.
   Report this as a negative localization result.
 
-### E6 — optional ring re-projection
+### E6 — ring re-projection (completed)
 
-- At failing bands, replace p20 with a ring reconstruction at a reader-decoded phase and
-  rerun the head.
-- Distinguishes “wrong format” from “head maps on-ring states wrongly.”
-- Appendix only.
+- Replace p20 with the nearest point on the landmark-fitted ring and rerun the head.
+- Observed: natural mean NMSE 0.284 baseline vs 0.297 reprojected; 22/60 bands improve,
+  but only 3/11 failing bands do. Ring-consistent state alone is not a repair.
+- Appendix D.
 
 ## Analysis rules
 

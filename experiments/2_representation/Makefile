@@ -7,11 +7,12 @@ GEOMETRY = outputs/geometry.json
 READOUT = outputs/readout.json
 INTERVENTION = outputs/intervention.json
 FIGURE = figs/figure3.png outputs/figure3_summary.json
+REPROJECTION = outputs/reprojection.json figs/reprojection.png
 FROZEN = $(ROOT)/experiments/0_failure/outputs/sweep.json $(ROOT)/experiments/1_residual/outputs/decomposition.json
 
 .PHONY: all checkpoints clean
 
-all: $(STATES) $(GEOMETRY) $(READOUT) $(INTERVENTION) $(FIGURE)
+all: $(STATES) $(GEOMETRY) $(READOUT) $(INTERVENTION) $(FIGURE) $(REPROJECTION)
 
 checkpoints:
 	$(HF) download google/timesfm-2.5-200m-pytorch
@@ -30,6 +31,9 @@ $(INTERVENTION): scripts/intervene.py $(ROOT)/src/gap/backends.py $(ROOT)/src/ga
 
 $(FIGURE) &: scripts/plot_figure3.py $(GEOMETRY) $(READOUT) $(INTERVENTION)
 	$(PY) scripts/plot_figure3.py
+
+$(REPROJECTION) &: scripts/reproject.py $(STATES) $(ROOT)/src/gap/backends.py $(ROOT)/src/gap/data.py $(ROOT)/src/gap/geometry.py $(ROOT)/src/gap/plotting.py
+	$(PY) scripts/reproject.py
 
 clean:
 	rm -rf outputs/* figs/*
