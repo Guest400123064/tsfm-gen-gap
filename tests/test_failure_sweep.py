@@ -28,18 +28,6 @@ def test_grid_and_perfect_score():
     assert np.mean([cell["mse_mean"] for cell in cells]) == pytest.approx(0)
     assert sum(cell["natural"] for cell in cells) == 60
     assert sum(cell["copy"] for cell in cells) == 15
-    prediction = y + 0.1 * np.sin(np.arange(32))
-    cells = sweep.score(prediction, y, x)
-    assert all(
-        cell["mse_mean"]
-        == pytest.approx(
-            cell["e_out_mean"]
-            + cell["e_gain_mean"]
-            + cell["e_phase_mean"]
-            + cell["e_aniso_mean"]
-        )
-        for cell in cells
-    )
 
 
 def test_reference_recovers_a_tone():

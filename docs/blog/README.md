@@ -9,16 +9,17 @@ task in which each target patch is an exact phase rotation of the previous patch
 TimesFM 2.5 as the main case study and Chronos-Bolt and Timestral as behavioral
 replications, we find broad but incomplete generalization: successful and failing
 frequencies are interleaved, and neither frequency nor integer status alone determines
-the outcome. An exact waveform decomposition shows that failures have heterogeneous gain,
-phase, and out-of-band signatures rather than a single residual phenotype. Internal
-analysis reveals a correspondingly nuanced picture. Final-block phase rings are often
-distorted at failing bands, yet target information remains linearly decodable across
-multiple layers and after removing integer-band copy cases. Direct perturbations
-establish local causal responses to radial and tangential state directions, but their
-gains and cross terms vary by band. These results characterize a structured
-function-class gap rather than a binary absence of generalization or information. We do
-not identify a repair or causal circuit. Instead, we demonstrate how controlled
-generative tasks can resolve failure modes that remain invisible under aggregate scores.
+the outcome. Internal analysis of TimesFM 2.5 shows that the input representation is not
+the bottleneck: tokenizer phase rings are near-exact at every natural band. Ring quality
+degrades with depth, and p20 ring quality is strongly associated with forecast error.
+The target phasor nevertheless remains linearly recoverable within each band, including
+at failing bands, but a reader pooled across held-out bands does not recover it. Local
+ring-direction interventions remain near unit even at failing bands, so the final head is
+not locally disconnected. We describe the result as a band-local
+availability--utilization gap: the model retains phase information and a responsive head,
+but does not organize the information into a band-general readout. We do not identify a
+repair or a circuit; controlled generative tasks expose structure that aggregate scores
+conceal.
 
 ## 1. Introduction
 
@@ -36,21 +37,20 @@ current phase, and the phase advance. This construction removes observation nois
 provides an exact description of the target, while retaining the context-conditioned
 rotation that patch-based forecasters must perform. Using TimesFM 2.5 as the primary
 case study, with Chronos-Bolt and Timestral as behavioral replications, we find broad but
-incomplete generalization.
-Failures are interleaved across frequency rather than following a simple cutoff: TimesFM
-2.5 has large error at band 7 but accurately continues the same waveform family at band 8
-(Figure 1).
+incomplete generalization. Failures are interleaved across frequency rather than
+following a simple cutoff: TimesFM 2.5 has large error at band 7 but accurately continues
+the same waveform family at band 8 (Figure 1).
 
-We trace this uneven boundary through three levels of analysis. An exact waveform
-decomposition separates gain, phase, and out-of-band error; harmonic geometry and
-multi-layer probes measure what phase information remains in the predictive state; and
-local perturbations test whether the final readout responds to the identified directions.
-These analyses reveal a structured, band-specific gap. Failures are heterogeneous at the
-waveform level, distorted phase geometry can coexist with decodable target information, and
-local causal responses vary across bands. We do not propose a repair or identify a complete
-circuit. Our contribution is a diagnostic account of how a strong TSFM partially implements
-an elementary rotation family, and of why aggregate benchmarks alone cannot expose this
-structure.
+We trace this uneven boundary through three measurements on TimesFM 2.5. First, harmonic
+geometry at `p0` and `p20` asks whether the input and the backbone retain a phase ring.
+Second, a phasor reader converts a p20 state into a 32-step forecast, so decodability is
+scored in the same NMSE units as the model and can be compared with its in-band error;
+a second reader is pooled across bands to test whether the code is shared. Third, local
+ring-direction perturbations ask whether the final head responds to the measured geometry.
+We do not propose a repair, identify a circuit, or generalize the internal results beyond
+this checkpoint. The contribution is a diagnostic account of how a strong TSFM partially
+represents an elementary rotation family, and of why aggregate benchmarks alone cannot
+expose this structure.
 
 ![Figure 1](../../experiments/0_failure/figs/teaser.png)
 
@@ -142,7 +142,10 @@ spaced initial phases. The context is 512 samples and the horizon is 32 steps. E
 sees 19,200 contexts. All models use 512 context samples; Timestral's longer native context
 is not used. Inference details, including the median forecast, are in Appendix B.1.
 
-For each $(b,\Delta)$ cell we compute
+Natural continuation is the primary behavior slice. We also evaluate a controlled
+$\Delta$ grid as an out-of-distribution stress test: a per-patch phase jump that does not
+correspond to a continuous tone can create a discontinuity at the patch boundary, so these
+cells are a diagnostic, not a second natural benchmark. For each $(b,\Delta)$ cell we compute
 
 $$
 \mathrm{NMSE}=\frac{\operatorname{mean}\left((\hat y-y)^2\right)}
@@ -159,33 +162,32 @@ narrow set of isolated bands.
 
 ![Figure 2](../../experiments/0_failure/figs/heatmap.png)
 
-**Figure 2: Band–advance interaction in TimesFM 2.5.** log10 NMSE over 60 bands and 20
-phase advances. White points mark natural continuation, $\Delta=2\pi b$; integer cells
-on this path are copy targets. Lower is better.
+**Figure 2: Controlled band–advance stress test in TimesFM 2.5.** log10 NMSE over 60
+bands and 20 phase advances. White points mark natural continuation, $\Delta=2\pi b$;
+integer cells on this path are copy targets. The nonnatural grid is an out-of-distribution
+diagnostic, not the primary natural benchmark. Lower is better.
 
 Table 1 compares the models over four subsets of the corpus.
 
 | corpus | TimesFM 2.5 | Chronos-Bolt | Timestral-209M | Task-aware ref. |
 |---|---:|---:|---:|---:|
-| All bands, all $\Delta$ | 0.701 | 0.878 | 0.136 | 0.000 |
 | Fractional natural | 0.160 | 0.717 | 0.002 | 0.000 |
-| Integer controlled | 0.683 | 0.889 | 0.061 | 0.000 |
 | Integer natural (copy) | 0.655 | 0.628 | 0.215 | 0.000 |
+| Full grid (natural + controlled diagnostic) | 0.701 | 0.878 | 0.136 | 0.000 |
+| Integer controlled (OOD diagnostic) | 0.683 | 0.889 | 0.061 | 0.000 |
 
 **Table 1: Mean NMSE by corpus.** Averages are over 16 initial phases and all cells in
-each row; lower is better. The task-aware reference is privileged, not a neutral baseline;
-its NMSE is at machine precision on this noiseless class, so the column is an exact
-reference rather than a fitted model.
+each row; lower is better. Controlled rows are out-of-distribution diagnostics, not the
+primary natural benchmark. The task-aware reference is privileged, not a neutral
+baseline; its NMSE is at machine precision on this noiseless class, so the column is an
+exact reference rather than a fitted model.
 
-Three patterns stand out. First, no model solves the full grid; the full-grid means are
-0.70 for TimesFM, 0.88 for Chronos-Bolt, and 0.14 for Timestral. Second, the ordering is
-not uniform across subsets: Timestral is strongest overall, while the gap between TimesFM
-and Chronos-Bolt depends on the band and advance. On fractional natural cells the means are
-0.16, 0.72, and 0.002, so TimesFM and Timestral outperform their copy subsets while
-Chronos-Bolt does not. Third, for TimesFM and Timestral the copy subset is not the easiest
-one. Integer natural cells, where the target is exactly the last input patch, have mean
-NMSE 0.66 for TimesFM, 0.63 for Chronos-Bolt, and 0.21 for Timestral, while the
-corresponding integer controlled cells have means 0.68, 0.89, and 0.06.
+Two patterns stand out. First, no model solves the full controlled grid; the full-grid
+means are 0.70 for TimesFM, 0.88 for Chronos-Bolt, and 0.14 for Timestral. Second, the
+ordering is not uniform across subsets: Timestral is strongest overall, while the gap
+between TimesFM and Chronos-Bolt depends on the band and advance. On fractional natural
+cells the means are 0.16, 0.72, and 0.002. These cross-model numbers are behavioral
+replications only; we do not interpret them as architecture or training comparisons.
 
 We additionally decomposed high-error cells into out-of-band, gain, phase, and
 anisotropic components; no single correction explains all failing cells. Appendix C gives
@@ -193,100 +195,102 @@ the derivation and checks.
 
 ## 4. Geometry, Information, and Use
 
-### 4.1 Ring geometry
+We now restrict the internal analysis to TimesFM 2.5. The question is whether the model
+fails to represent band and phase, or represents them and fails to forecast from them.
 
-The behavioral results establish where the forecast fails, not what happens to the
-predictive state. A pure tone admits an exact two-dimensional harmonic representation:
-varying phase traces a circle in a cosine/sine plane. A trained network need not adopt
-this geometry, but its presence provides a concrete hypothesis about how phase could be
-represented.
+### 4.1 The input is not the bottleneck; the format degrades with depth
 
-We denote tokenizer output by `p0` and transformer block `N` by `pN`, using last-token
-states unless otherwise specified. For dense geometry analysis, we scan 150 bands from
-0.1 to 15.0 with 16 phases. At each band, three landmark phases—0, 4, and 8—determine the
-expected harmonic plane. The remaining phases evaluate the fit. This landmark
-construction tests a pre-specified `S¹` geometry rather than relying on an unrestricted
-manifold fit.
+A pure tone has an exact two-dimensional phase representation: varying phase traces a
+circle in a cosine/sine plane. At each natural band, we fit
 
-At `p0`, the phase rings are consistently accurate, with median `R²` 0.995 and minimum
-0.968. Final-block `p20` rings remain accurate on average but are less uniform, with
-median `R²` 0.954 and minimum -1.241. Across the shared analysis bands, ring fit and
-natural retention have Spearman correlation `ρ = 0.907`. Different bands occupy different
-planes, although adjacent planes are not perfectly orthogonal.
+$$
+h(\phi)=c+a\cos\phi+b\sin\phi
+$$
 
-These measurements concern frequency and phase geometry. The ring radius describes the
-scale of each state trajectory, but all current stimuli have unit power. They therefore
-do not establish an amplitude code or how radius responds to changes in signal power.
+on the eight even phases and evaluate the fit on the eight odd phases. This is a
+pre-specified ring test, not an unrestricted manifold fit.
 
-### 4.2 Information without use
+At `p0`, the ring is near-exact at every band: held-out $R^2$ is 0.994--0.999. At `p20`,
+it ranges from 0.384 to 0.999; the largest drops occur at bands that also fail
+natural continuation. Across the 60 natural bands, p20 ring $R^2$ and NMSE have Spearman
+correlation
 
-Ring quality alone is not a sufficient measure of representational capacity. We compare
-the landmark plane with PCA2 and PCA4 target-phasor probes, fitting PCA and regression
-without held-out phases. At bands 5 and 7, final-block ring fits are 0.386 and 0.221,
-whereas PCA4 target `R²` reaches 0.998 and 0.955. Thus, a distorted two-dimensional ring
-can coexist with highly recoverable target information in a slightly larger subspace.
+$$
+\rho=-0.820,\qquad 95\%\ \text{block-bootstrap CI }[-0.891,-0.660].
+$$
 
-We evaluate linear target, phase, advance, and frequency probes on last-token states from
-`p0`, `p5`, `p10`, `p15`, and `p20`. The deployed reversible-normalization path is used
-throughout. Each target requires a distinct split and interpretation:
+The association is descriptive, not causal localization. It does show that the failure
+is not a tokenizer or input-normalization loss: the phase ring is already present at
+`p0`, and the degradation appears inside the backbone.
 
-| Probe target | Held-out data | Interpretation |
-|---|---|---|
-| Actual last-patch phase | One wrapped phase | Phase availability |
-| Phase advance | One advance within band | Dense local advance interpolation |
-| True next-window phasor | One advance within band | Target information beyond input state |
-| Integer-band target with `Δ=0` removed | One of 19 non-copy advances | Target information not reducible to copy |
-| Band identity | Initial phase or entire band | Frequency coding and cross-band transfer |
+### 4.2 The information outlives the format, but only band-locally
 
-Advance folds retain neighboring advances and therefore do not test sparse-grid or
-out-of-range extrapolation. Phase folds use the wrapped actual last-patch phase rather
-than the initial phase label. All probes include mean and fixed-seed target-shuffle
-controls. Scaling, PCA where applicable, and ridge regression are fit on training rows,
-with grouped inner selection of the regularization strength.
+Ring quality does not exhaust the information in a state. At `p20`, we train readers on
+the even phases and test on the odd phases. The reader predicts the target phasor
+$\hat z$, and we synthesize the 32-step waveform
 
-Across all 19 bands, `p20` target `R²` ranges from 0.469 to 0.953, while advance decoding
-ranges from -0.059 to 0.911. At `p5`, target and advance decoding range from 0.349 to
-0.966 and from 0.830 to 0.980, respectively. Predictive information is therefore not
-created only at final readout. However, these measurements do not identify where the
-rotation itself is computed.
+$$
+\hat y(\tau)=\Re\left[\hat z\,e^{i2\pi b\tau/32}\right].
+$$
 
-On integer bands, excluding `Δ=0` leaves mean target `R²` of 0.861 at `p5` and 0.783 at
-`p20`. The copy control thus does not eliminate target decodability. A shared frequency
-probe transfers poorly from `p0` but substantially better from `p20`, although neither
-result identifies a universal frequency code.
+This gives the same NMSE scale as the behavioral evaluation. A probe synthesized in the
+target band has zero out-of-band error by construction, while model NMSE includes
+out-of-band leakage. We therefore compare reader NMSE with model in-band error `E_in`,
+not with total NMSE; total NMSE is reported only as a biased secondary reference.
 
-Geometry and decoding therefore distinguish two quantities: the regularity of the state
-manifold and the information available to an external probe. They are related but not
-interchangeable; in particular, decodability alone does not establish model use.
+Within each band, the ring, PCA2, and PCA4 readers beat the model's `E_in` on all 60
+bands. This is an upper bound: each reader is trained per band and implicitly knows the
+band. It establishes that phase information is present, not that a single readout can use
+it.
 
-### 4.3 Local causal use
+To test sharing, we pool one ridge reader across bands and hold out contiguous blocks of
+10 bands. The pooled reader beats the model's `E_in` on only 17 of 60 held-out bands
+(28%). We find no evidence for a simple shared linear phasor readout: the information is
+available, but band-local under this probe. This is a Branch B outcome, not a claim that
+no nonlinear or band-conditioned code exists.
 
-To test whether forecast computation responds to the identified geometry, we perturb the
-final-block last token along radial and tangential directions derived from each band's
-fitted ring. We then rerun the deployed head and measure target-band gain and phase
-responses. Every analysis band is tested at magnitudes `ε = {0.01, 0.05, 0.1}` times the
-ring radius. Random in-plane, random full-state, and plane-normal directions provide
-controls. Baseline and zero-hook paths must exactly match the unmodified forecast.
+![Figure 3](../../experiments/2_representation/figs/figure3.png)
 
-At working bands 4, 5.3, and 8, the response is nearly diagonal and approximately unit
-scale: radial edits primarily affect gain and tangential edits affect phase. Failing
-bands do not share one response. At band 6, radial and tangent gains are compressed to
-0.375 and 0.330, with a tangent-to-phase response of 0.302. Band 14 exhibits substantial
-cross terms, and band 15 has a tangent-to-phase response of -1.593. Random controls have
-absolute mean responses no larger than 0.089, and all deployment-path checks match
-exactly.
+**Figure 3: Geometry, readers, and local use.** (a) Held-out ring $R^2$ by band and layer.
+(b) p20 ring $R^2$ against natural NMSE; orange marks integer bands, blue fractional
+bands. (c) Reader NMSE against model in-band error; orange is the within-band reader,
+blue the pooled held-out-band reader. The dashed line is $y=x$.
 
-These results provide causal evidence that the final readout uses the ring-aligned
-directions. They do not identify a circuit, exclude band-specific lookup mappings, or
-demonstrate that a global rotation operation is implemented. Nor are they a repair: a
-local response measured at one band need not transfer to another, and target-band
-corrections cannot address out-of-band error by themselves.
+### 4.3 The head is locally responsive, but local sensitivity is not the differentiator
 
-Taken together, the three measurements dissociate geometry, information, and use. A
-distorted ring can coexist with decodable target information, and the readout can respond
-to ring-aligned directions without that response transferring uniformly across bands. The
-failure is therefore not an absence of geometry or information; it is a band-specific
-mapping from retained information to forecast.
+We perturb the final-block last token along radial and tangential directions of each
+band's fitted ring, with magnitudes $\epsilon\in\{0.01,0.05,0.1\}$ times the ring radius.
+Random in-plane, random full-state, and plane-normal directions are controls. Baseline and
+zero-hook forecasts match the deployed path exactly.
+
+At $\epsilon=0.05$, the 20 tested bands have median absolute radial gain 0.997 and
+median absolute tangent phase response 0.998. These responses are near unit even at
+failing bands. Their correlation with p20 ring $R^2$ is weak: $\rho=0.15$ for radial gain
+and $0.07$ for tangent phase.
+
+This is a negative localization result. A near-unit derivative means that the head can
+apply a ring-aligned direction that is supplied to it; it does not mean that the model
+produced the correct direction or that the baseline forecast is accurate. The head is
+therefore not locally blind, and local head sensitivity is not the variable that
+separates working from failing bands. These perturbations do not identify a circuit, a
+repair, or an upstream training cause.
+
+### 4.4 Synthesis: a band-local availability--utilization gap
+
+Taken together, the measurements rule out the simplest failure stories. The input is not
+the bottleneck: p0 rings are intact. Information is not absent: within-band phasor
+readers recover it. The head is not locally disconnected: ring-direction edits produce
+near-unit responses. Yet the information does not pool into a shared readout, and local
+head sensitivity does not track failure.
+
+The remaining description is a **band-local availability--utilization gap**. TimesFM 2.5
+has phase information at `p20` and a head that can act on ring-aligned directions, but it
+does not organize the information into a band-general readout. The failure is therefore
+not missing input, missing information, or a dead final readout. It is a band-specific
+interface between the retained representation and the forecast.
+
+This conclusion is scoped to TimesFM 2.5 and to natural continuation. We do not claim a
+universal TSFM mechanism, a circuit, or a repair.
 
 ## 5. Related Work
 
@@ -305,55 +309,65 @@ the task formalization rather than as an established causal account.
 Interpretability research has repeatedly distinguished information accessibility from
 causal use, including in time series models. Our contribution is not to introduce this
 distinction. It is to instantiate it within a task with exact sufficient statistics and
-to connect residual composition, phase geometry, multi-layer decoding, and local response
-on the same controlled grid. Ring geometry supplies an additional measurement beyond
+to connect residual composition, phase geometry, phasor readers, and local response
+on the same natural grid. Ring geometry supplies an additional measurement beyond
 probe accuracy, while interventions test a specific local response rather than claiming
 a complete mechanism.
 
 ## 6. Discussion and Conclusion
 
-We studied an elementary forecasting function class in which the target is an exact
-phase rotation. A strong time series foundation model succeeds across much of this class
-but fails at structured subsets of frequencies and advances. The failures are
-heterogeneous at the waveform level, and their internal signatures resist a single
-missing-information explanation. Distorted phase geometry coexists with decodable target
-information, while local causal responses remain band dependent.
+We studied an elementary forecasting function class in which the target is an exact phase
+rotation. TimesFM 2.5 succeeds across much of this class but fails at structured subsets
+of frequencies. The failure is not explained by missing input: tokenizer phase rings are
+near-exact at every natural band. It is also not explained by a dead final readout:
+ring-direction perturbations remain near unit even at failing bands. What distinguishes
+the failing bands is the band-local organization of the retained phase information: a
+within-band reader recovers the target phasor, but a reader pooled across held-out bands
+does not.
 
-We interpret these findings as **generalization with holes**. This description is more
-precise than a binary claim that a model has or has not learned sinusoidal forecasting.
-The model retains substantial task-relevant structure, but that structure does not
-compose into a uniformly correct forecasting function.
+We summarize this as a **band-local availability--utilization gap**. The model retains
+the information and a locally responsive head, but does not expose a band-general readout
+that the deployed forecast can use. This is a narrower and more testable statement than
+“the model does not represent phase,” and it avoids claiming a circuit or a repair.
 
 The absence of a repair delimits the result rather than completing a mechanism story.
 Our diagnostic chain nevertheless provides actionable measurements: performance maps
-instead of only averages, residual phenotypes instead of only MSE, and separate tests of
-geometry, information availability, and causal response. Each measurement is possible
-because the data-generating process is known.
+instead of only averages, a reader scored in the same NMSE units as the model, a held-out
+band test that distinguishes shared from band-local codes, and a local perturbation test
+that separates a missing head response from a failure to select or organize the available
+information.
 
-Controlled generative tasks should therefore complement, not replace, real-world
-benchmarks. Benchmarks measure practical performance across heterogeneous data;
-controlled tasks expose local generalization structure and support targeted negative
-controls. Combining the two may help identify which training distributions,
-architectures, or objectives produce robust function-class generalization rather than
-isolated successes.
+Controlled generative tasks should complement, not replace, real-world benchmarks.
+Benchmarks measure practical performance across heterogeneous data; controlled tasks
+expose local generalization structure and support targeted negative controls. Combining
+the two may help identify which training distributions, architectures, or objectives
+produce robust function-class generalization rather than isolated successes.
 
 ## Limitations
 
 This study evaluates a deliberately narrow function class and does not claim that
-pure-tone errors dominate real-world forecast quality. TimesFM 2.5 is the main internal
-case study. Chronos-Bolt and Timestral provide behavioral replication, but differences in
-deployment context preclude a controlled architecture comparison.
+pure-tone errors dominate real-world forecast quality. The internal geometry, reader, and
+intervention analyses use a single checkpoint, TimesFM 2.5. We do not establish that these
+results generalize to other TSFMs, architectures, or training recipes; the cross-model
+behavior in Table 1 is descriptive only. The controlled $\Delta$ grid is an
+out-of-distribution diagnostic, not the primary natural benchmark.
 
-Probe conclusions are restricted to the tested states, targets, model path, and splits.
-Leave-one-advance-out decoding measures dense local interpolation, not out-of-range
-extrapolation. Linear probes do not exhaust possible nonlinear codes, and successful
-decoding does not establish use. Interventions are local edits at the final block and do
-not identify upstream computation or training causes.
+Reader conclusions are restricted to the tested states, targets, model path, and splits.
+Within-band readers are trained per band and are upper bounds. The pooled reader is one
+linear, non-band-conditioned readout with contiguous held-out blocks; its failure rules
+out a simple shared linear phasor readout, not every nonlinear or band-conditioned code.
+A reader output contains only the target band, so we compare it with model in-band error,
+not total NMSE. Successful decoding does not establish model use.
 
-The residual taxonomy describes waveform errors rather than necessarily distinct
-computations. Current stimuli have fixed amplitude, so amplitude encoding and radial
-responses to input-power changes remain untested. A complete calibration experiment must
-also account for out-of-band error rather than evaluating only target-band gain and
+Interventions are local derivative measurements at the final block. Near-unit responses
+show that the head can act on an externally supplied ring direction; they do not show
+that the model produced the correct direction, identify upstream computation, or exclude
+band-specific lookup mappings. They are not a repair.
+
+The residual analysis in Appendix C describes waveform errors rather than necessarily
+distinct computations. Current stimuli have fixed amplitude, so amplitude encoding and
+radial responses to input-power changes remain untested. A complete calibration experiment
+must also account for out-of-band error rather than evaluating only target-band gain and
 phase.
 
 Finally, a three-seed toy transformer trained on bands `{4,8}` with broad random advances

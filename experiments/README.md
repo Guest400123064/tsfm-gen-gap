@@ -6,30 +6,24 @@ intervention, and appendix controls. Every group has a `README.md`, `Makefile`,
 
 | group | paper section | experiments |
 |---|---|---|
-| `0_failure/` | §1 Failure | pure-tone census; dense 141-band × 20-advance sweep |
-| `1_residual/` | §2 Residual structure | natural/advance decomposition; copy reference; descriptive joins |
-| `2_representation/` | §3 Geometry and capacity; §4 probing, intervention, calibration | ring geometry; capacity; linear/quadratic/layer decoding; eight-band intervention; bounded calibration |
+| `0_failure/` | §3 Behavior | three-model 60-band × 20-advance NMSE sweep |
+| `1_residual/` | Appendix C | exact full-waveform decomposition from stored forecasts |
+| `2_representation/` | §4 Geometry, information, use | ring geometry; within/pooled phasor readers; 20-band intervention |
 | `3_appendix/` | Appendix | spectral sanity; aliasing null; sparse-band toy reproduction |
 
-The directory numbers follow the paper order: failure → residual → geometry/probing. The
-**build order** is different because `1_residual` consumes frozen artifacts from the
-representation group:
+The build order is:
 
 ```text
-0_failure → 2_representation → 1_residual → 3_appendix
+0_failure → 1_residual; 2_representation and 3_appendix are independent
 ```
 
-`1_residual` reads `../0_failure/outputs/advance.json`,
-`../2_representation/outputs/capacity.json`, and
-`../2_representation/outputs/decoding.json`; a missing frozen artifact is a build error,
-not a fallback.
+`1_residual` reads `../0_failure/outputs/forecasts.npz` and `sweep.json`.
 
-All maintained artifacts are current. The decoding JSON includes intermediate layers
-`p5/p10/p15` and the integer nonnatural target summary; the intervention JSON is the
-canonical eight-band run; the appendix includes the three-seed toy reproduction. Claims
-remain bounded: layer decoding does not locate the rotation, the intervention is a local
-response and not a causal circuit, and the toy does not reproduce TimesFM's interleaved
-failures.
+The behavior, residual, geometry, and reader artifacts are current. The local
+intervention is a derivative response on the deployed natural path; it is not a circuit
+or a repair. The appendix includes the three-seed toy reproduction. Claims remain bounded:
+readers are trained diagnostics, and local head sensitivity does not establish where the
+rotation is computed.
 
 `_archive/` holds the pre-refactor numbered experiments, superseded groups, and the
 deferred readout/predictor/calibration analysis. It is local reference material and is not

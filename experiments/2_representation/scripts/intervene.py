@@ -19,6 +19,7 @@ CONTEXT = 512
 HORIZON = 32
 N_PHASE = 16
 NATIVE_HORIZON = 128
+BANDS = np.round(np.arange(0.25, 15.01, 0.25), 2)[::3]
 
 
 def response(
@@ -128,7 +129,7 @@ def main(argv=None) -> int:
         "--bands",
         type=float,
         nargs="+",
-        default=[4.0, 5.0, 5.3, 6.0, 7.0, 8.0, 8.9, 10.0],
+        default=BANDS.tolist(),
     )
     parser.add_argument("--n-phase", type=int, default=N_PHASE)
     parser.add_argument("--eps", type=float, nargs="+", default=[0.01, 0.05, 0.1])

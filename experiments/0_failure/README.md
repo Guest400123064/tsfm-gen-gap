@@ -25,9 +25,8 @@ Each `(b, Δ)` cell averages NMSE over phases:
 NMSE = mean((prediction - target)^2) / mean(target^2).
 ```
 
-The same cell also stores the copy-predictor NMSE, the mean complex phasor ratio, and
-the exact decomposition into $E_{\mathrm{out}}$, $E_{\mathrm{gain}}$,
-$E_{\mathrm{phase}}$, and $E_{\mathrm{aniso}}$.
+The same cell also stores the copy-predictor NMSE and the mean complex phasor ratio.
+The raw median forecasts and targets are saved to `outputs/forecasts.npz` for Group 1.
 Every model uses 512 context samples and a 32-step horizon, with batched inference.
 Timestral's longer native context is not used.
 
@@ -49,5 +48,5 @@ make checkpoints
 make
 ```
 
-Artifacts are `outputs/sweep.json`, `outputs/reference.json`, and the three PNGs under
-`figs/`.
+Artifacts are `outputs/sweep.json`, `outputs/forecasts.npz`, `outputs/reference.json`, and
+the three PNGs under `figs/`.

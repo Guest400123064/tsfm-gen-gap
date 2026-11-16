@@ -2,8 +2,11 @@
 
 ### What a controlled function class reveals about time series foundation models
 
-**Manuscript status.** This README is the canonical narrative and artifact map. The LaTeX
-source is `docs/paper/AnonymousSubmission2027.tex`; it is not part of this rewrite.
+**Status.** This top-level README is an earlier narrative and artifact map. It is
+superseded by [`docs/blog/README.md`](docs/blog/README.md) for the current four-page
+draft. Numerical claims below are retained for provenance only; the current behavior,
+residual, geometry, reader, and intervention artifacts are the ones listed in the
+experiment groups.
 
 ## Abstract
 
@@ -275,21 +278,19 @@ class and a connected diagnostic path from behavior to intervention.
 
 ## Artifacts and reproduction
 
-The directory numbers follow the narrative order, but residual analysis consumes frozen
-artifacts from the representation group. The build order is therefore different from the
-reading order.
+The build order is behavior → residual; the representation group is independent.
 
 | Narrative step | Experiment group | Main artifacts |
 |---|---|---|
-| Behavioral holes | `experiments/0_failure/` | `advance.json`, `census.json`, `advance_curves.png` |
-| Residual anatomy | `experiments/1_residual/` | `decomposition.json`, `associations.json`, residual figures |
-| Geometry, probes, intervention | `experiments/2_representation/` | `geometry.json`, `capacity.json`, `decoding.json`, `intervention.json` |
+| Behavioral holes | `experiments/0_failure/` | `sweep.json`, `forecasts.npz`, `reference.json` |
+| Residual anatomy | `experiments/1_residual/` | `decomposition.json` |
+| Geometry, information, use | `experiments/2_representation/` | `states.npz`, `geometry.json`, `readout.json`, `intervention.json` |
 | Toy and alternative explanations | `experiments/3_appendix/` | `toy.json`, `spectral.json`, `aliasing.json` |
 
 ```bash
 make -C experiments/0_failure
-make -C experiments/2_representation
 make -C experiments/1_residual
+make -C experiments/2_representation
 make -C experiments/3_appendix
 
 .venv/bin/python -m pytest -q

@@ -6,15 +6,15 @@ HF ?= $(ROOT)/.venv/bin/hf
 
 FIGS = figs/teaser.png figs/heatmap.png figs/appendix_heatmaps.png
 
-all: outputs/sweep.json outputs/reference.json $(FIGS)
+all: outputs/sweep.json outputs/forecasts.npz outputs/reference.json $(FIGS)
 
 checkpoints:
 	$(HF) download google/timesfm-2.5-200m-pytorch
 	$(HF) download amazon/chronos-bolt-base
 	$(HF) download mistralai/Timestral-209M
 
-outputs/sweep.json: scripts/sweep.py $(ROOT)/src/gap/backends.py $(ROOT)/src/gap/data.py $(ROOT)/src/gap/probe.py
-	$(PY) scripts/sweep.py --output $@
+outputs/sweep.json outputs/forecasts.npz &: scripts/sweep.py $(ROOT)/src/gap/backends.py $(ROOT)/src/gap/data.py $(ROOT)/src/gap/probe.py
+	$(PY) scripts/sweep.py --output outputs/sweep.json
 
 outputs/reference.json: scripts/reference.py scripts/sweep.py $(ROOT)/src/gap/data.py
 	$(PY) scripts/reference.py

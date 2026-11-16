@@ -1,3 +1,7 @@
+> **Note:** This is an earlier narrative. The current draft is
+> [`docs/blog/README.md`](blog/README.md); numerical claims below are superseded by the
+> artifacts under `experiments/`.
+
 # Related work and positioning
 
 **Paper**: *Time Series Foundation Models Generalize with Holes on Circle Rotations*

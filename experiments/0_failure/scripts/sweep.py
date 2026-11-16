@@ -25,36 +25,6 @@ HORIZON = 32
 MODELS = ("timesfm", "bolt", "timestral")
 
 
-def decompose(prediction: np.ndarray, target: np.ndarray, band: float) -> dict:
-    basis = probe.band_basis(HORIZON, band)
-    gram = basis.T @ basis
-    inverse = np.linalg.inv(gram)
-    coefficient = inverse @ basis.T @ target
-    fitted = inverse @ basis.T @ prediction
-    target_in = basis @ coefficient
-    pred_in = basis @ fitted
-    energy = float(np.mean(target**2))
-    z = coefficient[0] - 1j * coefficient[1]
-    z_hat = fitted[0] - 1j * fitted[1]
-    ratio = z_hat / z
-    gain = abs(ratio)
-    phase = float(np.angle(ratio))
-    e_in = float(np.mean((pred_in - target_in) ** 2) / energy)
-    e_out = float(np.mean((prediction - pred_in) ** 2) / energy)
-    e_gain = (gain - 1) ** 2
-    e_phase = 2 * gain * (1 - np.cos(phase))
-    return {
-        "e_total": float(np.mean((prediction - target) ** 2) / energy),
-        "e_in": e_in,
-        "e_out": e_out,
-        "e_gain": float(e_gain),
-        "e_phase": float(e_phase),
-        "e_aniso": float(e_in - e_gain - e_phase),
-        "z": z,
-        "z_hat": z_hat,
-    }
-
-
 def score(
     prediction: np.ndarray,
     target: np.ndarray,
@@ -74,8 +44,9 @@ def score(
             copy_error = np.mean((copy - truth) ** 2, axis=-1) / np.mean(
                 truth**2, axis=-1
             )
-            parts = [decompose(pred[k], truth[k], band) for k in range(len(PHASES))]
-            ratio = np.asarray([part["z_hat"] / part["z"] for part in parts])
+            ratio = np.asarray(
+                [probe.khat(pred[k], truth[k], band) for k in range(len(PHASES))]
+            )
             cells.append(
                 {
                     "b": float(band),
@@ -83,11 +54,6 @@ def score(
                     "mse_mean": float(error.mean()),
                     "mse_sd": float(error.std()),
                     "copy_mse_mean": float(copy_error.mean()),
-                    "e_in_mean": float(np.mean([part["e_in"] for part in parts])),
-                    "e_out_mean": float(np.mean([part["e_out"] for part in parts])),
-                    "e_gain_mean": float(np.mean([part["e_gain"] for part in parts])),
-                    "e_phase_mean": float(np.mean([part["e_phase"] for part in parts])),
-                    "e_aniso_mean": float(np.mean([part["e_aniso"] for part in parts])),
                     "khat_real": float(ratio.real.mean()),
                     "khat_imag": float(ratio.imag.mean()),
                     "phase_error_mean": float(np.abs(np.angle(ratio)).mean()),
@@ -141,6 +107,7 @@ def main(argv=None) -> int:
         },
         "models": {},
     }
+    predictions = {}
     for name in args.models.split(","):
         print(f"{name}: {len(x)} contexts", flush=True)
         started = time.time()
@@ -148,6 +115,7 @@ def main(argv=None) -> int:
         prediction = backends.forecast(
             name, model, x, batch=args.batch, horizon=HORIZON
         )
+        predictions[name] = prediction
         cells = score(prediction, y, x)
         output["models"][name] = {
             "id": backends.MODEL_IDS[name],
@@ -161,12 +129,15 @@ def main(argv=None) -> int:
             f"({time.time() - started:.1f}s)",
             flush=True,
         )
-        del model, prediction
+        del model
         gc.collect()
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(output, indent=2) + "\n")
+    forecasts = args.output.with_name("forecasts.npz")
+    np.savez_compressed(forecasts, target=y, bands=BANDS, deltas=DELTAS, **predictions)
     print(f"wrote {args.output}")
+    print(f"wrote {forecasts}")
     return 0
 
 
