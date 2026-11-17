@@ -7,7 +7,7 @@ intervention, and appendix controls. Every group has a `README.md`, `Makefile`,
 | group | paper section | experiments |
 |---|---|---|
 | `0_failure/` | §3 Behavior | three-model 60-band × 20-advance NMSE sweep |
-| `1_residual/` | Appendix C | exact full-waveform decomposition from stored forecasts |
+| `1_residual/` | Appendix C | exact decomposition and per-band complex κ calibration from stored forecasts |
 | `2_representation/` | §4 Geometry, information, use | ring geometry; within/pooled phasor readers; 20-band intervention; ring reprojection |
 | `3_appendix/` | Appendix | spectral sanity; aliasing null; sparse-band toy reproduction |
 

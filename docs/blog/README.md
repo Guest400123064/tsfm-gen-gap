@@ -1,4 +1,4 @@
-# Time Series Foundation Models Struggle on Circle Maps
+# Time Series Foundation Models Struggle on Circle Rotations
 
 ## Abstract
 
@@ -9,14 +9,14 @@ rotation of the previous patch. Using TimesFM 2.5 as the main case study and
 Chronos-Bolt and Timestral as behavioral replications, we find broad but incomplete
 generalization: successful and failing frequencies are interleaved. Internal analysis of
 TimesFM 2.5 shows that the input is not the bottleneck: tokenizer phase rings are
-near-exact at every natural band. By the final block, ring quality is polarized, and p20
-ring quality is strongly associated with forecast error. A coarse phasor reader trained on
-other bands still beats the model's in-band error at every failing band, while the model
-is more precise at working bands. Local ring-direction perturbations remain near unit on
-most tested bands, and removing the off-ring component improves every failing band but
-only modestly. We describe this as a band-local representation gap upstream of an intact
-local head, not a missing code or a disconnected readout. We do not identify a repair or a
-circuit; controlled generative tasks expose structure that aggregate scores conceal.
+near-exact at every natural band. By the final block, ring quality is polarized, but off-ring filtering changes mean NMSE
+by only 0.005 and a random same-norm edit changes it by 0.045: the ring distortion is
+mostly a symptom in directions the head ignores. A coarse phasor reader trained on other
+bands still beats the model's in-band error at every failing band, while the model is more
+precise at working bands. At most failing bands the forecast tracks phase but applies a
+wrong band-level complex gain: one factor per band removes 79--97% of held-out in-band
+error at six bands, one band is partial, and four collapse. No shared correction exists.
+We do not identify a repair, a circuit, or the layer where the miscalibration enters.
 
 ## 1. Introduction
 
@@ -36,13 +36,13 @@ polarized: near-exact on working bands and severely distorted on failing bands, 
 strongly associated with NMSE. Third, a phasor reader recovers the target phase within
 each band; a coarse reader trained across other bands still beats the model's in-band
 error at every failing band, but not at working bands where the model is more precise.
-Fourth, local ring-direction edits are near unit on most tested bands, and removing the
-`p20` off-ring component improves every failing band without repairing it.
+Fourth, at most failing bands one complex band-level factor removes 79--97% of held-out
+in-band error, while four bands collapse; no shared correction exists.
 
 The resulting picture is narrower than either “the model generalizes” or “the model lacks
-the information.” The failure is a band-local representation gap upstream of a locally
-responsive head. We do not identify the layer where the distortion enters, propose a
-repair, or claim a universal TSFM mechanism. Controlled phase advances are used as an
+the information.” The failure is a band-level state-to-forecast miscalibration: phase is
+tracked, but the band-level gain and offset are wrong, and four bands collapse. We do not
+identify the layer where it enters, propose a repair, or claim a universal TSFM mechanism. Controlled phase advances are used as an
 out-of-distribution diagnostic, not as a second natural benchmark; internal results are
 scoped to one checkpoint. The contribution is a diagnostic chain that connects behavior,
 geometry, recoverable information, and local use on the same exact task.
@@ -119,7 +119,7 @@ failures, gain dominates at 7 bands and phase at 4, and out-of-band error never 
 We now restrict the internal analysis to TimesFM 2.5 and ask whether the model fails to
 represent band and phase, or represents them and fails to forecast from them.
 
-### 4.1 The input survives; the p20 format does not
+### 4.1 The input ring is intact
 
 A pure tone has an exact two-dimensional phase representation. At each natural band, we fit
 
@@ -132,87 +132,92 @@ on the eight even phases and evaluate on the eight odd phases. At `p0`, held-out
 error on 60/60 bands. The input path is therefore not the bottleneck for this task.
 
 At `p20`, ring $R^2$ ranges from 0.384 to 0.999. Average quality declines with depth, but
-the trend is not monotone: the p20 median (0.975) is slightly above p15 (0.964), and p20
-is better than p15 on 37/60 bands. The useful description is polarization: p20 is
-near-exact on working bands and severely distorted on failing bands. Across the 60 natural
-bands, p20 ring $R^2$ and NMSE have Spearman correlation
+the trend is not monotone: the p20 median (0.975) is slightly above p15 (0.964), and p20 is
+better than p15 on 37/60 bands. The useful description is polarization: p20 is near-exact
+on working bands and severely distorted on failing bands. Across the 60 natural bands,
+p20 ring $R^2$ and NMSE have Spearman correlation
 
 $$
 \rho=-0.820,\qquad 95\%\ \text{block-bootstrap CI }[-0.891,-0.660].
 $$
 
-This is a descriptive association. It locates the degradation downstream of `p0`, not at
-the tokenizer or input normalization.
+This is a descriptive association, not a causal claim.
 
-![Figure 2](../../experiments/2_representation/figs/figure3.png)
+### 4.2 Ring distortion is mostly a symptom
 
-**Figure 2: Geometry, readers, and failure.** (a) Held-out ring $R^2$ by band and layer.
-(b) p20 ring $R^2$ against natural NMSE; orange is integer, blue fractional. (c) Reader
-NMSE against model in-band error; within-band ring, PCA2, and PCA4 are orange/light
-orange/green; pooled held-out-band reader is blue. The dashed line is $y=x$.
+The ring correlation does not mean the distortion is what the head consumes. We test the
+off-ring component directly: fit `c+a cos φ+b sin φ` on all 16 phases, replace each p20
+state by its fitted value at its own phase, and rerun the deployed head. Natural mean NMSE
+moves from 0.284 to 0.279; the largest failing-band improvement is only 0.024. A random
+removal with the same per-state norm moves mean NMSE to 0.329, roughly nine times the mean
+change in the opposite direction. The median removed component is 0.144 of the ring radius.
 
-### 4.2 A coarse shared code beats the model where it fails
+The head therefore responds to state edits of this size, but the off-ring distortion lies
+mostly in directions it barely reads. Ring $R^2$ tracks failure as a symptom; removing the
+distortion does not repair the forecast. The remaining error is on the ring, not off it
+(Appendix E).
 
-Ring quality does not exhaust the information in a state. At `p20`, readers are trained on
-even phases and tested on odd phases. The reader predicts the target phasor $\hat z$, and
-we synthesize
+### 4.3 The information is present, but the shared code is coarse
+
+At `p20`, readers are trained on even phases and tested on odd phases. The reader predicts
+the target phasor $\hat z$, and we synthesize
 
 $$
 \hat y(\tau)=\Re\left[\hat z\,e^{i2\pi b\tau/32}\right].
 $$
 
-The synthesized probe has zero out-of-band energy by construction, while model NMSE
-includes out-of-band leakage. We therefore compare reader NMSE with model in-band error
-`E_in`, not total NMSE.
-
-The best of ring/PCA2/PCA4 beats `E_in` on 60/60 bands, but the individual readers do not:
-ring and PCA2 each fail at b=1 (59/60), where PCA4 wins by a negligible margin under
-matched phases. These readers are upper bounds because each is trained per band.
+A probe synthesized in the target band has zero out-of-band error by construction, while
+model NMSE includes out-of-band leakage; we therefore compare reader NMSE with model
+in-band error `E_in`. The best of ring/PCA2/PCA4 beats `E_in` on 60/60 bands. The
+individual readers do not: ring and PCA2 each fail at b=1 (59/60), where PCA4 wins by a
+negligible margin under matched phases. These are upper bounds because each reader is
+trained per band.
 
 To test sharing, one ridge reader is pooled across bands and tested on contiguous blocks
-of 10 held-out bands. It beats the model's `E_in` on 17/60 bands overall, but that
-aggregate mixes regimes. On the 11 failing natural bands it wins 11/11 (median NMSE 0.330
-vs model `E_in` 0.849; shuffle control 1.012). On the 24 working bands (model NMSE < 0.05)
-it wins 0/24 (0.576 vs 0.013): the model is far more precise where it succeeds. A coarse
-shared linear phase code therefore exists, but it is not precise enough to replace the
-model on working bands. This is Branch A; the 17/60 aggregate is not evidence against
-sharing. The reader still uses the known band `b` for synthesis, so it tests a shared
-phase/amplitude code, not a band-free decoder.
+of 10 held-out bands. Overall it beats the model on 17/60 bands, but that aggregate mixes
+regimes. On the 11 failing natural bands it wins 11/11 (median NMSE 0.330 vs model `E_in`
+0.849; shuffle control 1.012). On the 24 working bands (model NMSE < 0.05) it wins 0/24
+(0.576 vs 0.013). A coarse shared linear phase code therefore exists; the model is simply
+more precise where it succeeds. The reader uses the known band `b` for synthesis, so this
+is a shared phase/amplitude code, not a band-free decoder (Figure 2c).
 
-### 4.3 The head is locally intact; the distortion is upstream
+### 4.4 Most failures are a band-level complex miscalibration
 
-We perturb the final-block last token along radial and tangential directions of each
-band's fitted ring, at magnitudes $\epsilon\in\{0.01,0.05,0.1\}$ times the ring radius.
-Random in-plane, full-state, and plane-normal directions are controls; baseline and
-zero-hook paths match exactly.
+The missing measurement is the state-to-forecast map itself. For each failing natural band,
+we project forecast and target onto the target band, fit one complex ratio on the eight
+even phases,
 
-At $\epsilon=0.05$, the 20 tested bands have median absolute radial gain 1.005 and median
-absolute tangent phase response 1.003. Nineteen of 20 bands are near unit; b15 is the
-exception, with tangent-phase response -0.690. The association with p20 ring $R^2$ is not
-positive ($\rho=-0.60$ for radial gain and $-0.40$ for tangent phase), but it is driven by
-b15 and is underpowered at n=20. A near-unit derivative means the head can apply a
-ring-aligned direction supplied to it; it does not mean the model produced the correct
-direction or that the baseline forecast is accurate.
+$$
+\kappa=\frac{\sum_{\text{even}} z^*\hat z}{\sum_{\text{even}}|z|^2},
+$$
 
-A direct test of the format is more informative. We fit the harmonic ring on all 16 phases,
-replace each `p20` state by its fitted value at its own phase, and rerun the head. Natural
-mean NMSE drops from 0.284 to 0.279; all 60 bands and all 11 failing bands improve, while a
-random removal of the same norm worsens to 0.329. The median removed component is 0.144 of
-the ring radius. Off-ring distortion is therefore a real but partial contributor: after
-filtering, the failures remain. The remaining error is consistent with an on-ring
-gain/phase error (Appendix E).
+and apply $\hat z/\kappa$ to the odd phases. A constant $\kappa$ is a band-level gain and
+phase offset; if it explains the held-out in-band error, the model tracks phase but is
+miscalibrated.
 
-### 4.4 Synthesis: a band-local representation gap
+Six of the eleven failing bands are of this form: one $\kappa$ removes 79--97% of the
+held-out in-band error (median 90%). Their gains span 0.08--0.62 and their phase offsets
+span $-66^\circ$ to $143^\circ$, with phase spread across even phases at most about $10^\circ$.
+One band (b11) is partial (75% reduction, $18^\circ$ spread). Four bands (b6, b13.5, b14,
+b15) collapse: gains are at most 0.29 and phase spread reaches 25--64$^\circ$; a single
+complex factor does not recover them. The full table is in Appendix C.2.
 
-The evidence rules out the simplest failure stories. The input is intact; a coarse shared
-phasor code is recoverable; the head is locally responsive; and off-ring filtering helps
-every failing band. What remains is a band-local representation gap upstream of the head:
-the p20 phase format is distorted, and the head transmits that distortion. Filtering the
-off-ring component improves the forecast without repairing it, while the remaining error
-stays on the ring.
+This explains the earlier signatures. A constant $\kappa$ is consistent with near-unit
+local intervention responses (19/20 bands; b15 is the outlier), because a small edit still
+moves gain and phase at unit rate. It is also consistent with the residual mix in Appendix
+C: gain and phase are the magnitude and angle of the same per-band factor. The factors are
+not shared: their gains and offsets vary by band, so no single correction works across
+bands.
 
-We do not identify the layer where the distortion enters, measure model use directly, or
-claim a circuit or a repair. The claim is scoped to TimesFM 2.5 and natural continuation.
+The κ test uses true band and phase labels and corrects only the in-band component; it is a
+diagnostic, not a repair. It also cannot distinguish a distorted ring placement from a
+wrong head mapping, so we describe the result as a property of the band-level
+state-to-forecast map, not as a layer localization.
+
+**Summary.** At most failing bands, TimesFM tracks phase but applies the wrong band-level
+complex gain. Six bands are calibration failures, one is partial, and four collapse. No
+shared correction exists across bands. Ring distortion is mostly a symptom in directions
+the head barely reads, not the missing piece.
 
 ## 5. Related Work
 
@@ -235,15 +240,16 @@ We studied a minimal rotation family on which TimesFM 2.5 succeeds across much o
 class but fails at structured bands. The failure is not missing input or missing
 information: p0 rings and a p0 reader are intact, and a coarse shared reader beats the
 model at every failing band. It is also not a locally disconnected head: ring-direction
-edits are near unit at 19/20 bands. The distinguishing signal is a distorted p20 phase
-format, which the head transmits; off-ring filtering improves every failing band but does
-not repair the forecast.
+edits are near unit at 19/20 bands. The distinguishing signal is a band-level complex miscalibration: at six failing bands
+one gain/phase factor removes 79--97% of held-out in-band error, while four bands collapse.
+Ring distortion tracks failure but is mostly in directions the head ignores.
 
-We describe this as a band-local representation gap upstream of an intact local head. It
-is compatible with the residual structure in Appendix C, where gain or phase error
-dominates every natural failure. It does not identify a layer, a circuit, or a repair.
-Controlled tasks such as this complement real-world benchmarks by exposing local
-generalization structure and supporting targeted negative controls.
+We describe this as a band-level state-to-forecast miscalibration. It is compatible with
+the residual structure in Appendix C, where gain or phase error dominates every natural
+failure, and with the mix of constant gain and collapsed phase across bands. It does not
+identify a layer, a circuit, or a repair. Controlled tasks such as this complement
+real-world benchmarks by exposing local generalization structure and supporting targeted
+negative controls.
 
 ## Limitations
 
@@ -259,9 +265,11 @@ band `b` for synthesis, and successful decoding does not establish model use.
 
 Interventions are local derivatives at the final block. Most responses are near unit, but
 b15 is a counterexample; the intervention does not identify upstream computation or
-exclude band-specific lookup mappings. Off-ring filtering is a diagnostic edit with a
-small effect, not a repair. Current stimuli have fixed amplitude, so amplitude encoding
-and radial responses to input-power changes remain untested.
+exclude band-specific lookup mappings. The κ diagnostic uses true band and phase labels,
+corrects only the in-band component, and cannot separate ring placement from the head's
+mapping. Off-ring filtering is a diagnostic edit with a small effect, not a repair.
+Current stimuli have fixed amplitude, so amplitude encoding and radial responses to
+input-power changes remain untested.
 
 Finally, a three-seed toy transformer trained on bands `{4,8}` learns controlled rotations
 at its training bands but does not transfer forecasts or target decoding to held-out
@@ -410,9 +418,36 @@ holds exactly for every cell.
 
 We apply the decomposition to high-error cells, using $\mathrm{NMSE}>0.5$ only as a
 descriptive cut. Among the 11 natural failures, gain dominates at 7 bands and phase at 4;
-out-of-band error never dominates. The components vary across bands, and no single
-output-space correction explains all high-error cells. These checks are descriptive and
-are not used to fit a correction.
+out-of-band error never dominates. The components vary across bands, but they are the magnitude and angle of a per-band
+complex factor (Appendix C.2). There is no shared correction; one factor per band explains
+most in-band error at six bands. These checks are descriptive and are not used to fit a
+correction.
+
+### C.2 Per-band complex miscalibration
+
+For each failing natural band, project forecast and target onto the target band, fit one
+complex ratio `κ` on the even phases, apply `ẑ/κ` on the odd phases, and measure the
+remaining in-band error. The fit uses true band and phase labels; it is a diagnostic, not a
+repair. `E_in` is measured on the odd phases; `E_out` is unchanged.
+
+| b | NMSE | E_out | E_in | E_in after κ | reduction | \|κ\| | arg κ | phase spread | class |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| 5 | 2.07 | 0.35 | 1.72 | 0.05 | 97% | 0.36 | 143° | 4° | calibration |
+| 6 | 1.10 | 0.14 | 0.96 | 2.53 | -162% | 0.05 | 61° | 55° | collapse |
+| 7 | 0.67 | 0.11 | 0.57 | 0.05 | 90% | 0.34 | 36° | 10° | calibration |
+| 9 | 0.51 | 0.13 | 0.38 | 0.08 | 79% | 0.62 | 33° | 7° | calibration |
+| 9.75 | 0.60 | 0.08 | 0.50 | 0.06 | 89% | 0.45 | -40° | 8° | calibration |
+| 10 | 0.88 | 0.04 | 0.85 | 0.03 | 96% | 0.08 | 6° | 6° | calibration |
+| 11 | 0.92 | 0.07 | 0.85 | 0.22 | 75% | 0.12 | -44° | 18° | partial |
+| 13 | 0.98 | 0.11 | 0.88 | 0.06 | 93% | 0.45 | -66° | 6° | calibration |
+| 13.5 | 1.29 | 0.10 | 1.18 | 0.49 | 58% | 0.29 | 99° | 25° | collapse |
+| 14 | 1.00 | 0.20 | 0.81 | 0.59 | 28% | 0.18 | -46° | 26° | collapse |
+| 15 | 1.51 | 0.56 | 0.95 | 1.25 | -31% | 0.06 | 62° | 64° | collapse |
+
+Six bands are calibration failures: phase is tracked, but a single complex gain/offset is
+wrong; one factor removes 79--97% of held-out in-band error (median 90%). b11 is partial.
+Four bands collapse: gains are at most 0.29 and phase spread reaches 25--64°, so a single
+factor does not recover them. The factors are not shared across bands.
 
 ## Appendix D: Reader and intervention details
 
@@ -451,9 +486,9 @@ Natural mean NMSE drops from 0.284 to 0.279. All 60 bands improve, including all
 bands; the largest improvement is 0.024. A random removal with the same per-state norm
 worsens mean NMSE to 0.329. The median removed component is 0.144 of the ring radius.
 
-The effect is real but small: off-ring distortion contributes to failure, but filtering
-does not repair it. The remaining error is consistent with an on-ring gain/phase error.
-This is a diagnostic edit, not a repair.
+The effect is real but small: off-ring distortion sits mostly in directions the head
+barely reads, and filtering does not repair the forecast. Ring R² is a symptom of the
+band-level miscalibration, not its main cause. This is a diagnostic edit, not a repair.
 
 ![Figure E1](../../experiments/2_representation/figs/reprojection.png)
 

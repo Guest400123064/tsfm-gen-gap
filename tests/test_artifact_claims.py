@@ -100,3 +100,20 @@ def test_reprojection_is_not_a_repair():
     assert summary["failing_bands_improved"] == 11
     assert summary["failing_bands"] == 11
     assert summary["median_delta_norm_over_radius"] == pytest.approx(0.14407, abs=1e-4)
+
+
+def test_kappa_calibration_and_collapse_counts():
+    kappa = read("experiments/1_residual/outputs/kappa.json")
+    summary = kappa["summary"]
+    assert summary["failing_n"] == 11
+    assert summary["calibration_n"] == 6
+    assert summary["partial_n"] == 1
+    assert summary["collapse_n"] == 4
+    rows = {row["b"]: row for row in kappa["failing"]}
+    assert rows[5.0]["e_in_after"] == pytest.approx(0.054, abs=2e-3)
+    assert rows[5.0]["abs_kappa"] == pytest.approx(0.359, abs=2e-3)
+    assert rows[10.0]["e_in_after"] == pytest.approx(0.033, abs=2e-3)
+    assert rows[15.0]["e_in_after"] == pytest.approx(1.247, abs=2e-2)
+    assert rows[15.0]["classification"] == "collapse"
+    assert rows[6.0]["classification"] == "collapse"
+    assert rows[11.0]["classification"] == "partial"

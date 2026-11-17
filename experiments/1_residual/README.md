@@ -3,8 +3,8 @@
 ## TLDR
 
 This group decomposes the stored 60-band behavior forecasts into out-of-band, gain,
-phase, and anisotropic components. It reruns no model; it reads the forecasts produced by
-`0_failure` and applies the exact harmonic projection from Appendix C of the draft.
+phase, and anisotropic components, and tests one complex per-band calibration factor
+$\kappa$. It reruns no model; it reads the forecasts produced by `0_failure`.
 
 ## What it does
 
@@ -21,8 +21,11 @@ non-orthogonality of the 32-sample harmonic basis at fractional bands. It is not
 energy.
 
 The output schema is `models.<name>.cells`, with one cell per `(b, Δ)`. Every cell
-contains the four component means, `E_total`, the natural/copy flags, and the design
-grid.
+contains the four component means, `E_total`, and the natural/copy flags.
+
+`scripts/kappa.py` fits one complex factor on the even phases of each failing natural
+band, applies it to the odd phases, and classifies the result as calibration, partial, or
+collapse. It uses true band and phase labels and is diagnostic, not a repair.
 
 ## How to run
 
@@ -30,7 +33,14 @@ grid.
 make
 ```
 
-Artifacts: `outputs/decomposition.json`.
+Artifacts: `outputs/decomposition.json`, `outputs/kappa.json`.
+
+## Results
+
+Six of the eleven failing natural bands are calibration errors: one complex κ fitted on
+even phases removes 79–97% of held-out in-band error (median 90%). b11 is partial; b6,
+b13.5, b14, and b15 collapse. No shared κ exists across bands. The diagnostic uses true
+band and phase labels and is not a repair.
 
 The old natural/advance residual plots, associations, capacity/decoding joins, and
 `plot.py` were removed when the behavior grid changed. Geometry, probing, and

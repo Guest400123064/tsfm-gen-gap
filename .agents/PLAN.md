@@ -4,11 +4,11 @@
 
 - `0_failure/` is current: 60 bands, 20 advances, 16 phases, three models, NMSE, raw
   forecasts, task-aware reference, Figure 1/2, Table 1.
-- `1_residual/` is current: exact decomposition from stored forecasts.
-- `2_representation/` E0–E6 are now complete: states, even/odd ring geometry,
-  within/pooled readers, 20-band intervention, and nearest-landmark-ring reprojection.
-  The direct-32 reader was skipped. Old capacity/decoding/calibration scripts and
-  outputs are deleted.
+- `1_residual/` is current: exact decomposition and per-band complex κ calibration from
+  stored forecasts.
+- `2_representation/` E0–E6 are complete: states, even/odd ring geometry, within/pooled
+  readers, 20-band intervention, and Fourier off-ring filtering. The direct-32 reader was
+  skipped. Old capacity/decoding/calibration scripts and outputs are deleted.
 - `docs/blog/README.md` §4, abstract, introduction, §3 framing, Table 1, Figure 2,
   discussion, and limitations are refreshed. The root README and `docs/README.md` carry
   superseded banners. The archived `docs/paper/` is not part of this refresh.
@@ -23,11 +23,11 @@ stays in Table 1 as descriptive replication and in Limitations.
 
 Core claim:
 
-> For TimesFM 2.5, pure-tone failures are a band-local representation gap: the p20 phase
-> format is distorted at failing bands and the local head transmits that distortion. A
-> coarse shared phasor code is recoverable across held-out bands and beats the model at
-> every failing band; the head is locally responsive and off-ring filtering improves every
-> failing band without repairing it.
+> For TimesFM 2.5, most failing bands track phase but apply a wrong band-level complex
+> gain: one κ per band removes most held-out in-band error at six bands, one is partial,
+> and four collapse. A coarse shared phasor code is recoverable across held-out bands and
+> beats the model at every failing band. Ring distortion is mostly a symptom in directions
+> the head ignores; no shared correction exists.
 
 Do not claim:
 
@@ -41,28 +41,27 @@ Do not claim:
 Each subsection makes one claim.
 
 ```text
-4.1 C1. The input is not the bottleneck.
-    p0 phase rings are near-exact at every natural band, including failing bands.
+4.1 C1. The input ring is intact.
+    p0 phase rings are near-exact at every natural band; a p0 reader also beats model E_in.
     Rules out tokenizer/normalization loss at the input representation.
 
-4.2 C2. The format degrades with depth and is associated with failure.
-    Ring R² drops from p0 to p20 mainly at failing bands; p20 ring R² is associated
-    with natural NMSE. This is descriptive, not causal localization.
+4.2 C2. Ring distortion is mostly a symptom.
+    p20 ring R² is associated with NMSE, but removing the off-ring component changes mean
+    NMSE by only 0.005, while a random same-norm edit changes it by 0.045. The distortion
+    sits mostly in low-sensitivity directions; ring R² is symptomatic.
 
-4.3 C3. The information outlives the format.
-    Where the ring is distorted, flexible readers recover the target phasor.
-    Convert the predicted phasor to a 32-step waveform and score the same NMSE as the
-    model. A pooled held-out-band reader tests whether the code is shared or band-local.
+4.3 C3. Information is present, but the shared code is coarse.
+    Within-band readers recover the target phasor. One pooled held-out-band reader beats
+    the model at all 11 failing bands, but not at working bands where the model is precise.
 
-4.4 C4. The head is locally responsive; the distortion is upstream.
-    Ring-direction edits produce near-unit responses at 19/20 bands; b15 is the exception.
-    A harmonic off-ring filter improves every failing band, but only modestly. The evidence
-    points to a band-local p20 format distortion transmitted by an intact local head.
+4.4 C4. Most failures are a per-band complex miscalibration.
+    One κ per band removes 79–97% of held-out in-band error at six bands; b11 is partial;
+    b6/b13.5/b14/b15 collapse. No shared κ exists. Intervention responses are near unit at
+    19/20 bands, consistent with a constant gain; they do not localize the layer.
 
 4.5 Synthesis.
-    The information is present and a coarse shared reader recovers it; the head is locally
-    responsive. Removing the off-ring component helps every failing band but does not
-    repair it. The evidence points to a band-local representation gap upstream of the head.
+    The failure is a band-level state-to-forecast miscalibration, not missing input,
+    missing information, or a locally disconnected head. Ring distortion is a symptom.
 ```
 
 Caveat for C3: natural integer targets are copy. “Target decodable” means the phase
@@ -70,7 +69,7 @@ needed for the next target is recoverable; it does not mean the model computed r
 
 ## Experiments
 
-Run order: **E0 → E1/E2 → E4 → E3 → E5**. E6 is optional appendix.
+Run order: **E0 → E1/E2 → E4 → E3 → E5 → E6 → E7**.
 
 ### E0 — natural-state cache (all claims)
 
@@ -148,13 +147,21 @@ context 512, horizon 32. Cache last-token `p0/p5/p10/p15/p20` states to
   is -0.690. Correlations with ring R² are -0.60 and -0.40 and are underpowered.
   Report this as a negative localization result.
 
-### E6 — ring re-projection (completed)
+### E6 — off-ring filtering (completed)
 
-- Replace p20 with the nearest point on the landmark-fitted ring and rerun the head.
-- Observed: off-ring filter gives natural mean NMSE 0.284 → 0.279; 60/60 bands improve,
-  including 11/11 failing; random same-norm control 0.329. The effect is real but small;
-  filtering is not a repair. Error remaining on the ring is consistent with gain/phase.
-- Appendix D.
+- Fit the ring on all 16 phases, replace each p20 state by its fitted value at its phase,
+  and rerun the head; compare with a random same-norm edit.
+- Observed: mean NMSE 0.284 → 0.279; all 60 bands improve, including 11/11 failing; random
+  control 0.329. The effect is small; ring distortion is mostly in ignored directions.
+- Appendix E.
+
+### E7 — per-band κ calibration (completed, `1_residual`)
+
+- For each failing natural band, fit one complex κ on even phases and apply it to odd
+  phases; compare in-band error before/after.
+- Observed: six calibration bands (79–97% reduction, median 90%), one partial (b11), four
+  collapse (b6, b13.5, b14, b15). No shared κ.
+- Uses true band/phase labels; in-band only; not a repair or layer localization.
 
 ## Analysis rules
 
@@ -180,7 +187,7 @@ context 512, horizon 32. Cache last-token `p0/p5/p10/p15/p20` states to
   main text and go to the appendix, alongside controlled-Δ behavior.
 - The main §4 evidence uses natural continuation only.
 
-## Figure 3
+## Figure 2
 
 One multi-panel figure:
 
@@ -192,11 +199,11 @@ One multi-panel figure:
 
 ## Text and 4-page budget
 
-- §4.1 + §4.2: one subsection and Figure 3(a,b).
-- §4.3: one subsection and Figure 3(c) plus a small table.
-- §4.4: one subsection, inline intervention numbers.
+- §4.1 + §4.2: one subsection and Figure 2(a,b).
+- §4.3: one subsection and Figure 2(c) plus a small table.
+- §4.4: one subsection, κ summary and Appendix C.2 table reference.
 - §4.5: one short synthesis paragraph.
-- E6, full cross-band tables, advance probes, and residual details: appendix.
+- E6, full κ table, cross-band tables, advance probes, and residual details: appendix.
 - Keep §3 behavior and Table 1. Do not add a Timestral paragraph in §4.
 
 Limitations must state:
@@ -230,7 +237,7 @@ Do this only after E0–E5 and the §4 rewrite are complete.
       natural continuation remains the primary behavior slice.
 - [x] Relabel Table 1 controlled rows as diagnostics; do not compare them as equivalent
       benchmarks.
-- [x] Either move Figure 2 (`b × Δ` heatmap) to the appendix or add a caption that makes
+- [x] Either move Figure B1 (`b × Δ` heatmap) to the appendix or add a caption that makes
       its controlled/OOD status unmistakable.
 - [x] Remove any main-text claim that rests only on controlled-Δ performance.
 - [x] Recheck that the final core claim depends only on natural continuation, p0/p20
@@ -260,7 +267,8 @@ Mark old values as superseded; do not mix them with the new flow:
       NMSE.
 - [x] E4 pooled phasor reader uses contiguous held-out bands and reports Branch A/B/C.
 - [x] E5 runs about 20 bands with controls and exact baseline checks.
-- [x] Figure 3 inspected after rendering.
+- [x] E7 κ artifact, Makefile target, and test exist.
+- [x] Figure 2 inspected after rendering.
 - [x] §4 rewritten in one section with C1–C4 and no Timestral/Chronos internal claims.
 - [x] Limitations contain the single-checkpoint sentence.
 - [x] Old numbers marked superseded or removed.
