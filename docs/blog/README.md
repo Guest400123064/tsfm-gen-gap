@@ -2,21 +2,17 @@
 
 ## Abstract
 
-Time series foundation models achieve strong aggregate performance, but aggregate
-evaluation can conceal structured failures on elementary function classes. We study
-pure-tone continuation, a noiseless task in which each target patch is an exact phase
-rotation of the previous patch. Using TimesFM 2.5 as the main case study and
-Chronos-Bolt and Timestral as behavioral replications, we find broad but incomplete
-generalization: successful and failing frequencies are interleaved. Internal analysis of
-TimesFM 2.5 shows that the input is not the bottleneck: tokenizer phase rings are
-near-exact at every natural band. By the final block, ring quality is polarized, but off-ring filtering changes mean NMSE
-by only 0.005 and a random same-norm edit changes it by 0.045: the ring distortion is
-mostly a symptom in directions the head ignores. A coarse phasor reader trained on other
-bands still beats the model's in-band error at every failing band, while the model is more
-precise at working bands. At most failing bands the forecast tracks phase but applies a
-wrong band-level complex gain: one factor per band removes 79--97% of held-out in-band
-error at six bands, one band is partial, and four collapse. No shared correction exists.
-We do not identify a repair, a circuit, or the layer where the miscalibration enters.
+Time series foundation models can score well in aggregate while failing on elementary
+function classes. We study noiseless pure-tone continuation, where each target patch is an
+exact phase rotation. TimesFM 2.5 generalizes unevenly across frequency: successes and
+failures are interleaved. Its tokenizer phase rings are intact, while final-block ring
+quality is polarized; off-ring filtering changes mean NMSE by only 0.005, so ring
+distortion is mostly a symptom. A coarse reader trained on held-out bands still beats the
+model at every failing band. At six of eleven failing bands, one complex factor per band
+removes 79--97% of held-out in-band error; one is partial and four collapse. The model
+tracks phase but applies the wrong band-level gain and offset, with no shared correction.
+We identify neither a repair nor a circuit: the result is a band-local state-to-forecast
+miscalibration.
 
 ## 1. Introduction
 
