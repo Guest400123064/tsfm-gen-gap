@@ -17,7 +17,15 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
-from gap.plotting import TEXT_WIDTH, apply_style, save_figure  # noqa: E402
+from gap.plotting import (  # noqa: E402
+    BAND_COLORS,
+    COLUMN_WIDTH,
+    MUTED,
+    READER_COLORS,
+    TEXT_WIDTH,
+    apply_style,
+    save_figure,
+)
 
 
 def ranks(values: np.ndarray) -> np.ndarray:
@@ -80,6 +88,60 @@ def intervention_summary(intervention: dict, geometry: dict) -> dict:
     }
 
 
+def plot_reprojection(data: dict) -> plt.Figure:
+    bands = np.asarray(data["design"]["bands"])
+    rows = data["bands"]
+    baseline = np.asarray([row["baseline_nmse"] for row in rows])
+    filtered = np.asarray([row["filtered_nmse"] for row in rows])
+    random = np.asarray([row["random_control_nmse"] for row in rows])
+    copy = np.isclose(bands % 1, 0)
+
+    apply_style()
+    fig, ax = plt.subplots(
+        figsize=(COLUMN_WIDTH, COLUMN_WIDTH), constrained_layout=True
+    )
+    ax.scatter(
+        baseline[copy],
+        filtered[copy],
+        c=BAND_COLORS["copy"],
+        s=14,
+        alpha=0.85,
+        edgecolors="none",
+        label="Copy",
+        zorder=2,
+    )
+    ax.scatter(
+        baseline[~copy],
+        filtered[~copy],
+        c=BAND_COLORS["rotation"],
+        s=14,
+        alpha=0.85,
+        edgecolors="none",
+        label="Rotation",
+        zorder=2,
+    )
+    ax.scatter(
+        baseline,
+        random,
+        c=MUTED,
+        s=12,
+        marker="x",
+        linewidths=0.7,
+        alpha=0.65,
+        label="Random control",
+        zorder=1,
+    )
+    limit = max(float(baseline.max()), float(filtered.max()), float(random.max())) * 1.1
+    ax.plot([0, limit], [0, limit], color=MUTED, lw=0.7, ls=(0, (4, 2)))
+    ax.set_xlim(0, limit)
+    ax.set_ylim(0, limit)
+    ax.set_xlabel("Baseline NMSE")
+    ax.set_ylabel("Filtered NMSE")
+    ax.set_title("Off-ring filtering", loc="left")
+    ax.legend(loc="lower right")
+    return fig
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
@@ -124,33 +186,70 @@ def main(argv=None) -> int:
     args.summary.write_text(json.dumps(summary, indent=2) + "\n")
 
     apply_style()
-    fig, axes = plt.subplots(1, 3, figsize=(TEXT_WIDTH, 2.55), constrained_layout=True)
+    fig, axes = plt.subplots(1, 3, figsize=(TEXT_WIDTH, 3.8), constrained_layout=True)
     image = axes[0].imshow(
         ring,
         aspect="auto",
         origin="lower",
-        cmap="viridis",
+        cmap="cividis",
         vmin=0.0,
         vmax=1.0,
         interpolation="nearest",
     )
-    axes[0].set_yticks(range(len(layers)), [f"p{layer}" for layer in layers])
+    axes[0].grid(False)
+    axes[0].set_yticks(range(len(layers)), [f"$p_{{{layer}}}$" for layer in layers])
     axes[0].set_xticks([0, 15, 30, 45, 59], ["0.25", "4", "7.75", "11.5", "15"])
-    axes[0].set_xlabel("band")
-    axes[0].set_title("(a) ring R² by depth", loc="left")
-    fig.colorbar(image, ax=axes[0], fraction=0.046, pad=0.02)
+    axes[0].set_xlabel("Band $b$")
+    axes[0].set_title("(a) Ring $R^2$ by layer", loc="left")
+    fig.colorbar(
+        image,
+        ax=axes[0],
+        fraction=0.046,
+        pad=0.02,
+        ticks=[0, 0.5, 1],
+        label="Held-out $R^2$",
+    )
 
-    axes[1].scatter(nmse[integer], p20[integer], c="#D55E00", s=9, label="integer")
-    axes[1].scatter(nmse[~integer], p20[~integer], c="#0072B2", s=9, label="fractional")
-    axes[1].set_xlabel("model NMSE")
-    axes[1].set_ylabel("p20 ring R²")
-    axes[1].set_title("(b) geometry vs failure", loc="left")
-    axes[1].legend(frameon=False, fontsize=6.5, loc="lower left")
+    axes[1].scatter(
+        nmse[integer],
+        p20[integer],
+        c=BAND_COLORS["copy"],
+        s=13,
+        alpha=0.85,
+        edgecolors="none",
+        label="Copy",
+    )
+    axes[1].scatter(
+        nmse[~integer],
+        p20[~integer],
+        c=BAND_COLORS["rotation"],
+        s=13,
+        alpha=0.85,
+        edgecolors="none",
+        label="Rotation",
+    )
+    axes[1].set_xlabel("Model NMSE")
+    axes[1].set_ylabel("Held-out $p_{20}$ ring $R^2$")
+    axes[1].set_title("(b) Geometry vs. failure", loc="left")
+    axes[1].legend(loc="lower left")
 
-    axes[2].scatter(e_in, within_ring, c="#D55E00", s=7, label="ring")
-    axes[2].scatter(e_in, within_pca2, c="#E69F00", s=7, label="PCA2")
-    axes[2].scatter(e_in, within_pca4, c="#009E73", s=7, label="PCA4")
-    axes[2].scatter(e_in, pooled, c="#0072B2", s=7, label="pooled")
+    reader_series = {
+        "Ring": (within_ring, READER_COLORS["ring"], "o"),
+        "PCA2": (within_pca2, READER_COLORS["pca2"], "s"),
+        "PCA4": (within_pca4, READER_COLORS["pca4"], "^"),
+        "Pooled": (pooled, READER_COLORS["pooled"], "D"),
+    }
+    for label, (values, color, marker) in reader_series.items():
+        axes[2].scatter(
+            e_in,
+            values,
+            c=color,
+            s=9,
+            marker=marker,
+            alpha=0.75,
+            edgecolors="none",
+            label=label,
+        )
     limit = (
         max(
             float(np.max(e_in)),
@@ -161,15 +260,16 @@ def main(argv=None) -> int:
         )
         * 1.2
     )
-    axes[2].plot([0, limit], [0, limit], color="0.6", lw=0.6, ls="--")
+    axes[2].plot([0, limit], [0, limit], color=MUTED, lw=0.7, ls=(0, (4, 2)))
     axes[2].set_xscale("symlog", linthresh=1e-3)
     axes[2].set_yscale("symlog", linthresh=1e-3)
     axes[2].set_xlim(0, limit)
     axes[2].set_ylim(0, limit)
-    axes[2].set_xlabel("model in-band error")
-    axes[2].set_ylabel("reader NMSE")
-    axes[2].set_title("(c) readers", loc="left", fontsize=8)
-    axes[2].legend(frameon=False, fontsize=5.8, loc="lower right", ncol=2)
+    axes[2].set_xlabel("Model in-band error")
+    axes[2].set_ylabel("Reader NMSE")
+    axes[2].set_title("(c) Phase readers", loc="left")
+    handles, labels = axes[2].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="outside lower center", ncol=4)
 
     save_figure(fig, args.figure)
     print(f"wrote {args.summary}")

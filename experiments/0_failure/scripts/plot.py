@@ -18,8 +18,10 @@ ROOT = HERE.parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
 from gap.plotting import (  # noqa: E402
+    INK,
     MODEL_COLORS,
     MODEL_LABELS,
+    MUTED,
     TEXT_WIDTH,
     apply_style,
     save_figure,
@@ -54,16 +56,17 @@ def draw_heatmap(
         np.log10(np.maximum(matrix(data["models"][name], bands, deltas), 1e-8)),
         origin="lower",
         aspect="auto",
-        extent=(0, deltas[-1] / np.pi, bands[0], bands[-1]),
+        extent=(-0.05, deltas[-1] / np.pi + 0.05, bands[0] - 0.125, bands[-1] + 0.125),
         cmap="magma",
         vmin=vmin,
         vmax=vmax,
         interpolation="nearest",
     )
-    ax.scatter(2 * bands % 2, bands, s=2, color="white", alpha=0.85, linewidths=0)
-    ax.set_xlabel(r"advance $\Delta/\pi$")
+    ax.grid(False)
+    ax.scatter(2 * bands % 2, bands, s=3, color="white", alpha=0.85, linewidths=0)
+    ax.set_xlabel(r"Phase advance $\Delta/\pi$")
     ax.set_xticks([0, 0.5, 1.0, 1.5])
-    ax.set_yticks([1, 3, 5, 7, 9, 11, 13, 15])
+    ax.set_yticks([1, 4, 7, 10, 13, 15])
     ax.set_title(MODEL_LABELS[name], loc="left")
     return image
 
@@ -81,8 +84,7 @@ def plot_teaser(data: dict) -> plt.Figure:
     fig, (ax_a, ax_b, ax_c) = plt.subplots(
         3,
         1,
-        figsize=(TEXT_WIDTH, 5.4),
-        gridspec_kw={"height_ratios": [1.0, 1.0, 1.0]},
+        figsize=(TEXT_WIDTH, TEXT_WIDTH * 3 / 4),
         constrained_layout=True,
     )
     ax_a.plot(
@@ -91,54 +93,54 @@ def plot_teaser(data: dict) -> plt.Figure:
         color=MODEL_COLORS["timesfm"],
         lw=1.2,
         marker="o",
-        ms=2.2,
+        ms=2.4,
     )
     for band in (7.0, 8.0):
         index = int(np.flatnonzero(bands == band)[0])
         ax_a.scatter(
             [band],
             [mse[index]],
-            s=42,
-            facecolors="none",
-            edgecolors="black",
+            s=38,
+            facecolors="white",
+            edgecolors=INK,
             linewidths=1.0,
             zorder=5,
         )
     ax_a.set_yscale("log")
-    ax_a.set_xlim(0.1, 15.1)
+    ax_a.set_xlim(0.25, 15)
     ax_a.set_xticks([1, 3, 5, 7, 8, 10, 12, 15])
-    ax_a.set_xlabel("band $b$ (cycles / 32 samples)")
-    ax_a.set_ylabel("NMSE (log scale)")
+    ax_a.set_xlabel("Band $b$ (cycles per 32 samples)")
+    ax_a.set_ylabel("NMSE")
     ax_a.set_title("(a) Natural continuation", loc="left")
 
     for ax, band, letter, outcome in (
-        (ax_b, 7.0, "b", "failure"),
-        (ax_c, 8.0, "c", "success"),
+        (ax_b, 7.0, "b", "Copy failure"),
+        (ax_c, 8.0, "c", "Copy success"),
     ):
         example = model["examples"][f"{band:g}"]
         context = np.asarray(example["context"])
         prediction = np.asarray(example["prediction"])
-        time = np.arange(-64, 32)
-        truth = np.sqrt(2) * np.cos(2 * np.pi * band * (len(context) + time) / 32)
-        ax.axvspan(0, 31, color="0.5", alpha=0.07, lw=0)
-        ax.axvline(0, color="0.5", lw=0.7, ls=(0, (2, 2)))
-        ax.plot(time, truth, color="0.5", lw=1.0)
+        dense_time = np.linspace(-64, 31, 1200)
+        truth = np.sqrt(2) * np.cos(2 * np.pi * band * (len(context) + dense_time) / 32)
+        ax.axvspan(0, 31, color=MUTED, alpha=0.07, lw=0)
+        ax.axvline(0, color=MUTED, lw=0.7, ls=(0, (2, 2)))
+        ax.plot(dense_time, truth, color=MUTED, lw=1.0)
         ax.plot(
             np.arange(32),
             prediction,
             color=MODEL_COLORS["timesfm"],
-            lw=1.2,
+            lw=1.1,
             marker="o",
-            ms=2.0,
+            ms=2.2,
             markevery=2,
         )
-        ax.set_title(f"({letter}) $b={band:g}$: {outcome}", loc="left")
+        ax.set_title(f"({letter}) {outcome}: $b={band:g}$", loc="left")
         ax.set_xlim(-64, 31)
         ax.set_ylim(-2.2, 2.2)
         ax.set_xticks([-60, -40, -20, 0, 20])
         ax.set_yticks([-2, 0, 2])
-        ax.set_xlabel("time relative to origin")
-        ax.set_ylabel("amplitude")
+        ax.set_xlabel("Time relative to forecast origin")
+        ax.set_ylabel("Amplitude")
     return fig
 
 
@@ -146,17 +148,18 @@ def plot_heatmap(data: dict) -> plt.Figure:
     apply_style()
     bands = np.asarray(data["design"]["bands"])
     deltas = np.asarray(data["design"]["deltas"])
-    vmin, vmax = limits(data, ("timesfm",), bands, deltas)
-    fig, ax = plt.subplots(figsize=(TEXT_WIDTH, 3.2), constrained_layout=True)
+    vmin, vmax = limits(data, tuple(data["models"]), bands, deltas)
+    fig, ax = plt.subplots(
+        figsize=(TEXT_WIDTH, TEXT_WIDTH * 9 / 16), constrained_layout=True
+    )
     image = draw_heatmap(ax, data, "timesfm", bands, deltas, vmin, vmax)
-    ax.set_ylabel("band $b$ (cycles / 32 samples)")
+    ax.set_ylabel("Band $b$ (cycles per 32 samples)")
     fig.colorbar(
         image,
         ax=ax,
-        orientation="horizontal",
-        fraction=0.06,
-        pad=0.12,
-        label="log$_{10}$ NMSE",
+        fraction=0.035,
+        pad=0.02,
+        label=r"$\log_{10}$ NMSE",
     )
     return fig
 
@@ -166,21 +169,24 @@ def plot_appendix(data: dict) -> plt.Figure:
     bands = np.asarray(data["design"]["bands"])
     deltas = np.asarray(data["design"]["deltas"])
     names = ("bolt", "timestral")
-    vmin, vmax = limits(data, names, bands, deltas)
+    vmin, vmax = limits(data, tuple(data["models"]), bands, deltas)
     fig, axes = plt.subplots(
-        1, 2, figsize=(TEXT_WIDTH, 3.2), sharey=True, constrained_layout=True
+        1,
+        2,
+        figsize=(TEXT_WIDTH, TEXT_WIDTH * 9 / 16),
+        sharey=True,
+        constrained_layout=True,
     )
     image = None
     for ax, name in zip(axes, names, strict=True):
         image = draw_heatmap(ax, data, name, bands, deltas, vmin, vmax)
-    axes[0].set_ylabel("band $b$ (cycles / 32 samples)")
+    axes[0].set_ylabel("Band $b$ (cycles per 32 samples)")
     fig.colorbar(
         image,
         ax=axes,
-        orientation="horizontal",
-        fraction=0.06,
-        pad=0.12,
-        label="log$_{10}$ NMSE",
+        fraction=0.025,
+        pad=0.02,
+        label=r"$\log_{10}$ NMSE",
     )
     return fig
 

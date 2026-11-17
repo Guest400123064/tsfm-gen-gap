@@ -17,7 +17,14 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 
 sys.path.insert(0, str(ROOT / "src"))
-from gap.plotting import MODEL_COLORS, TEXT_WIDTH, apply_style, save_figure  # noqa: E402
+from gap.plotting import (  # noqa: E402
+    MODEL_COLORS,
+    MODEL_LABELS,
+    MODEL_LINESTYLES,
+    TEXT_WIDTH,
+    apply_style,
+    save_figure,
+)
 
 
 def main(argv=None) -> int:
@@ -31,19 +38,41 @@ def main(argv=None) -> int:
     data = json.loads(args.input.read_text())
     apply_style()
     fig, axes = plt.subplots(
-        2, 1, figsize=(TEXT_WIDTH, 3.0), sharex=True, constrained_layout=True
+        2,
+        1,
+        figsize=(TEXT_WIDTH, TEXT_WIDTH * 9 / 16),
+        sharex=True,
+        constrained_layout=True,
     )
     for name, result in data["models"].items():
         bands = np.asarray([cell["b"] for cell in result["bands"]])
         gains = np.asarray([cell["abs_kappa"] for cell in result["bands"]])
         phases = np.asarray([cell["arg_kappa_deg"] for cell in result["bands"]])
-        axes[0].plot(bands, gains, color=MODEL_COLORS[name], lw=1.0, label=name)
-        axes[1].plot(bands, phases, color=MODEL_COLORS[name], lw=1.0)
-    axes[0].set_ylabel("|κ|")
-    axes[1].set_ylabel("arg κ (deg)")
-    axes[1].set_xlabel("band (cycles per 32 samples)")
-    axes[0].legend(frameon=False, ncol=3, fontsize=7)
-    axes[0].set_title("Forecast-only frequency response", loc="left")
+        style = {
+            "color": MODEL_COLORS[name],
+            "ls": MODEL_LINESTYLES[name],
+            "lw": 1.3,
+        }
+        axes[0].plot(bands, gains, **style, label=MODEL_LABELS[name])
+        axes[1].plot(bands, phases, **style)
+    axes[0].set_ylim(-0.05, 1.12)
+    axes[0].set_yticks([0, 0.25, 0.5, 0.75, 1.0])
+    axes[0].set_ylabel(r"$|\hat{\kappa}_b|$")
+    axes[0].set_title("(a) Amplitude gain", loc="left")
+    axes[0].legend(
+        loc="upper right",
+        bbox_to_anchor=(1.0, 1.18),
+        ncol=3,
+        borderaxespad=0,
+        handlelength=2.6,
+    )
+    axes[1].set_ylim(-180, 180)
+    axes[1].set_yticks([-180, -90, 0, 90, 180])
+    axes[1].set_ylabel(r"$\arg\hat{\kappa}_b$ (deg)")
+    axes[1].set_title("(b) Phase offset", loc="left")
+    axes[1].set_xlabel("Band $b$ (cycles per 32 samples)")
+    axes[1].set_xlim(0.25, 15)
+    axes[1].set_xticks([1, 3, 5, 7, 9, 11, 13, 15])
     save_figure(fig, args.output)
     print(f"wrote {args.output}")
     return 0

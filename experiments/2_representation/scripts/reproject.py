@@ -7,18 +7,16 @@ import json
 import sys
 from pathlib import Path
 
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
+from plot_figure3 import plot_reprojection  # noqa: E402
+
 from gap import backends, data  # noqa: E402
-from gap.plotting import apply_style, save_figure  # noqa: E402
+from gap.plotting import save_figure  # noqa: E402
 
 CONTEXT = 512
 HORIZON = 32
@@ -157,47 +155,7 @@ def main(argv=None) -> int:
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(output, indent=2) + "\n")
 
-    apply_style()
-    fig, ax = plt.subplots(figsize=(3.35, 2.5), constrained_layout=True)
-    integer = np.isclose(bands % 1, 0)
-    ax.scatter(
-        baseline_nmse[integer],
-        filtered_nmse[integer],
-        c="#D55E00",
-        s=10,
-        label="integer",
-    )
-    ax.scatter(
-        baseline_nmse[~integer],
-        filtered_nmse[~integer],
-        c="#0072B2",
-        s=10,
-        label="fractional",
-    )
-    ax.scatter(
-        baseline_nmse,
-        random_nmse,
-        c="0.7",
-        s=6,
-        marker="x",
-        label="random control",
-    )
-    limit = (
-        max(
-            float(baseline_nmse.max()),
-            float(filtered_nmse.max()),
-            float(random_nmse.max()),
-        )
-        * 1.2
-    )
-    ax.plot([0, limit], [0, limit], color="0.4", lw=0.6, ls="--")
-    ax.set_xlim(0, limit)
-    ax.set_ylim(0, limit)
-    ax.set_xlabel("baseline NMSE")
-    ax.set_ylabel("filtered NMSE")
-    ax.set_title("E6: ring-filtered p20", loc="left")
-    ax.legend(frameon=False, fontsize=6)
-    save_figure(fig, args.figure)
+    save_figure(plot_reprojection(output), args.figure)
     print(json.dumps(summary, indent=2))
     print(f"wrote {args.output}")
     print(f"wrote {args.figure}")

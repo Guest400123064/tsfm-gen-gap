@@ -29,10 +29,10 @@ $(READOUT): scripts/readout.py $(STATES) $(GEOMETRY)
 $(INTERVENTION): scripts/intervene.py $(ROOT)/src/gap/backends.py $(ROOT)/src/gap/data.py $(ROOT)/src/gap/geometry.py $(ROOT)/src/gap/probe.py $(ROOT)/src/gap/residual.py
 	$(PY) scripts/intervene.py --output $@
 
-$(FIGURE) &: scripts/plot_figure3.py $(GEOMETRY) $(READOUT) $(INTERVENTION)
+$(FIGURE) &: scripts/plot_figure3.py $(GEOMETRY) $(READOUT) $(INTERVENTION) $(ROOT)/src/gap/plotting.py
 	$(PY) scripts/plot_figure3.py
 
-$(REPROJECTION) &: scripts/reproject.py $(STATES) $(ROOT)/src/gap/backends.py $(ROOT)/src/gap/data.py $(ROOT)/src/gap/geometry.py $(ROOT)/src/gap/plotting.py
+$(REPROJECTION) &: scripts/reproject.py scripts/plot_figure3.py $(STATES) $(ROOT)/src/gap/backends.py $(ROOT)/src/gap/data.py $(ROOT)/src/gap/geometry.py $(ROOT)/src/gap/plotting.py
 	$(PY) scripts/reproject.py
 
 clean:

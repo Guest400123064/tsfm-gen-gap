@@ -18,11 +18,13 @@
 }
 
 \setcounter{secnumdepth}{0}
+\providecommand{\tightlist}{\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
 
 \title{Time Series Foundation Models Struggle to Copy a Sine Wave}
 \author{Anonymous Submission}
 \affiliations{}
 
+\pdfmapfile{+newtx.map}
 \begin{document}
 
 \maketitle
@@ -43,8 +45,7 @@ fingerprint, not a repair: a two-tone test is only approximately
 additive, and a direct inverse filter is unstable.
 \end{abstract}
 
-\hypertarget{introduction}{%
-\section{1. Introduction}\label{introduction}}
+\section{1. Introduction}\label{introduction}
 
 Time series foundation models (TSFMs) such as TimesFM, Chronos, and
 Timestral forecast zero-shot across domains, and their averages on
@@ -79,18 +80,16 @@ Chronos-Bolt, and a flat response with dips at copy bands for Timestral.
 The profile requires only forecasts, about a thousand per model, and
 summarizes failure structure that aggregate scores leave hidden.
 
-\begin{figure}
+\begin{figure*}[t]
 \centering
-\includegraphics{../../experiments/0_failure/figs/teaser.png}
+\includegraphics[width=\textwidth]{../../experiments/0_failure/figs/teaser.png}
 \caption{Copying fails at some bands and succeeds at others.}
-\end{figure}
+\end{figure*}
 
-\hypertarget{task-and-measurements}{%
-\section{2. Task and Measurements}\label{task-and-measurements}}
+\section{2. Task and Measurements}\label{task-and-measurements}
 
-\hypertarget{pure-tone-continuation}{%
 \subsection{2.1 Pure-tone
-continuation}\label{pure-tone-continuation}}
+continuation}\label{pure-tone-continuation}
 
 Each input is a noiseless tone
 
@@ -115,8 +114,7 @@ its own patches repeat exactly only at even \(b\); the 32-sample window
 repeats at every integer \(b\). A task-aware analytical reference solves
 every context to machine precision (Appendix A).
 
-\hypertarget{error-measurements}{%
-\subsection{2.2 Error measurements}\label{error-measurements}}
+\subsection{2.2 Error measurements}\label{error-measurements}
 
 For one forecast \(\hat y\) with target \(y\),
 
@@ -133,9 +131,11 @@ and band-level NMSE averages over the 16 initial phases.
 Because \(P_b y=y\), the error splits exactly into
 
 \[
-\mathrm{NMSE}=E_{\mathrm{in}}+E_{\mathrm{out}},\qquad
-E_{\mathrm{in}}=\frac{\lVert P_b\hat y-y\rVert^2}{\lVert y\rVert^2},\qquad
-E_{\mathrm{out}}=\frac{\lVert (I-P_b)\hat y\rVert^2}{\lVert y\rVert^2}.
+\begin{aligned}
+\mathrm{NMSE}&=E_{\mathrm{in}}+E_{\mathrm{out}},\\
+E_{\mathrm{in}}&=\frac{\lVert P_b\hat y-y\rVert^2}{\lVert y\rVert^2},\\
+E_{\mathrm{out}}&=\frac{\lVert (I-P_b)\hat y\rVert^2}{\lVert y\rVert^2}.
+\end{aligned}
 \]
 
 A 32-sample window resolves frequency to roughly \(\pm 0.5\) band, so
@@ -162,18 +162,21 @@ held-out reduction in in-band error: divide odd-phase forecasts by
 \(\hat\kappa_b\) and compare with the unmodified odd-phase
 \(E_{\mathrm{in}}\). The full per-band table is in Appendix D.
 
-\hypertarget{where-models-fail}{%
-\section{3. Where Models Fail}\label{where-models-fail}}
+\section{3. Where Models Fail}\label{where-models-fail}
 
 Table 1 compares copy and rotation bands. We call a band failing when
 its NMSE exceeds 0.5; the cut is descriptive, and the medians tell the
 same story.
 
-\begin{longtable}[]{@{}lccc@{}}
+\begin{table}[t]
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lccc@{}}
+
 \toprule
 & TimesFM 2.5 & Chronos-Bolt & Timestral\tabularnewline
 \midrule
-\endhead
+
 Failing copy bands (of 15) & \textbf{9} & 9 & \textbf{3}\tabularnewline
 Failing rotation bands (of 45) & 2 & 31 & 0\tabularnewline
 Median NMSE, copy bands & 0.674 & 0.889 & 0.117\tabularnewline
@@ -181,11 +184,10 @@ Median NMSE, rotation bands & 0.072 & 0.954 & 0.0014\tabularnewline
 Copy band worse than both neighbors & 11/15 & 7/15 &
 14/15\tabularnewline
 \bottomrule
-\end{longtable}
 
-\textbf{Table 1: Copy and rotation bands.} Natural continuation, 16
-initial phases per band. ``Neighbors'' are the rotation bands at
-\(b\pm 0.25\).
+\end{tabular}}
+\caption{Copy and rotation bands. Natural continuation, 16 initial phases per band. ``Neighbors'' are the rotation bands at \(b\pm 0.25\).}
+\end{table}
 
 For TimesFM 2.5 and Timestral, copying is the harder case. TimesFM fails
 on most copy bands and on almost no rotation bands, and its median
@@ -200,30 +202,29 @@ context.
 A controlled grid that varies \(\Delta\) independently of \(b\) appears
 in Appendix E as an out-of-distribution diagnostic.
 
-\hypertarget{how-models-fail}{%
-\section{4. How Models Fail}\label{how-models-fail}}
+\section{4. How Models Fail}\label{how-models-fail}
 
-\hypertarget{errors-stay-at-the-target-frequency}{%
 \subsection{4.1 Errors stay at the target
-frequency}\label{errors-stay-at-the-target-frequency}}
+frequency}\label{errors-stay-at-the-target-frequency}
 
 Table 2 splits each band's error into its in-band and out-of-band parts.
 
-\begin{longtable}[]{@{}lccc@{}}
+\begin{table}[t]
+\centering
+\small
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lccc@{}}
 \toprule
-& TimesFM 2.5 & Chronos-Bolt & Timestral\tabularnewline
+& TimesFM 2.5 & Chronos-Bolt & Timestral \\
 \midrule
-\endhead
-Bands with NMSE \(\ge 0.05\) & 36 & 54 & 8\tabularnewline
-Bands with \(E_{\mathrm{in}}>E_{\mathrm{out}}\) & \textbf{36/36} &
-\textbf{54/54} & \textbf{8/8}\tabularnewline
-In-band share of total error & 0.84 & 0.96 & 0.79\tabularnewline
-Lowest per-band in-band share & 0.63 & 0.65 & 0.61\tabularnewline
+Bands with NMSE $\ge 0.05$ & 36 & 54 & 8 \\
+Bands with $E_{\mathrm{in}}>E_{\mathrm{out}}$ & 36/36 & 54/54 & 8/8 \\
+In-band share of total error & 0.84 & 0.96 & 0.79 \\
+Lowest per-band in-band share & 0.63 & 0.65 & 0.61 \\
 \bottomrule
-\end{longtable}
-
-\textbf{Table 2: In-band error dominates.} Shares are pooled over the
-bands with \(\mathrm{NMSE}\ge 0.05\).
+\end{tabular}}
+\caption{In-band error dominates. Shares are pooled over the bands with \(\mathrm{NMSE}\ge 0.05\).}
+\end{table}
 
 On every band with non-trivial error, for all three models, most of the
 error lies at the target frequency. Out-of-band error dominates only on
@@ -232,9 +233,8 @@ where small leakage is a large fraction of a small error. The models
 place their forecasts at roughly the right frequency and get the
 amplitude and phase wrong.
 
-\hypertarget{one-complex-gain-per-frequency}{%
 \subsection{4.2 One complex gain per
-frequency}\label{one-complex-gain-per-frequency}}
+frequency}\label{one-complex-gain-per-frequency}
 
 Within the band, a single complex gain per frequency describes most of
 each model's calibration behavior. At the calibration bands, dividing
@@ -254,18 +254,17 @@ error. At four failing bands (\(b=6, 13.5, 14, 15\)) the gain falls to
 across inputs, so the model returns little coherent signal there.
 Appendix D lists every failing band.
 
-\hypertarget{gain-and-phase-profiles}{%
 \subsection{4.3 Gain and phase
-profiles}\label{gain-and-phase-profiles}}
+profiles}\label{gain-and-phase-profiles}
 
 Plotting \(\hat\kappa_b\) across bands gives each model a gain-phase
 profile (Figure 2).
 
-\begin{figure}
+\begin{figure*}[t]
 \centering
-\includegraphics{../../experiments/1_residual/figs/kappa.png}
+\includegraphics[width=\textwidth]{../../experiments/1_residual/figs/kappa.png}
 \caption{Gain-phase profiles for the three models.}
-\end{figure}
+\end{figure*}
 
 The three profiles differ in shape:
 
@@ -293,8 +292,7 @@ failures appear as a frequency cutoff. A two-tone test in Appendix C.3
 shows that the profile is only approximately additive: a single-tone
 inverse filter is unstable and is not a repair.
 
-\hypertarget{related-work}{%
-\section{5. Related Work}\label{related-work}}
+\section{5. Related Work}\label{related-work}
 
 Evaluation studies have shown that TSFMs can fail on synthetic periodic
 signals and that aggregate zero-shot scores can hide specific blind
@@ -308,8 +306,7 @@ and interventions \citep{wilinski2025interventions,pandey2025semantics,chemeris2
 TimesFM, while the main text relies only on forecasts. The distinction
 between decodability and causal use is central to probing \citep{belinkov2022probing,huang2025causality}.
 
-\hypertarget{conclusion}{%
-\section{6. Conclusion}\label{conclusion}}
+\section{6. Conclusion}\label{conclusion}
 
 Leading TSFMs struggle to copy a sine wave. For TimesFM 2.5 and
 Timestral, failures concentrate on tones that repeat exactly every
@@ -328,8 +325,7 @@ TimesFM's solved copy bands include \(b=1,2,4,8\), whose periods are
 whole numbers of samples, but also \(b=3\) and \(b=12\). The
 whole-period pattern is therefore a lead, not a rule.
 
-\hypertarget{limitations}{%
-\section{Limitations}\label{limitations}}
+\section{Limitations}\label{limitations}
 
 We study one noiseless function class at fixed amplitude, with a
 512-sample context and a 32-sample horizon. The in-band split resolves
@@ -342,13 +338,12 @@ covers a single checkpoint, TimesFM 2.5. The two-tone test covers 15
 band pairs and two amplitude ratios; approximate additivity there does
 not establish a general composite transfer function.
 
-\hypertarget{appendix-a.-task-details-and-analytical-reference}{%
+\clearpage
 \section{Appendix A. Task Details and Analytical
-Reference}\label{appendix-a.-task-details-and-analytical-reference}}
+Reference}\label{appendix-a.-task-details-and-analytical-reference}
 
-\hypertarget{a.1-patch-relative-frequency}{%
 \subsection{A.1 Patch-relative
-frequency}\label{a.1-patch-relative-frequency}}
+frequency}\label{a.1-patch-relative-frequency}
 
 Let \(f\) be frequency in cycles per sample and \(P=32\) the patch
 length, so \(b=Pf\). At patch boundaries \(t=jP\) the phase is
@@ -364,9 +359,8 @@ window. We therefore use the least-squares projection
 candidate band equals the signal band and reduces to the orthogonal
 harmonic projection at integer \(b\).
 
-\hypertarget{a.2-task-aware-analytical-reference}{%
 \subsection{A.2 Task-aware analytical
-reference}\label{a.2-task-aware-analytical-reference}}
+reference}\label{a.2-task-aware-analytical-reference}
 
 The reference estimates the band from the context, projects the final
 patches at that band, estimates the per-patch advance from their
@@ -381,9 +375,8 @@ bands. It knows the noiseless single-tone family, so it measures what an
 explicit program with the matching structural prior achieves; its error
 is at machine precision on every context.
 
-\hypertarget{appendix-b.-inference-protocol}{%
 \section{Appendix B. Inference
-Protocol}\label{appendix-b.-inference-protocol}}
+Protocol}\label{appendix-b.-inference-protocol}
 
 All models receive the same 512-sample noiseless context and return a
 32-step median forecast: TimesFM 2.5 uses its point forecast,
@@ -392,9 +385,8 @@ no covariates, clipping, rounding, or differencing. Chronos-Bolt and
 Timestral use 512 samples, shorter than their native maximum contexts.
 Batch size is 64, and all other settings are library defaults.
 
-\hypertarget{appendix-c.-exact-error-decomposition}{%
 \section{Appendix C. Exact Error
-Decomposition}\label{appendix-c.-exact-error-decomposition}}
+Decomposition}\label{appendix-c.-exact-error-decomposition}
 
 Let \(H=32\) be the target length. For band \(b\), collect the harmonic
 basis
@@ -445,20 +437,23 @@ With phasors \(z=c_{\cos}-ic_{\sin}\),
 \(\kappa=\hat z/z\) with \(g=|\kappa|\) and \(\psi=\arg\kappa\),
 
 \[
-E_{\mathrm{gain}}=(g-1)^2,
-\qquad
-E_{\mathrm{phase}}=2g(1-\cos\psi),
-\qquad
-|\kappa-1|^2=E_{\mathrm{gain}}+E_{\mathrm{phase}}.
+\begin{aligned}
+E_{\mathrm{gain}}&=(g-1)^2,
+&
+E_{\mathrm{phase}}&=2g(1-\cos\psi),\\
+|\kappa-1|^2&=E_{\mathrm{gain}}+E_{\mathrm{phase}}.
+\end{aligned}
 \]
 
 The signed remainder
 
 \[
+\begin{aligned}
 E_{\mathrm{aniso}}
-=E_{\mathrm{in}}-E_{\mathrm{gain}}-E_{\mathrm{phase}}
-=\frac{(\hat c-c)^\top G(\hat c-c)}{c^\top G c}
--\frac{|\hat z-z|^2}{|z|^2}
+&=E_{\mathrm{in}}-E_{\mathrm{gain}}-E_{\mathrm{phase}}\\
+&=\frac{(\hat c-c)^\top G(\hat c-c)}{c^\top G c}
+-\frac{|\hat z-z|^2}{|z|^2}.
+\end{aligned}
 \]
 
 vanishes at integer \(b\), where \(G=(H/2)I\). At fractional \(b\),
@@ -467,17 +462,15 @@ vanishes at integer \(b\), where \(G=(H/2)I\). At fractional \(b\),
 \(E_{\mathrm{total}}=E_{\mathrm{gain}}+E_{\mathrm{phase}}+E_{\mathrm{aniso}}+E_{\mathrm{out}}\)
 holds exactly for every forecast.
 
-\hypertarget{c.1-empirical-checks}{%
-\subsection{C.1 Empirical checks}\label{c.1-empirical-checks}}
+\subsection{C.1 Empirical checks}\label{c.1-empirical-checks}
 
 Among TimesFM's eleven failing bands, gain error dominates at seven and
 phase error at four; out-of-band error dominates at none. Gain and phase
 are the magnitude and angle of the same per-band factor \(\hat\kappa_b\)
 (Appendix D).
 
-\hypertarget{c.2-three-model-complex-gain-summary}{%
 \subsection{C.2 Three-model complex-gain
-summary}\label{c.2-three-model-complex-gain-summary}}
+summary}\label{c.2-three-model-complex-gain-summary}
 
 The $\kappa$ diagnostic uses only stored forecasts, so it can be computed for
 all models. Its curves are shown in Figure C1. Chronos-Bolt is low-pass,
@@ -485,82 +478,31 @@ TimesFM has scattered notches, and Timestral is mostly flat with
 isolated notches. The all-band residual below includes collapse bands;
 it is not a claim that one factor explains every failure.
 
-\begin{figure}
+\begin{figure*}[t]
 \centering
-\includegraphics{../../experiments/1_residual/figs/kappa.png}
+\includegraphics[width=\textwidth]{../../experiments/1_residual/figs/kappa.png}
 \caption{Forecast-only frequency response for the three models.}
-\end{figure}
+\end{figure*}
 
-\begin{longtable}[]{@{}lrrrrrr@{}}
+\begin{table*}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrrrrrr@{}}
 \toprule
-\begin{minipage}[b]{0.09\columnwidth}\raggedright
-model\strut
-\end{minipage} & \begin{minipage}[b]{0.12\columnwidth}\raggedleft
-natural NMSE\strut
-\end{minipage} & \begin{minipage}[b]{0.12\columnwidth}\raggedleft
-failing\strut
-\end{minipage} & \begin{minipage}[b]{0.12\columnwidth}\raggedleft
-calib/partial/collapse\strut
-\end{minipage} & \begin{minipage}[b]{0.12\columnwidth}\raggedleft
-in-band after $\kappa$\strut
-\end{minipage} & \begin{minipage}[b]{0.12\columnwidth}\raggedleft
-E\_out\strut
-\end{minipage} & \begin{minipage}[b]{0.12\columnwidth}\raggedleft
-all-band share\strut
-\end{minipage}\tabularnewline
+model & natural NMSE & failing & cal/part/col & in-band after $\kappa$ & $E_{\mathrm{out}}$ & all-band share \\
 \midrule
-\endhead
-\begin{minipage}[t]{0.09\columnwidth}\raggedright
-TimesFM 2.5\strut
-\end{minipage} & \begin{minipage}[t]{0.12\columnwidth}\raggedleft
-0.284\strut
-\end{minipage} & \begin{minipage}[t]{0.12\columnwidth}\raggedleft
-11\strut
-\end{minipage} & \begin{minipage}[t]{0.12\columnwidth}\raggedleft
-6/1/4\strut
-\end{minipage} & \begin{minipage}[t]{0.12\columnwidth}\raggedleft
-0.102\strut
-\end{minipage} & \begin{minipage}[t]{0.12\columnwidth}\raggedleft
-0.045\strut
-\end{minipage} & \begin{minipage}[t]{0.12\columnwidth}\raggedleft
-48\%\strut
-\end{minipage}\tabularnewline
-\begin{minipage}[t]{0.09\columnwidth}\raggedright
-Chronos-Bolt\strut
-\end{minipage} & \begin{minipage}[t]{0.12\columnwidth}\raggedleft
-0.694\strut
-\end{minipage} & \begin{minipage}[t]{0.12\columnwidth}\raggedleft
-40\strut
-\end{minipage} & \begin{minipage}[t]{0.12\columnwidth}\raggedleft
-4/2/34\strut
-\end{minipage} & \begin{minipage}[t]{0.12\columnwidth}\raggedleft
-0.987\strut
-\end{minipage} & \begin{minipage}[t]{0.12\columnwidth}\raggedleft
-0.031\strut
-\end{minipage} & \begin{minipage}[t]{0.12\columnwidth}\raggedleft
--47\%\strut
-\end{minipage}\tabularnewline
-\begin{minipage}[t]{0.09\columnwidth}\raggedright
-Timestral-209M\strut
-\end{minipage} & \begin{minipage}[t]{0.12\columnwidth}\raggedleft
-0.055\strut
-\end{minipage} & \begin{minipage}[t]{0.12\columnwidth}\raggedleft
-3\strut
-\end{minipage} & \begin{minipage}[t]{0.12\columnwidth}\raggedleft
-2/0/1\strut
-\end{minipage} & \begin{minipage}[t]{0.12\columnwidth}\raggedleft
-0.022\strut
-\end{minipage} & \begin{minipage}[t]{0.12\columnwidth}\raggedleft
-0.012\strut
-\end{minipage} & \begin{minipage}[t]{0.12\columnwidth}\raggedleft
-38\%\strut
-\end{minipage}\tabularnewline
+TimesFM 2.5 & 0.284 & 11 & 6/1/4 & 0.102 & 0.045 & 48\% \\
+Chronos-Bolt & 0.694 & 40 & 4/2/34 & 0.987 & 0.031 & -47\% \\
+Timestral-209M & 0.055 & 3 & 2/0/1 & 0.022 & 0.012 & 38\% \\
 \bottomrule
-\end{longtable}
+\end{tabular}
+\caption{Three-model complex-gain summary.}
+\end{table*}
 
-\hypertarget{c.3-two-tone-superposition}{%
+
 \subsection{C.3 Two-tone
-superposition}\label{c.3-two-tone-superposition}}
+superposition}\label{c.3-two-tone-superposition}
 
 We feed two natural tones at bands \(b_1\) and \(b_2\), with amplitude
 ratios 1:1 and 1:0.5 and 16 random phase pairs (480 contexts per model).
@@ -571,16 +513,23 @@ actual forecast against the ideal target, and \texttt{e\_shuffle} uses $\kappa$
 from random unrelated bands. A plug-in inverse filter is reported as
 \texttt{e\_inverse}.
 
-\begin{longtable}[]{@{}lrrrr@{}}
+\begin{table}[t]
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lrrrr@{}}
+
 \toprule
 model & e\_super & e\_joint & e\_shuffle & e\_inverse\tabularnewline
 \midrule
-\endhead
+
 TimesFM 2.5 & 0.090 & 0.624 & 0.466 & 5.099\tabularnewline
 Chronos-Bolt & 0.021 & 0.515 & 0.448 & 2.545\tabularnewline
 Timestral-209M & 0.094 & 0.269 & 0.260 & 0.230\tabularnewline
 \bottomrule
-\end{longtable}
+
+\end{tabular}}
+\caption{Two-tone superposition and inverse-filter controls.}
+\end{table}
 
 Superposition is approximate: $\kappa$ predicts the composite better than the
 ideal target and far better than the shuffle control, but the residual
@@ -588,12 +537,10 @@ is not zero. A direct inverse filter is unstable for TimesFM and
 Chronos-Bolt, so this is not a repair. Single-tone calibration does not
 yet transfer to composite signals; cross-frequency interference remains.
 
-\hypertarget{appendix-d.-complex-gain-fitting-and-per-band-tables}{%
 \section{Appendix D. Complex Gain Fitting and Per-Band
-Tables}\label{appendix-d.-complex-gain-fitting-and-per-band-tables}}
+Tables}\label{appendix-d.-complex-gain-fitting-and-per-band-tables}
 
-\hypertarget{d.1-fitting}{%
-\subsection{D.1 Fitting}\label{d.1-fitting}}
+\subsection{D.1 Fitting}\label{d.1-fitting}
 
 For each model and band, \(\hat\kappa_b\) is the complex least-squares
 ratio of forecast to target phasors over the eight even phases (Section
@@ -606,301 +553,73 @@ odd-phase \(E_{\mathrm{in}}\) removed. We label a band calibration when
 the reduction is large and the spread is below \(15^\circ\), partial
 when only the reduction is large, and collapse otherwise.
 
-\hypertarget{d.2-timesfm-failing-bands}{%
 \subsection{D.2 TimesFM failing
-bands}\label{d.2-timesfm-failing-bands}}
+bands}\label{d.2-timesfm-failing-bands}
 
-\begin{longtable}[]{@{}cccccccccc@{}}
+\begin{table*}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}rrrrrrrrrr@{}}
 \toprule
-\begin{minipage}[b]{0.07\columnwidth}\centering
-\(b\)\strut
-\end{minipage} & \begin{minipage}[b]{0.07\columnwidth}\centering
-NMSE\strut
-\end{minipage} & \begin{minipage}[b]{0.07\columnwidth}\centering
-\(E_{\mathrm{out}}\)\strut
-\end{minipage} & \begin{minipage}[b]{0.07\columnwidth}\centering
-\(E_{\mathrm{in}}\)\strut
-\end{minipage} & \begin{minipage}[b]{0.07\columnwidth}\centering
-\(E_{\mathrm{in}}\) after \(\hat\kappa_b\)\strut
-\end{minipage} & \begin{minipage}[b]{0.07\columnwidth}\centering
-reduction\strut
-\end{minipage} & \begin{minipage}[b]{0.07\columnwidth}\centering
-\(|\hat\kappa_b|\)\strut
-\end{minipage} & \begin{minipage}[b]{0.07\columnwidth}\centering
-\(\arg\hat\kappa_b\)\strut
-\end{minipage} & \begin{minipage}[b]{0.07\columnwidth}\centering
-spread\strut
-\end{minipage} & \begin{minipage}[b]{0.07\columnwidth}\centering
-label\strut
-\end{minipage}\tabularnewline
+$b$ & NMSE & $E_{\mathrm{out}}$ & $E_{\mathrm{in}}$ & after $\hat\kappa_b$ & reduction & $|\hat\kappa_b|$ & $\arg\hat\kappa_b$ & spread & label \\
 \midrule
-\endhead
-\begin{minipage}[t]{0.07\columnwidth}\centering
-5\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-2.07\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-0.35\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-1.72\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-0.05\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-97\%\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-0.36\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-143$^\circ$\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-4$^\circ$\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-calibration\strut
-\end{minipage}\tabularnewline
-\begin{minipage}[t]{0.07\columnwidth}\centering
-6\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-1.10\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-0.14\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-0.96\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-2.53\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
--162\%\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-0.05\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-61$^\circ$\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-55$^\circ$\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-collapse\strut
-\end{minipage}\tabularnewline
-\begin{minipage}[t]{0.07\columnwidth}\centering
-7\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-0.67\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-0.11\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-0.57\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-0.05\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-90\%\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-0.34\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-36$^\circ$\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-10$^\circ$\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-calibration\strut
-\end{minipage}\tabularnewline
-\begin{minipage}[t]{0.07\columnwidth}\centering
-9\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-0.51\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-0.13\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-0.38\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-0.08\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-79\%\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-0.62\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-33$^\circ$\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-7$^\circ$\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-calibration\strut
-\end{minipage}\tabularnewline
-\begin{minipage}[t]{0.07\columnwidth}\centering
-9.75\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-0.60\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-0.08\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-0.50\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-0.06\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-89\%\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-0.45\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
--40$^\circ$\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-8$^\circ$\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-calibration\strut
-\end{minipage}\tabularnewline
-\begin{minipage}[t]{0.07\columnwidth}\centering
-10\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-0.88\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-0.04\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-0.85\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-0.03\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-96\%\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-0.08\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-6$^\circ$\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-6$^\circ$\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-calibration\strut
-\end{minipage}\tabularnewline
-\begin{minipage}[t]{0.07\columnwidth}\centering
-11\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-0.92\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-0.07\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-0.85\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-0.22\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-75\%\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-0.12\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
--44$^\circ$\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-18$^\circ$\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-partial\strut
-\end{minipage}\tabularnewline
-\begin{minipage}[t]{0.07\columnwidth}\centering
-13\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-0.98\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-0.11\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-0.88\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-0.06\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-93\%\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-0.45\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
--66$^\circ$\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-6$^\circ$\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-calibration\strut
-\end{minipage}\tabularnewline
-\begin{minipage}[t]{0.07\columnwidth}\centering
-13.5\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-1.29\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-0.10\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-1.18\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-0.49\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-58\%\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-0.29\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-99$^\circ$\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-25$^\circ$\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-collapse\strut
-\end{minipage}\tabularnewline
-\begin{minipage}[t]{0.07\columnwidth}\centering
-14\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-1.00\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-0.20\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-0.81\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-0.59\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-28\%\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-0.18\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
--46$^\circ$\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-26$^\circ$\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-collapse\strut
-\end{minipage}\tabularnewline
-\begin{minipage}[t]{0.07\columnwidth}\centering
-15\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-1.51\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-0.56\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-0.95\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-1.25\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
--31\%\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-0.06\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-62$^\circ$\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-64$^\circ$\strut
-\end{minipage} & \begin{minipage}[t]{0.07\columnwidth}\centering
-collapse\strut
-\end{minipage}\tabularnewline
+5 & 2.07 & 0.35 & 1.72 & 0.05 & 97\% & 0.36 & 143$^\circ$ & 4$^\circ$ & calibration \\
+6 & 1.10 & 0.14 & 0.96 & 2.53 & -162\% & 0.05 & 61$^\circ$ & 55$^\circ$ & collapse \\
+7 & 0.67 & 0.11 & 0.57 & 0.05 & 90\% & 0.34 & 36$^\circ$ & 10$^\circ$ & calibration \\
+9 & 0.51 & 0.13 & 0.38 & 0.08 & 79\% & 0.62 & 33$^\circ$ & 7$^\circ$ & calibration \\
+9.75 & 0.60 & 0.08 & 0.50 & 0.06 & 89\% & 0.45 & -40$^\circ$ & 8$^\circ$ & calibration \\
+10 & 0.88 & 0.04 & 0.85 & 0.03 & 96\% & 0.08 & 6$^\circ$ & 6$^\circ$ & calibration \\
+11 & 0.92 & 0.07 & 0.85 & 0.22 & 75\% & 0.12 & -44$^\circ$ & 18$^\circ$ & partial \\
+13 & 0.98 & 0.11 & 0.88 & 0.06 & 93\% & 0.45 & -66$^\circ$ & 6$^\circ$ & calibration \\
+13.5 & 1.29 & 0.10 & 1.18 & 0.49 & 58\% & 0.29 & 99$^\circ$ & 25$^\circ$ & collapse \\
+14 & 1.00 & 0.20 & 0.81 & 0.59 & 28\% & 0.18 & -46$^\circ$ & 26$^\circ$ & collapse \\
+15 & 1.51 & 0.56 & 0.95 & 1.25 & -31\% & 0.06 & 62$^\circ$ & 64$^\circ$ & collapse \\
 \bottomrule
-\end{longtable}
+\end{tabular}
+\caption{Per-band complex-gain decomposition for TimesFM's failing bands.}
+\end{table*}
+
 
 At collapse bands the gain is small, so dividing by it amplifies the
 remaining phase-dependent error; negative reductions reflect that
 amplification.
 
-\hypertarget{d.3-labels-across-models}{%
 \subsection{D.3 Labels across
-models}\label{d.3-labels-across-models}}
+models}\label{d.3-labels-across-models}
 
-\begin{longtable}[]{@{}lcccc@{}}
+\begin{table}[t]
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lcccc@{}}
+
 \toprule
 model & failing bands & calibration & partial & collapse\tabularnewline
 \midrule
-\endhead
+
 TimesFM 2.5 & 11 & 6 & 1 & 4\tabularnewline
 Chronos-Bolt & 40 & 4 & 2 & 34\tabularnewline
 Timestral & 3 & 2 & 0 & 1\tabularnewline
 \bottomrule
-\end{longtable}
+
+\end{tabular}}
+\caption{Calibration labels across models.}
+\end{table}
 
 Most of Chronos-Bolt's failures are collapse bands above
 \(b\approx 9.5\), where its gain is near zero.
 
-\hypertarget{appendix-e.-controlled-phase-advance-grid}{%
 \section{Appendix E. Controlled Phase-Advance
-Grid}\label{appendix-e.-controlled-phase-advance-grid}}
+Grid}\label{appendix-e.-controlled-phase-advance-grid}
 
 To separate band from advance, we also evaluate tones whose per-patch
 advance is set independently of the band,
 
 \[
-x_j(\tau)=\sqrt{2}\,\cos\!\left(\frac{2\pi b\tau}{32}+\phi_0+j\Delta\right),
-\qquad j=0,\dots,15, \; \tau=0,\dots,31,
+\begin{aligned}
+x_j(\tau)&=\sqrt{2}\,\cos\!\left(\frac{2\pi b\tau}{32}+\phi_0+j\Delta\right),\\
+j&=0,\dots,15,\qquad \tau=0,\dots,31,
+\end{aligned}
 \]
 
 with 20 advances \(\Delta\in\{0,0.1\pi,\dots,1.9\pi\}\) at each of the
@@ -908,42 +627,49 @@ with 20 advances \(\Delta\in\{0,0.1\pi,\dots,1.9\pi\}\) at each of the
 \(\Delta=2\pi b \pmod{2\pi}\). Other advances introduce phase jumps at
 patch boundaries, so these cells are an out-of-distribution diagnostic.
 
-\begin{longtable}[]{@{}lcccc@{}}
+\begin{table}[t]
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lcccc@{}}
 \toprule
-corpus & TimesFM 2.5 & Chronos-Bolt & Timestral &
-reference\tabularnewline
+corpus & TimesFM 2.5 & Chronos-Bolt & Timestral & reference \\
 \midrule
-\endhead
-Full grid (natural and controlled) & 0.701 & 0.878 & 0.136 &
-0.000\tabularnewline
-Integer bands, controlled advances & 0.683 & 0.889 & 0.061 &
-0.000\tabularnewline
+Full grid (natural and controlled) & 0.701 & 0.878 & 0.136 & 0.000 \\
+Integer bands, controlled advances & 0.683 & 0.889 & 0.061 & 0.000 \\
 \bottomrule
-\end{longtable}
+\end{tabular}}
+\caption{Controlled phase-advance grid.}
+\end{table}
 
-\begin{figure}
+
+\begin{figure*}[t]
 \centering
-\includegraphics{../../experiments/0_failure/figs/heatmap.png}
+\includegraphics[width=\textwidth]{../../experiments/0_failure/figs/heatmap.png}
 \caption{Controlled band-advance grid for TimesFM 2.5.}
-\end{figure}
+\end{figure*}
 
-\begin{figure}
+\begin{figure*}[t]
 \centering
-\includegraphics{../../experiments/0_failure/figs/appendix_heatmaps.png}
+\includegraphics[width=\textwidth]{../../experiments/0_failure/figs/appendix_heatmaps.png}
 \caption{Controlled grid for Chronos-Bolt and Timestral.}
-\end{figure}
+\end{figure*}
 
-\hypertarget{appendix-f.-exploratory-analysis-of-timesfm-internals}{%
+\FloatBarrier
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{../../experiments/2_representation/figs/figure3.png}
+\caption{Phase-ring geometry and readers.}
+\end{figure*}
+
 \section{Appendix F. Exploratory Analysis of TimesFM
-Internals}\label{appendix-f.-exploratory-analysis-of-timesfm-internals}}
+Internals}\label{appendix-f.-exploratory-analysis-of-timesfm-internals}
 
 This appendix records exploratory measurements on TimesFM 2.5 hidden
 states. We write \(p_0\) for the tokenizer output and \(p_N\) for
 transformer block \(N\), using last-token states on the 960 natural
 contexts.
 
-\hypertarget{f.1-phase-ring-geometry}{%
-\subsection{F.1 Phase-ring geometry}\label{f.1-phase-ring-geometry}}
+\subsection{F.1 Phase-ring geometry}\label{f.1-phase-ring-geometry}
 
 A pure tone traces a circle as its phase varies. At each band we fit
 
@@ -958,11 +684,13 @@ and distort at failing bands. Across the 60 bands, \(p_{20}\) ring
 \(R^2\) and NMSE have Spearman correlation
 
 \[
-\rho=-0.820,\qquad 95\%\ \text{block-bootstrap CI }[-0.891,-0.660].
+\begin{gathered}
+\rho=-0.820,\\
+95\%\ \text{block-bootstrap CI }[-0.891,-0.660].
+\end{gathered}
 \]
 
-\hypertarget{f.2-phase-readers}{%
-\subsection{F.2 Phase readers}\label{f.2-phase-readers}}
+\subsection{F.2 Phase readers}\label{f.2-phase-readers}
 
 Readers trained on even phases predict the target phasor \(\hat z\) from
 a state, and we synthesize
@@ -979,14 +707,7 @@ as upper bounds. A single ridge reader pooled across bands and tested on
 held-out blocks of 10 bands beats the model at all 11 failing bands; at
 the 24 working bands the model is more precise.
 
-\begin{figure}
-\centering
-\includegraphics{../../experiments/2_representation/figs/figure3.png}
-\caption{Phase-ring geometry and readers.}
-\end{figure}
-
-\hypertarget{f.3-off-ring-filtering}{%
-\subsection{F.3 Off-ring filtering}\label{f.3-off-ring-filtering}}
+\subsection{F.3 Off-ring filtering}\label{f.3-off-ring-filtering}
 
 We fit the ring on all 16 phases, replace each \(p_{20}\) state by its
 fitted value at its own phase, and rerun the forecast head. Mean NMSE
@@ -995,15 +716,14 @@ is 0.024. Moving each state by a random direction of the same norm
 raises mean NMSE to 0.329. The head responds to edits of this size, and
 the off-ring component lies mostly in directions it barely reads.
 
-\begin{figure}
+\begin{figure}[t]
 \centering
-\includegraphics{../../experiments/2_representation/figs/reprojection.png}
+\includegraphics[width=\columnwidth]{../../experiments/2_representation/figs/reprojection.png}
 \caption{Off-ring filtering.}
 \end{figure}
 
-\hypertarget{f.4-ring-direction-interventions}{%
 \subsection{F.4 Ring-direction
-interventions}\label{f.4-ring-direction-interventions}}
+interventions}\label{f.4-ring-direction-interventions}
 
 We perturb the \(p_{20}\) last token along radial and tangential ring
 directions at \(\epsilon\in\{0.01,0.05,0.1\}\) times the ring radius,

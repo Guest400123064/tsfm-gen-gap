@@ -10,18 +10,30 @@ import matplotlib.pyplot as plt
 COLUMN_WIDTH = 3.25
 TEXT_WIDTH = 7.0
 INK = "#262626"
-MUTED = "#999999"
-GRID = "#E5E5E5"
+MUTED = "#737373"
+GRID = "#E8E8E8"
 ACCENT = "#D55E00"
 MODEL_COLORS = {
-    "timesfm": "#D55E00",
+    "timesfm": ACCENT,
     "bolt": "#0072B2",
     "timestral": "#009E73",
+}
+MODEL_LINESTYLES = {
+    "timesfm": "-",
+    "bolt": (0, (4, 2)),
+    "timestral": (0, (1, 1.5)),
 }
 MODEL_LABELS = {
     "timesfm": "TimesFM 2.5",
     "bolt": "Chronos-Bolt",
     "timestral": "Timestral-209M",
+}
+BAND_COLORS = {"copy": ACCENT, "rotation": MODEL_COLORS["bolt"]}
+READER_COLORS = {
+    "ring": INK,
+    "pca2": "#E69F00",
+    "pca4": MODEL_COLORS["timestral"],
+    "pooled": MODEL_COLORS["bolt"],
 }
 STYLE: dict[str, Any] = {
     "font.family": "sans-serif",
@@ -54,8 +66,6 @@ STYLE: dict[str, Any] = {
     "axes.facecolor": "white",
     "savefig.facecolor": "white",
     "savefig.dpi": 300,
-    "savefig.bbox": "tight",
-    "savefig.pad_inches": 0.03,
 }
 
 
