@@ -3,7 +3,7 @@
 ### What a controlled function class reveals about time series foundation models
 
 **Status.** This top-level README is an earlier narrative and artifact map. It is
-superseded by [`docs/blog/README.md`](docs/blog/README.md) for the current draft. Numerical claims below are retained for provenance only; the current behavior,
+superseded by [`docs/blog/README.md`](docs/blog/README.md); the LaTeX source is updated, but its PDF is not rebuilt. Numerical claims below are retained for provenance only; the current behavior,
 residual, geometry, reader, and intervention artifacts are the ones listed in the
 experiment groups.
 

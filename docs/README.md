@@ -5,7 +5,7 @@
 # Related work and positioning
 
 **Paper**: *Time Series Foundation Models Generalize with Holes on Circle Rotations*
-(AI4TS @ AAAI-27 workshop; archived earlier analysis; the current draft is `blog/README.md`).
+(AI4TS @ AAAI-27 workshop; LaTeX source updated to the current draft; PDF not rebuilt).
 
 **Scope.** One question: does a time series foundation model learn a context-conditioned
 rotation family on pure tones, or only a small support of it? TimesFM 2.5 is the main
@@ -278,7 +278,7 @@ intervention is complete.
 
 - `docs/README.md` (this file) — related work and positioning.
 - `docs/references.md` — bibliography notes.
-- `docs/paper/` — archived workshop source (`AnonymousSubmission2027.tex`); the current draft is `docs/blog/README.md`,
+- `docs/paper/` — current LaTeX source (`AnonymousSubmission2027.tex`); the current Markdown draft is `docs/blog/README.md`,
   `references.bib`, and figures.
 - `../README.md` — canonical manuscript, claims, figure map, and reproduce commands.
 - `../experiments/README.md` — group order, build order, and conventions.

@@ -1,8 +1,6 @@
-# Archived paper sources
+# Paper source
 
-These TeX/PDF files are an earlier analysis and are **not** the current draft. They use
-the old 141/150/19/9/8-band protocols and reference figures that no longer exist. Do not
-treat them as the submission source.
-
-The current four-page draft is [`docs/blog/README.md`](../blog/README.md); its experiments
-are under `experiments/`.
+`AnonymousSubmission2027.tex` tracks the current draft in `../blog/README.md` and uses
+the existing experiment figures. The PDF has not been rebuilt because the local TeX
+installation lacks `newtxtext`; the source is current, the PDF is stale. `CameraReady2027.*`
+and the reproducibility checklist are archived earlier versions.
