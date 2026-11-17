@@ -459,14 +459,10 @@ at patch boundaries, so these cells are an out-of-distribution diagnostic.
 | Full grid (natural and controlled) | 0.701 | 0.878 | 0.136 | 0.000 |
 | Integer bands, controlled advances | 0.683 | 0.889 | 0.061 | 0.000 |
 
-![Figure E1](../../experiments/0_failure/figs/heatmap.png)
+![Figure E1](../../experiments/0_failure/figs/appendix_heatmaps.png)
 
-**Figure E1: Controlled band-advance grid for TimesFM 2.5.** $\log_{10}$ NMSE over 60
+**Figure E1: Controlled band-advance grids for all three models.** $\log_{10}$ NMSE over 60
 bands and 20 advances. White points mark natural continuation.
-
-![Figure E2](../../experiments/0_failure/figs/appendix_heatmaps.png)
-
-**Figure E2: Controlled grid for Chronos-Bolt and Timestral.** Same layout as Figure E1.
 
 ## Appendix F. Exploratory Analysis of TimesFM Internals
 

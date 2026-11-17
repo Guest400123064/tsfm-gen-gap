@@ -168,11 +168,11 @@ def plot_appendix(data: dict) -> plt.Figure:
     apply_style()
     bands = np.asarray(data["design"]["bands"])
     deltas = np.asarray(data["design"]["deltas"])
-    names = ("bolt", "timestral")
-    vmin, vmax = limits(data, tuple(data["models"]), bands, deltas)
+    names = ("timesfm", "bolt", "timestral")
+    vmin, vmax = limits(data, names, bands, deltas)
     fig, axes = plt.subplots(
         1,
-        2,
+        3,
         figsize=(TEXT_WIDTH, TEXT_WIDTH * 9 / 16),
         sharey=True,
         constrained_layout=True,
