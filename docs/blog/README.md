@@ -3,16 +3,17 @@
 ## Abstract
 
 Time series foundation models can score well in aggregate while failing on elementary
-function classes. We study noiseless pure-tone continuation, where each target patch is an
-exact phase rotation. TimesFM 2.5 generalizes unevenly across frequency: successes and
-failures are interleaved. Its tokenizer phase rings are intact, while final-block ring
-quality is polarized; off-ring filtering changes mean NMSE by only 0.005, so ring
-distortion is mostly a symptom. A coarse reader trained on held-out bands still beats the
-model at every failing band. At six of eleven failing bands, one complex factor per band
-removes 79--97% of held-out in-band error; one is partial and four collapse. The model
-tracks phase but applies the wrong band-level gain and offset, with no shared correction.
-We identify neither a repair nor a circuit: the result is a band-local state-to-forecast
-miscalibration.
+function classes. On noiseless pure-tone continuation, all three models we test have
+failing frequencies. Per-frequency, phase-averaged natural NMSE spans 7e-5--2.07 for
+TimesFM 2.5, 0.002--1.19 for Chronos-Bolt, and 1.5e-5--0.98 for Timestral; successes and
+failures are interleaved. We focus on TimesFM. Its input representation preserves phase,
+and linear probes recover the target phase across held-out frequencies, so the failure is
+not missing information. At failing frequencies, the model often tracks phase but applies
+the wrong frequency-specific scale and rotation to the whole forecast: at six of eleven
+failing bands, one fitted scale-and-rotation factor removes 79--97% of held-out in-band
+error; one band is partial and four collapse. No shared correction exists. These results
+motivate per-frequency calibration diagnostics and broader frequency coverage, not just
+aggregate NMSE; we identify no repair or circuit.
 
 ## 1. Introduction
 
