@@ -26,7 +26,9 @@ gain/phase error.
   in-plane/full-state/plane-normal controls and exact baseline checks.
 - `reproject.py`: remove the off-ring p20 component with a least-squares harmonic filter
   on all 16 phases and rerun the deployed head; includes a random same-norm control.
-- `plot_figure3.py`: Figure 3 and the intervention summary.
+- `plot_figure3.py`: Figure 3, the intervention summary, and a b=7/b=8 comparison of
+  p20 phase states. Each example uses its own two-component PCA; the harmonic ring is
+  fitted on even phases and odd phases are shown as held out.
 
 ## Results
 
@@ -53,7 +55,9 @@ make
 
 Artifacts: `outputs/states.npz`, `outputs/geometry.json`, `outputs/readout.json`,
 `outputs/intervention.json`, `outputs/figure3_summary.json`, `outputs/reprojection.json`,
-`figs/figure3.png`, and `figs/reprojection.png`.
+`figs/figure3.png`, `figs/ring_examples.png`, and `figs/reprojection.png`.
+
+![b7/b8 ring comparison](figs/ring_examples.png)
 
 ![Figure 3](figs/figure3.png)
 

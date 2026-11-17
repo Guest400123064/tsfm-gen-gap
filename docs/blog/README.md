@@ -143,9 +143,37 @@ determined by the context.
 A controlled grid that varies $\Delta$ independently of $b$ appears in Appendix E as an
 out-of-distribution diagnostic.
 
-## 4. How Models Fail
+## 4. Failure Bands Retain Phase Structure
 
-### 4.1 Errors stay at the target frequency
+Does a failed forecast mean that TimesFM has lost the input phase? We examine the
+last-token state $p_{20}$ after transformer block 20 at each band and fit
+$h(\phi)=c+a\cos\phi+b'\sin\phi$ on the
+eight even phases, testing on the eight odd phases. At $b=8$, the states trace an almost
+exact ring (held-out $R^2=0.999$). At the badly failing $b=7$, the ring is distorted but
+still phase-ordered ($R^2=0.609$; Figure 2). Across all 60 bands, ring $R^2$ and NMSE have
+Spearman correlation $\rho=-0.820$. A failed forecast therefore need not imply an absent
+phase code.
+
+![Figure 2](../../experiments/2_representation/figs/ring_examples.png)
+
+**Figure 2: TimesFM 2.5 phase states at two copy bands.** Each panel uses a separate
+two-component PCA of the 16 $p_{20}$ states, so coordinates are not comparable across
+panels. Filled points are even phases used to fit the dashed harmonic ring; open points
+are held-out odd phases.
+
+The forecast head also remains causally responsive to this geometry. We perturb $p_{20}$
+along radial and tangential ring directions by $\epsilon\in\{0.01,0.05,0.1\}$ times the
+ring radius. At $b=7$ and $\epsilon=0.05$, radial edits produce gain response 1.007 and
+tangent edits produce phase response 1.008, where unit response means the output moves by
+the requested amount. Across 20 tested bands, median absolute responses are 1.005 and
+1.003; 19 bands are near unit, with $b=15$ the exception. These local responses do not
+correct the baseline forecast. Instead, they motivate a simple forecast-level test:
+perhaps a failing band needs only a fixed amplitude and phase correction. We therefore fit
+one complex gain per band and test it on held-out phases.
+
+## 5. How Models Fail
+
+### 5.1 Errors stay at the target frequency
 
 Table 2 splits each band's error into its in-band and out-of-band parts.
 
@@ -165,7 +193,7 @@ correct ($\mathrm{NMSE}\le 0.03$), where small leakage is a large fraction of a 
 error. The models place their forecasts at roughly the right frequency and get the
 amplitude and phase wrong.
 
-### 4.2 One complex gain per frequency
+### 5.2 One complex gain per frequency
 
 Within the band, a single complex gain per frequency describes most of each model's
 calibration behavior. At the calibration bands, dividing the held-out forecast by
@@ -182,13 +210,13 @@ $\hat\kappa_b$ removes 79--97% of in-band error. At four failing bands
 $25^\circ$--$64^\circ$ across inputs, so the model returns little coherent signal there.
 Appendix D lists every failing band.
 
-### 4.3 Gain and phase profiles
+### 5.3 Gain and phase profiles
 
-Plotting $\hat\kappa_b$ across bands gives each model a gain-phase profile (Figure 2).
+Plotting $\hat\kappa_b$ across bands gives each model a gain-phase profile (Figure 3).
 
-![Figure 2](../../experiments/1_residual/figs/kappa.png)
+![Figure 3](../../experiments/1_residual/figs/kappa.png)
 
-**Figure 2: Gain-phase profiles.** $|\hat\kappa_b|$ (top) and $\arg\hat\kappa_b$ (bottom)
+**Figure 3: Gain-phase profiles.** $|\hat\kappa_b|$ (top) and $\arg\hat\kappa_b$ (bottom)
 for the three models over 60 bands. Phase is weakly identified where the gain is near zero.
 
 The three profiles differ in shape:
@@ -207,7 +235,7 @@ for TimesFM and Timestral, while Chronos-Bolt's failures appear as a frequency c
 A two-tone test in Appendix C.3 shows that the profile is only approximately additive: a
 single-tone inverse filter is unstable and is not a repair.
 
-## 5. Related Work
+## 6. Related Work
 
 Evaluation studies have shown that TSFMs can fail on synthetic periodic signals and that
 aggregate zero-shot scores can hide specific blind spots (Datta Gupta, 2025; Wang et al.,
@@ -217,17 +245,19 @@ characterizing the form of the error on one task with an exact answer. Work on p
 spectral bias motivates measuring frequency in cycles per patch (Yu et al., 2025; Das et
 al., 2024; Ansari et al., 2024). Interpretability work on TSFMs studies internal
 representations and interventions (Wiliński et al., 2025; Pandey et al., 2025; Chemeris et
-al., 2026); our appendix includes an exploratory internal analysis of TimesFM, while the
-main text relies only on forecasts. The distinction between decodability and causal use is
-central to probing (Belinkov, 2022; Huang and Chang, 2025).
+al., 2026); we use a focused TimesFM case study to connect phase geometry and causal
+responses with forecast-level profiles. The distinction between decodability and causal use
+is central to probing (Belinkov, 2022; Huang and Chang, 2025).
 
-## 6. Conclusion
+## 7. Conclusion
 
 Leading TSFMs struggle to copy a sine wave. For TimesFM 2.5 and Timestral, failures
 concentrate on tones that repeat exactly every patch, where the answer is already in the
 context. Chronos-Bolt attenuates high frequencies across the board. In all three models the
 error stays at the target frequency and reduces, band by band, to a complex gain. The
-resulting gain-phase profiles separate failure modes that a single NMSE merges.
+resulting gain-phase profiles separate failure modes that a single NMSE merges. The TimesFM
+case study links this behavior to distorted but persistent phase geometry and intact local
+causal responses.
 
 Two directions follow. First, per-frequency profiles are cheap to compute and apply to any
 forecaster, so they could accompany aggregate scores when models are released or compared.
@@ -243,9 +273,9 @@ We study one noiseless function class at fixed amplitude, with a 512-sample cont
 complex gain $\hat\kappa_b$ is a description fitted with true targets on half the phases;
 it summarizes errors and makes no claim about how the models compute. We have no theory
 that predicts $\hat\kappa_b$. The failing threshold of 0.5 is descriptive. The internal
-analysis in Appendix F covers a single checkpoint, TimesFM 2.5. The two-tone test covers
-15 band pairs and two amplitude ratios; approximate additivity there does not establish a
-general composite transfer function.
+analysis covers a single checkpoint, TimesFM 2.5. The two-tone test covers 15 band pairs
+and two amplitude ratios; approximate additivity there does not establish a general
+composite transfer function.
 
 ## Appendix A. Task Details and Analytical Reference
 

@@ -141,6 +141,88 @@ def plot_reprojection(data: dict) -> plt.Figure:
     return fig
 
 
+def plot_ring_examples(
+    states: np.lib.npyio.NpzFile, geometry: dict
+) -> plt.Figure:
+    bands = states["bands"]
+    phases = states["phases"]
+    layer = states["p20"].reshape(len(bands), len(phases), -1)
+    records = {record["b"]: record for record in geometry["bands"]}
+    even = np.arange(0, len(phases), 2)
+    odd = np.arange(1, len(phases), 2)
+    design = np.column_stack(
+        [np.ones(len(even)), np.cos(phases[even]), np.sin(phases[even])]
+    )
+    angle = np.linspace(0, 2 * np.pi, 257)
+
+    apply_style()
+    fig, axes = plt.subplots(
+        2, 1, figsize=(COLUMN_WIDTH, COLUMN_WIDTH * 1.6), constrained_layout=True
+    )
+    for ax, band, label, status in zip(
+        axes,
+        (7.0, 8.0),
+        ("(a)", "(b)"),
+        ("copy failure", "copy success"),
+        strict=True,
+    ):
+        index = int(np.flatnonzero(np.isclose(bands, band))[0])
+        h = layer[index]
+        mean = h.mean(axis=0)
+        components = np.linalg.svd(h - mean, full_matrices=False)[2][:2]
+        points = (h - mean) @ components.T
+        center, a, b = np.linalg.lstsq(design, h[even], rcond=None)[0]
+        center = (center - mean) @ components.T
+        a = a @ components.T
+        b = b @ components.T
+        fit = center + np.cos(angle)[:, None] * a + np.sin(angle)[:, None] * b
+        color = BAND_COLORS["copy"]
+
+        ax.plot(
+            fit[:, 0],
+            fit[:, 1],
+            color=MUTED,
+            lw=1.0,
+            ls=(0, (4, 2)),
+            label="Even-phase fit",
+        )
+        ax.plot(points[:, 0], points[:, 1], color=color, lw=0.8, alpha=0.65)
+        ax.scatter(
+            points[even, 0],
+            points[even, 1],
+            color=color,
+            s=22,
+            label="Fit phases",
+            zorder=3,
+        )
+        ax.scatter(
+            points[odd, 0],
+            points[odd, 1],
+            facecolors="white",
+            edgecolors=color,
+            linewidths=1.0,
+            s=22,
+            label="Held-out phases",
+            zorder=3,
+        )
+        ax.set_aspect("equal", adjustable="box")
+        ax.margins(0.12)
+        ax.set_xlabel("PC 1")
+        ax.set_ylabel("PC 2")
+        ax.set_title(f"{label} $b={band:g}$: {status}", loc="left")
+        ax.text(
+            0.03,
+            0.97,
+            f"Held-out $R^2={records[band]['p20']['harmonic_r2']:.3f}$",
+            transform=ax.transAxes,
+            va="top",
+        )
+
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="outside lower center", ncol=3)
+    return fig
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
@@ -152,7 +234,15 @@ def main(argv=None) -> int:
     parser.add_argument(
         "--intervention", type=Path, default=HERE.parent / "outputs/intervention.json"
     )
+    parser.add_argument(
+        "--states", type=Path, default=HERE.parent / "outputs/states.npz"
+    )
     parser.add_argument("--figure", type=Path, default=HERE.parent / "figs/figure3.png")
+    parser.add_argument(
+        "--ring-examples",
+        type=Path,
+        default=HERE.parent / "figs/ring_examples.png",
+    )
     parser.add_argument(
         "--summary", type=Path, default=HERE.parent / "outputs/figure3_summary.json"
     )
@@ -276,6 +366,8 @@ def main(argv=None) -> int:
     fig.legend(handles, labels, loc="outside lower center", ncol=2)
 
     save_figure(fig, args.figure)
+    with np.load(args.states) as states:
+        save_figure(plot_ring_examples(states, geometry), args.ring_examples)
     print(f"wrote {args.summary}")
     return 0
 
