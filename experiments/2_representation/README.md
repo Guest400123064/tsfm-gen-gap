@@ -27,8 +27,8 @@ gain/phase error.
 - `reproject.py`: remove the off-ring p20 component with a least-squares harmonic filter
   on all 16 phases and rerun the deployed head; includes a random same-norm control.
 - `plot_figure3.py`: Figure 3, the intervention summary, and a b=7/b=8 comparison of
-  p20 phase states. Each example uses its own two-component PCA; the harmonic ring is
-  fitted on even phases and odd phases are shown as held out.
+  p20 phase states. Each example uses its own two-component PCA, with square panels and
+  shared axis limits; the harmonic ring is fitted on even phases and odd phases are held out.
 
 ## Results
 

@@ -80,7 +80,7 @@ Chronos-Bolt, and a flat response with dips at copy bands for Timestral.
 The profile requires only forecasts, about a thousand per model, and
 summarizes failure structure that aggregate scores leave hidden.
 
-\begin{figure}[t]
+\begin{figure}[!htb]
 \centering
 \includegraphics[width=\columnwidth]{../../experiments/0_failure/figs/teaser.png}
 \caption{Copying fails at some bands and succeeds at others.}
@@ -168,7 +168,7 @@ Table 1 compares copy and rotation bands. We call a band failing when
 its NMSE exceeds 0.5; the cut is descriptive, and the medians tell the
 same story.
 
-\begin{table}[t]
+\begin{table}[!htb]
 \centering
 \resizebox{\columnwidth}{!}{%
 \begin{tabular}{@{}lccc@{}}
@@ -215,35 +215,58 @@ distorted but still phase-ordered (\(R^2=0.609\); Figure 2). Across all
 \(\rho=-0.820\). A failed forecast therefore need not imply an absent
 phase code.
 
-\begin{figure}[t]
+\begin{figure}[!htb]
 \centering
 \includegraphics[width=\columnwidth]{../../experiments/2_representation/figs/ring_examples.png}
 \caption{TimesFM 2.5 phase states at two copy bands. Each panel uses a
-separate two-component PCA of the 16 \(p_{20}\) states, so coordinates
-are not comparable across panels. Filled points are even phases used to
-fit the dashed harmonic ring; open points are held-out odd phases.}
+separate two-component PCA of the 16 \(p_{20}\) states. Panels share
+axis limits, but PC directions are not aligned across bands. Filled
+points are even phases used to fit the dashed harmonic ring; open points
+are held-out odd phases.}
 \end{figure}
 
 The forecast head also remains causally responsive to this geometry. We
 perturb \(p_{20}\) along radial and tangential ring directions by
-\(\epsilon\in\{0.01,0.05,0.1\}\) times the ring radius. At \(b=7\) and
-\(\epsilon=0.05\), radial edits produce gain response 1.007 and tangent
-edits produce phase response 1.008, where unit response means the output
-moves by the requested amount. Across 20 tested bands, median absolute
-responses are 1.005 and 1.003; 19 bands are near unit, with \(b=15\) the
-exception. These local responses do not correct the baseline forecast.
-Instead, they motivate a simple forecast-level test: perhaps a failing
-band needs only a fixed amplitude and phase correction. We therefore fit
-one complex gain per band and test it on held-out phases.
+\(\epsilon\in\{0.01,0.05,0.1\}\) times the ring radius. At \(b=7\),
+radial edits change output log-amplitude and tangent edits change phase,
+with near-unit diagonal and small cross responses at all three scales
+(Table 2). Across 20 tested bands at \(\epsilon=0.05\), median absolute
+diagonal responses are 1.005 and 1.003; 19 bands are near unit, with
+\(b=15\) the exception.
+
+\begin{table}[!htb]
+\centering
+\small
+\begin{tabular}{@{}crrrr@{}}
+\toprule
+& \multicolumn{2}{c}{Radial} & \multicolumn{2}{c}{Tangent} \\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+$\epsilon$ & gain & phase & gain & phase \\
+\midrule
+0.01 & 1.006 & -0.017 & 0.012 & 1.009 \\
+0.05 & 1.007 & -0.017 & 0.012 & 1.008 \\
+0.10 & 1.009 & -0.017 & 0.012 & 1.006 \\
+\bottomrule
+\end{tabular}
+\caption{Local response matrix at \(b=7\). Central differences of output
+log-amplitude and phase, normalized by \(\epsilon\); phase is in radians.
+Near-constant diagonal responses across \(\epsilon\) indicate local
+linearity.}
+\end{table}
+
+These local responses do not correct the baseline forecast. Instead,
+they motivate a simple forecast-level test: perhaps a failing band needs
+only a fixed amplitude and phase correction. We therefore fit one
+complex gain per band and test it on held-out phases.
 
 \section{5. How Models Fail}\label{how-models-fail}
 
 \subsection{5.1 Errors stay at the target
 frequency}\label{errors-stay-at-the-target-frequency}
 
-Table 2 splits each band's error into its in-band and out-of-band parts.
+Table 3 splits each band's error into its in-band and out-of-band parts.
 
-\begin{table}[t]
+\begin{table}[!htb]
 \centering
 \small
 \resizebox{\columnwidth}{!}{%
@@ -294,7 +317,7 @@ profiles}\label{gain-and-phase-profiles}
 Plotting \(\hat\kappa_b\) across bands gives each model a gain-phase
 profile (Figure 3).
 
-\begin{figure}[t]
+\begin{figure}[!htb]
 \centering
 \includegraphics[width=\columnwidth]{../../experiments/1_residual/figs/kappa.png}
 \caption{Gain-phase profiles for the three models.}
@@ -513,13 +536,13 @@ TimesFM has scattered notches, and Timestral is mostly flat with
 isolated notches. The all-band residual below includes collapse bands;
 it is not a claim that one factor explains every failure.
 
-\begin{figure}[t]
+\begin{figure}[!htb]
 \centering
 \includegraphics[width=\columnwidth]{../../experiments/1_residual/figs/kappa.png}
 \caption{Forecast-only frequency response for the three models.}
 \end{figure}
 
-\begin{table}[t]
+\begin{table}[!htb]
 \centering
 \resizebox{\columnwidth}{!}{%
 \begin{tabular}{@{}lrrr@{}}
@@ -534,7 +557,7 @@ Timestral-209M & 0.055 & 3 & 2/0/1 \\
 \caption{Natural continuation and calibration labels.}
 \end{table}
 
-\begin{table}[t]
+\begin{table}[!htb]
 \centering
 \resizebox{\columnwidth}{!}{%
 \begin{tabular}{@{}lrrr@{}}
@@ -562,7 +585,7 @@ actual forecast against the ideal target, and \texttt{e\_shuffle} uses $\kappa$
 from random unrelated bands. A plug-in inverse filter is reported as
 \texttt{e\_inverse}.
 
-\begin{table}[t]
+\begin{table}[!htb]
 \centering
 \resizebox{\columnwidth}{!}{%
 \begin{tabular}{@{}lrrrr@{}}
@@ -605,7 +628,7 @@ when only the reduction is large, and collapse otherwise.
 \subsection{D.2 TimesFM failing
 bands}\label{d.2-timesfm-failing-bands}
 
-\begin{table}[t]
+\begin{table}[!htb]
 \centering
 \resizebox{\columnwidth}{!}{%
 \begin{tabular}{@{}rrrrrr@{}}
@@ -628,7 +651,7 @@ $b$ & NMSE & $E_{\mathrm{out}}$ & $E_{\mathrm{in}}$ & after $\hat\kappa_b$ & red
 \caption{Per-band error decomposition for TimesFM's failing bands.}
 \end{table}
 
-\begin{table}[t]
+\begin{table}[!htb]
 \centering
 \scriptsize
 \resizebox{\columnwidth}{!}{%
@@ -660,7 +683,7 @@ amplification.
 \subsection{D.3 Labels across
 models}\label{d.3-labels-across-models}
 
-\begin{table}[t]
+\begin{table}[!htb]
 \centering
 \resizebox{\columnwidth}{!}{%
 \begin{tabular}{@{}lcccc@{}}
@@ -699,7 +722,7 @@ with 20 advances \(\Delta\in\{0,0.1\pi,\dots,1.9\pi\}\) at each of the
 \(\Delta=2\pi b \pmod{2\pi}\). Other advances introduce phase jumps at
 patch boundaries, so these cells are an out-of-distribution diagnostic.
 
-\begin{table}[t]
+\begin{table}[!htb]
 \centering
 \resizebox{\columnwidth}{!}{%
 \begin{tabular}{@{}lcccc@{}}
@@ -714,13 +737,13 @@ Integer bands, controlled advances & 0.683 & 0.889 & 0.061 & 0.000 \\
 \end{table}
 
 
-\begin{figure}[t]
+\begin{figure}[!htb]
 \centering
 \includegraphics[width=\columnwidth]{../../experiments/0_failure/figs/appendix_heatmaps.png}
 \caption{Controlled band-advance grids for all three models.}
 \end{figure}
 
-\begin{figure}[t]
+\begin{figure}[!htb]
 \centering
 \includegraphics[width=\columnwidth]{../../experiments/2_representation/figs/figure3.png}
 \caption{Phase-ring geometry and readers.}

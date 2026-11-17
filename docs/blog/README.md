@@ -157,25 +157,36 @@ phase code.
 ![Figure 2](../../experiments/2_representation/figs/ring_examples.png)
 
 **Figure 2: TimesFM 2.5 phase states at two copy bands.** Each panel uses a separate
-two-component PCA of the 16 $p_{20}$ states, so coordinates are not comparable across
-panels. Filled points are even phases used to fit the dashed harmonic ring; open points
-are held-out odd phases.
+two-component PCA of the 16 $p_{20}$ states. Panels share axis limits, but PC directions
+are not aligned across bands. Filled points are even phases used to fit the dashed harmonic
+ring; open points are held-out odd phases.
 
 The forecast head also remains causally responsive to this geometry. We perturb $p_{20}$
 along radial and tangential ring directions by $\epsilon\in\{0.01,0.05,0.1\}$ times the
-ring radius. At $b=7$ and $\epsilon=0.05$, radial edits produce gain response 1.007 and
-tangent edits produce phase response 1.008, where unit response means the output moves by
-the requested amount. Across 20 tested bands, median absolute responses are 1.005 and
-1.003; 19 bands are near unit, with $b=15$ the exception. These local responses do not
-correct the baseline forecast. Instead, they motivate a simple forecast-level test:
-perhaps a failing band needs only a fixed amplitude and phase correction. We therefore fit
-one complex gain per band and test it on held-out phases.
+ring radius. At $b=7$, radial edits change output log-amplitude and tangent edits change
+phase, with near-unit diagonal and small cross responses at all three scales (Table 2).
+Across 20 tested bands at $\epsilon=0.05$, median absolute diagonal responses are 1.005
+and 1.003; 19 bands are near unit, with $b=15$ the exception.
+
+| | Radial gain | Radial phase | Tangent gain | Tangent phase |
+|---:|---:|---:|---:|---:|
+| $\epsilon=0.01$ | 1.006 | -0.017 | 0.012 | 1.009 |
+| $\epsilon=0.05$ | 1.007 | -0.017 | 0.012 | 1.008 |
+| $\epsilon=0.10$ | 1.009 | -0.017 | 0.012 | 1.006 |
+
+**Table 2: Local response matrix at $b=7$.** Central differences of output log-amplitude
+and phase, normalized by $\epsilon$; phase is in radians. Near-constant diagonal responses
+across $\epsilon$ indicate local linearity.
+
+These local responses do not correct the baseline forecast. Instead, they motivate a
+simple forecast-level test: perhaps a failing band needs only a fixed amplitude and phase
+correction. We therefore fit one complex gain per band and test it on held-out phases.
 
 ## 5. How Models Fail
 
 ### 5.1 Errors stay at the target frequency
 
-Table 2 splits each band's error into its in-band and out-of-band parts.
+Table 3 splits each band's error into its in-band and out-of-band parts.
 
 | | TimesFM 2.5 | Chronos-Bolt | Timestral |
 |---|:---:|:---:|:---:|
@@ -184,7 +195,7 @@ Table 2 splits each band's error into its in-band and out-of-band parts.
 | In-band share of total error | 0.84 | 0.96 | 0.79 |
 | Lowest per-band in-band share | 0.63 | 0.65 | 0.61 |
 
-**Table 2: In-band error dominates.** Shares are pooled over the bands with
+**Table 3: In-band error dominates.** Shares are pooled over the bands with
 $\mathrm{NMSE}\ge 0.05$.
 
 On every band with non-trivial error, for all three models, most of the error lies at the

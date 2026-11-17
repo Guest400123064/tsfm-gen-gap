@@ -157,8 +157,9 @@ def plot_ring_examples(
 
     apply_style()
     fig, axes = plt.subplots(
-        2, 1, figsize=(COLUMN_WIDTH, COLUMN_WIDTH * 1.6), constrained_layout=True
+        2, 1, figsize=(COLUMN_WIDTH, COLUMN_WIDTH * 2), constrained_layout=True
     )
+    limit = 0.0
     for ax, band, label, status in zip(
         axes,
         (7.0, 8.0),
@@ -176,6 +177,9 @@ def plot_ring_examples(
         a = a @ components.T
         b = b @ components.T
         fit = center + np.cos(angle)[:, None] * a + np.sin(angle)[:, None] * b
+        limit = max(
+            limit, float(np.max(np.abs(points))), float(np.max(np.abs(fit)))
+        )
         color = BAND_COLORS["copy"]
 
         ax.plot(
@@ -206,7 +210,6 @@ def plot_ring_examples(
             zorder=3,
         )
         ax.set_aspect("equal", adjustable="box")
-        ax.margins(0.12)
         ax.set_xlabel("PC 1")
         ax.set_ylabel("PC 2")
         ax.set_title(f"{label} $b={band:g}$: {status}", loc="left")
@@ -217,6 +220,11 @@ def plot_ring_examples(
             transform=ax.transAxes,
             va="top",
         )
+
+    limit *= 1.08
+    for ax in axes:
+        ax.set_xlim(-limit, limit)
+        ax.set_ylim(-limit, limit)
 
     handles, labels = axes[0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="outside lower center", ncol=3)
