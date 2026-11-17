@@ -2,9 +2,9 @@
 
 ## Abstract
 
-Time series foundation models can score well in aggregate while failing on elementary
-function classes. On noiseless pure-tone continuation, all three models we test have
-failing frequencies. Per-frequency, phase-averaged natural NMSE spans 7e-5--2.07 for
+Despite their strong aggregate scores, time series foundation models can fail on
+elementary function classes: on noiseless pure-tone continuation, all three models we
+test have failing frequencies. Per-frequency, phase-averaged natural NMSE spans 7e-5--2.07 for
 TimesFM 2.5, 0.002--1.19 for Chronos-Bolt, and 1.5e-5--0.98 for Timestral; successes and
 failures are interleaved. We focus on TimesFM. Its input representation preserves phase,
 and linear probes recover the target phase across held-out frequencies, so the failure is
