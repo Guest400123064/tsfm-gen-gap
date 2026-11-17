@@ -18,11 +18,11 @@ ROOT = HERE.parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
 from gap.plotting import (  # noqa: E402
+    COLUMN_WIDTH,
     INK,
     MODEL_COLORS,
     MODEL_LABELS,
     MUTED,
-    TEXT_WIDTH,
     apply_style,
     save_figure,
 )
@@ -84,7 +84,7 @@ def plot_teaser(data: dict) -> plt.Figure:
     fig, (ax_a, ax_b, ax_c) = plt.subplots(
         3,
         1,
-        figsize=(TEXT_WIDTH, TEXT_WIDTH * 3 / 4),
+        figsize=(COLUMN_WIDTH, COLUMN_WIDTH * 5 / 4),
         constrained_layout=True,
     )
     ax_a.plot(
@@ -150,7 +150,7 @@ def plot_heatmap(data: dict) -> plt.Figure:
     deltas = np.asarray(data["design"]["deltas"])
     vmin, vmax = limits(data, tuple(data["models"]), bands, deltas)
     fig, ax = plt.subplots(
-        figsize=(TEXT_WIDTH, TEXT_WIDTH * 9 / 16), constrained_layout=True
+        figsize=(COLUMN_WIDTH, COLUMN_WIDTH * 9 / 16), constrained_layout=True
     )
     image = draw_heatmap(ax, data, "timesfm", bands, deltas, vmin, vmax)
     ax.set_ylabel("Band $b$ (cycles per 32 samples)")
@@ -171,15 +171,18 @@ def plot_appendix(data: dict) -> plt.Figure:
     names = ("timesfm", "bolt", "timestral")
     vmin, vmax = limits(data, names, bands, deltas)
     fig, axes = plt.subplots(
-        1,
         3,
-        figsize=(TEXT_WIDTH, TEXT_WIDTH * 9 / 16),
+        1,
+        figsize=(COLUMN_WIDTH, COLUMN_WIDTH * 2.4),
+        sharex=True,
         sharey=True,
         constrained_layout=True,
     )
     image = None
     for ax, name in zip(axes, names, strict=True):
         image = draw_heatmap(ax, data, name, bands, deltas, vmin, vmax)
+    for ax in axes[:-1]:
+        ax.set_xlabel("")
     axes[0].set_ylabel("Band $b$ (cycles per 32 samples)")
     fig.colorbar(
         image,

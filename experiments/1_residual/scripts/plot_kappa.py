@@ -18,10 +18,10 @@ ROOT = HERE.parents[2]
 
 sys.path.insert(0, str(ROOT / "src"))
 from gap.plotting import (  # noqa: E402
+    COLUMN_WIDTH,
     MODEL_COLORS,
     MODEL_LABELS,
     MODEL_LINESTYLES,
-    TEXT_WIDTH,
     apply_style,
     save_figure,
 )
@@ -40,7 +40,7 @@ def main(argv=None) -> int:
     fig, axes = plt.subplots(
         2,
         1,
-        figsize=(TEXT_WIDTH, TEXT_WIDTH * 9 / 16),
+        figsize=(COLUMN_WIDTH, COLUMN_WIDTH),
         sharex=True,
         constrained_layout=True,
     )
@@ -59,12 +59,14 @@ def main(argv=None) -> int:
     axes[0].set_yticks([0, 0.25, 0.5, 0.75, 1.0])
     axes[0].set_ylabel(r"$|\hat{\kappa}_b|$")
     axes[0].set_title("(a) Amplitude gain", loc="left")
-    axes[0].legend(
-        loc="upper right",
-        bbox_to_anchor=(1.0, 1.18),
-        ncol=3,
-        borderaxespad=0,
-        handlelength=2.6,
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(
+        handles,
+        labels,
+        loc="outside upper center",
+        ncol=2,
+        handlelength=2.0,
+        columnspacing=0.8,
     )
     axes[1].set_ylim(-180, 180)
     axes[1].set_yticks([-180, -90, 0, 90, 180])

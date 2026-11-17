@@ -22,7 +22,6 @@ from gap.plotting import (  # noqa: E402
     COLUMN_WIDTH,
     MUTED,
     READER_COLORS,
-    TEXT_WIDTH,
     apply_style,
     save_figure,
 )
@@ -186,7 +185,12 @@ def main(argv=None) -> int:
     args.summary.write_text(json.dumps(summary, indent=2) + "\n")
 
     apply_style()
-    fig, axes = plt.subplots(1, 3, figsize=(TEXT_WIDTH, 3.8), constrained_layout=True)
+    fig, axes = plt.subplots(
+        3,
+        1,
+        figsize=(COLUMN_WIDTH, COLUMN_WIDTH * 2.2),
+        constrained_layout=True,
+    )
     image = axes[0].imshow(
         ring,
         aspect="auto",
@@ -269,7 +273,7 @@ def main(argv=None) -> int:
     axes[2].set_ylabel("Reader NMSE")
     axes[2].set_title("(c) Phase readers", loc="left")
     handles, labels = axes[2].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="outside lower center", ncol=4)
+    fig.legend(handles, labels, loc="outside lower center", ncol=2)
 
     save_figure(fig, args.figure)
     print(f"wrote {args.summary}")
