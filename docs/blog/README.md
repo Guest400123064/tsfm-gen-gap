@@ -260,33 +260,44 @@ al., 2026); we use a focused TimesFM case study to connect phase geometry and ca
 responses with forecast-level profiles. The distinction between decodability and causal use
 is central to probing (Belinkov, 2022; Huang and Chang, 2025).
 
+Concurrent work, *Foundations without Fundamentals*, identifies a closely related strain of
+zero-shot failure on basic tasks (Ghoroghchian et al., 2026). Our study differs in
+resolution: by decomposing the residual, we show that both the failure and the appropriate
+gain-phase correction are band-specific.
+
 ## 7. Conclusion
 
-Leading TSFMs struggle to copy a sine wave. For TimesFM 2.5 and Timestral, failures
-concentrate on tones that repeat exactly every patch, where the answer is already in the
-context. Chronos-Bolt attenuates high frequencies across the board. In all three models the
-error stays at the target frequency and reduces, band by band, to a complex gain. The
-resulting gain-phase profiles separate failure modes that a single NMSE merges. The TimesFM
-case study links this behavior to distorted but persistent phase geometry and intact local
-causal responses.
+Leading TSFMs can fail on a sine-wave continuation whose answer is already present in the
+context. The failures are structured rather than undifferentiated: gain-phase profiles
+separate model-specific error patterns, while the TimesFM case study finds distorted but
+persistent phase geometry and intact local causal responses.
 
-Two directions follow. First, per-frequency profiles are cheap to compute and apply to any
-forecaster, so they could accompany aggregate scores when models are released or compared.
-Second, the copy failure raises questions about training data, objectives, and patch
-alignment that this study leaves open. One observation may guide that work: TimesFM's
-solved copy bands include $b=1,2,4,8$, whose periods are whole numbers of samples, but also
-$b=3$ and $b=12$. The whole-period pattern is therefore a lead, not a rule.
+Why these failures arise remains open. Patch alignment is one hypothesis, but not a
+complete explanation. Architecture, training objectives, the frequency content of
+pretraining data, and interactions among them could all produce band-specific behavior.
+Controlled retraining and architectural ablations are needed to distinguish these causes;
+our diagnostics do not identify one.
+
+The immediate implication is for evaluation. Aggregate real-world benchmarks measure
+average forecast quality, but controlled generative tasks expose failure modes that
+averages hide and provide a precise target for studying their causes. Per-frequency
+residual profiles are a cheap step in that direction, not a general repair.
 
 ## Limitations
 
 We study one noiseless function class at fixed amplitude, with a 512-sample context and a
-32-sample horizon. The in-band split resolves frequency only to about $\pm 0.5$ band. The
-complex gain $\hat\kappa_b$ is a description fitted with true targets on half the phases;
-it summarizes errors and makes no claim about how the models compute. We have no theory
-that predicts $\hat\kappa_b$. The failing threshold of 0.5 is descriptive. The internal
-analysis covers a single checkpoint, TimesFM 2.5. The two-tone test covers 15 band pairs
-and two amplitude ratios; approximate additivity there does not establish a general
-composite transfer function.
+32-sample horizon. This deliberate control limits ecological validity: our results diagnose
+a specific failure mode, not average real-world performance. The in-band split resolves
+frequency only to about $\pm 0.5$ band. The complex gain $\hat\kappa_b$ is a description
+fitted with true targets on half the phases; it summarizes errors and makes no claim about
+how the models compute. We have no theory that predicts $\hat\kappa_b$, and the failing
+threshold of 0.5 is descriptive.
+
+Model coverage is also limited. We evaluate only three patch-based TSFMs, and the internal
+analysis covers a single TimesFM 2.5 checkpoint. We cannot separate architecture from
+training loss or data, or assume that the same taxonomy holds for other model families. The
+two-tone test covers 15 band pairs and two amplitude ratios; approximate additivity there
+does not establish a general composite transfer function.
 
 ## Appendix A. Task Details and Analytical Reference
 
