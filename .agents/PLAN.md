@@ -163,6 +163,14 @@ context 512, horizon 32. Cache last-token `p0/p5/p10/p15/p20` states to
   collapse (b6, b13.5, b14, b15). No shared κ.
 - Uses true band/phase labels; in-band only; not a repair or layer localization.
 
+### E8 — two-tone superposition (completed, `1_residual`)
+
+- Feed two natural tones, two amplitude ratios, 16 phase pairs; compare actual joint
+  coefficients with the sum of single-tone κ predictions.
+- Observed: e_super 0.090/0.021/0.094 vs e_joint 0.624/0.515/0.269; shuffle 0.466/0.448/0.260.
+  Approximate additivity, but inverse filter unstable (5.10/2.55/0.23). Not a repair.
+- Appendix C.4.
+
 ## Analysis rules
 
 - **Failure:** `NMSE > 0.5` is a descriptive cut only; it is not a natural boundary and

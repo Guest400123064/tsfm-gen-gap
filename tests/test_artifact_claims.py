@@ -104,12 +104,14 @@ def test_reprojection_is_not_a_repair():
 
 def test_kappa_calibration_and_collapse_counts():
     kappa = read("experiments/1_residual/outputs/kappa.json")
-    summary = kappa["summary"]
+    summary = kappa["models"]["timesfm"]["summary"]
     assert summary["failing_n"] == 11
     assert summary["calibration_n"] == 6
     assert summary["partial_n"] == 1
     assert summary["collapse_n"] == 4
-    rows = {row["b"]: row for row in kappa["failing"]}
+    assert kappa["models"]["bolt"]["summary"]["failing_n"] == 40
+    assert kappa["models"]["timestral"]["summary"]["failing_n"] == 3
+    rows = {row["b"]: row for row in kappa["models"]["timesfm"]["failing"]}
     assert rows[5.0]["e_in_after"] == pytest.approx(0.054, abs=2e-3)
     assert rows[5.0]["abs_kappa"] == pytest.approx(0.359, abs=2e-3)
     assert rows[10.0]["e_in_after"] == pytest.approx(0.033, abs=2e-3)
@@ -117,3 +119,12 @@ def test_kappa_calibration_and_collapse_counts():
     assert rows[15.0]["classification"] == "collapse"
     assert rows[6.0]["classification"] == "collapse"
     assert rows[11.0]["classification"] == "partial"
+
+
+def test_superposition_is_partial_not_a_repair():
+    superposition = read("experiments/1_residual/outputs/superposition.json")
+    timesfm = superposition["models"]["timesfm"]["summary"]
+    assert timesfm["mean_e_super"] == pytest.approx(0.090, abs=2e-3)
+    assert timesfm["mean_e_joint"] == pytest.approx(0.624, abs=2e-3)
+    assert timesfm["mean_e_shuffle"] == pytest.approx(0.466, abs=2e-3)
+    assert timesfm["mean_e_inverse"] > 1.0

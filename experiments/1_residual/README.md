@@ -33,7 +33,10 @@ collapse. It uses true band and phase labels and is diagnostic, not a repair.
 make
 ```
 
-Artifacts: `outputs/decomposition.json`, `outputs/kappa.json`.
+Artifacts: `outputs/decomposition.json`, `outputs/kappa.json`,
+`outputs/superposition.json`, and `figs/kappa.png`.
+
+![κ curves](figs/kappa.png)
 
 ## Results
 

@@ -6,7 +6,9 @@ Despite their strong aggregate scores, time series foundation models can fail on
 elementary function classes: on noiseless pure-tone continuation, all three models we
 test have failing frequencies. Per-frequency, phase-averaged natural NMSE spans 7e-5--2.07 for
 TimesFM 2.5, 0.002--1.19 for Chronos-Bolt, and 1.5e-5--0.98 for Timestral; successes and
-failures are interleaved. We focus on TimesFM. Its input representation preserves phase,
+failures are interleaved. The same forecast-only complex response is measurable in all
+three models, with different shapes; we focus internally on TimesFM. Its input
+representation preserves phase,
 and linear probes recover the target phase across held-out frequencies, so the failure is
 not missing information. At failing frequencies, the model often tracks phase but applies
 the wrong frequency-specific scale and rotation to the whole forecast: at six of eleven
@@ -205,6 +207,12 @@ moves gain and phase at unit rate. It is also consistent with the residual mix i
 C: gain and phase are the magnitude and angle of the same per-band factor. The factors are
 not shared: their gains and offsets vary by band, so no single correction works across
 bands.
+
+The same forecast-only diagnostic can be run on all three models. Their curves are
+qualitatively different (Figure C1): Chronos-Bolt is low-pass with attenuation above
+roughly b10, TimesFM has scattered notches, and Timestral is mostly flat with a few
+notches. The single-factor description fits the calibration bands, not the collapse bands;
+we do not claim that one number explains every failure.
 
 The κ test uses true band and phase labels and corrects only the in-band component; it is a
 diagnostic, not a repair. It also cannot distinguish a distorted ring placement from a
@@ -445,6 +453,47 @@ Six bands are calibration failures: phase is tracked, but a single complex gain/
 wrong; one factor removes 79--97% of held-out in-band error (median 90%). b11 is partial.
 Four bands collapse: gains are at most 0.29 and phase spread reaches 25--64°, so a single
 factor does not recover them. The factors are not shared across bands.
+
+### C.3 Forecast-only response across models
+
+The κ diagnostic uses only stored forecasts and the known band labels. It can therefore be
+repeated for all three models; no internal states are needed. The curves are shown in
+Figure C1. Chronos-Bolt acts as a low-pass filter, TimesFM has scattered notches, and
+Timestral is mostly flat with isolated notches. The summary below reports the all-band
+residual after applying one κ per band, including collapse bands; it is not a claim that a
+single factor explains every failure.
+
+![Figure C1](../../experiments/1_residual/figs/kappa.png)
+
+**Figure C1: Forecast-only frequency response.** |κ| and arg κ per band for the three
+models. This is a behavioral characterization, not an internal mechanism.
+
+| model | natural NMSE | failing | calib/partial/collapse | in-band after κ | E_out | all-band share |
+|---|---:|---:|---:|---:|---:|---:|
+| TimesFM 2.5 | 0.284 | 11 | 6/1/4 | 0.102 | 0.045 | 48% |
+| Chronos-Bolt | 0.694 | 40 | 4/2/34 | 0.987 | 0.031 | -47% |
+| Timestral-209M | 0.055 | 3 | 2/0/1 | 0.022 | 0.012 | 38% |
+
+### C.4 Two-tone superposition
+
+We feed two natural tones at bands b1 and b2, with amplitude ratios 1:1 and 1:0.5 and 16
+random phase pairs (480 contexts per model). The single-tone κ curve predicts each
+component; we compare that sum with the actual joint in-band coefficients. `e_super` is
+the residual of this prediction, `e_joint` the residual of the actual forecast against the
+ideal target, and `e_shuffle` uses κ from random unrelated bands. A plug-in inverse filter
+is reported as `e_inverse`.
+
+| model | e_super | e_joint | e_shuffle | e_inverse |
+|---|---:|---:|---:|---:|
+| TimesFM 2.5 | 0.090 | 0.624 | 0.466 | 5.099 |
+| Chronos-Bolt | 0.021 | 0.515 | 0.448 | 2.545 |
+| Timestral-209M | 0.094 | 0.269 | 0.260 | 0.230 |
+
+Superposition is approximate: κ predicts the composite substantially better than the ideal
+target and far better than the shuffle control, but the residual is not zero. A direct
+inverse filter is unstable (e_inverse > 1 for TimesFM and Chronos-Bolt), so this is not a
+repair. Single-tone calibration does not yet transfer to composite signals; cross-frequency
+interference remains.
 
 ## Appendix D: Reader and intervention details
 
