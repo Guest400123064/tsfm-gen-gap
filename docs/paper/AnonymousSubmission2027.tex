@@ -51,7 +51,7 @@ measurements expose structure that aggregate metrics conceal.
 
 Time series foundation models (TSFMs) such as TimesFM, Chronos, and
 Timestral forecast zero-shot across domains, and their averages on
-benchmarks such as GIFT-Eval and fev-bench keep improving \citep{das2024timesfm,ansari2024chronos,aksu2024gifteval}. An average records how
+benchmarks such as GIFT-Eval and fev-bench keep improving \citep{das2024timesfm,ansari2024chronos,petralia2026timestral,aksu2024gifteval,shchur2026fevbench}. An average records how
 often a model errs. To see how it errs, we need a task whose correct
 answer is known exactly. Prior work shows that aggregate scores can hide
 regime-dependent errors, spectral blind spots, and failures on synthetic
@@ -118,10 +118,11 @@ patch, \(y(\tau)=x(480+\tau)\); we call these copy bands. At fractional
 call these rotation bands. We use 60 bands,
 \(b\in\{0.25,0.5,\dots,15\}\), and 16 initial phases
 \(\phi_0=2\pi k/16\), giving 960 contexts per model. TimesFM 2.5 and
-Timestral use 32-sample patches. Chronos-Bolt uses 16-sample patches, so
-its own patches repeat exactly only at even \(b\); the 32-sample window
-repeats at every integer \(b\). A task-aware analytical reference solves
-every context to machine precision (Appendix A).
+Timestral use 32-sample patches, while Chronos-Bolt uses 16-sample
+patches \citep{google2025timesfm25,petralia2026timestral,amazon2024chronosbolt}.
+Chronos-Bolt's own patches therefore repeat exactly only at even \(b\);
+the 32-sample window repeats at every integer \(b\). A task-aware
+analytical reference solves every context to machine precision (Appendix A).
 
 \subsection{2.2 Error measurements}\label{error-measurements}
 
@@ -320,12 +321,13 @@ are held-out odd phases.}
 
 Readout provides a stronger test of persistent information. A ridge
 reader pooled across bands predicts the target phasor from \(p_{20}\)
-and is tested on held-out blocks of ten bands. It beats both the model's
-in-band error and its own shuffle control at 10 of 11 failing bands;
-at \(b=13.5\), it beats the model but not the shuffle control. Target
-phasors therefore remain linearly accessible in most failing states,
-although this readout does not identify the computation used by the
-deployed forecast head (Appendix F.2).
+and is tested on held-out blocks of ten bands. We train a shuffled-target
+control to test probe selectivity \citep{hewitt2019control}. The pooled
+reader beats both the model's in-band error and this control at 10 of 11
+failing bands; at \(b=13.5\), it beats the model but not the control.
+Target phasors therefore remain linearly accessible in most failing
+states, although this readout does not identify the computation used by
+the deployed forecast head \citep{huang2025causality} (Appendix F.2).
 
 The forecast head also remains causally responsive to the ring
 geometry. We perturb \(p_{20}\) along radial and tangential directions
@@ -364,14 +366,14 @@ miscalibrated.
 \section{6. Related Work}\label{related-work}
 
 Evaluation studies have shown that TSFMs can fail on synthetic periodic
-signals and that aggregate zero-shot scores can hide specific blind
-spots \citep{dattagupta2025periodic,wang2025frequency,wang2026regime}. Failure
+and compositional tasks and that aggregate zero-shot scores can hide
+specific blind spots \citep{dattagupta2025periodic,karaouli2025foundational,potosnak2025compositional,wang2025frequency,wang2026regime}. Failure
 catalogs and benchmarks such as GIFT-Eval and fev-bench record where
-models fail across many settings \citep{aksu2024gifteval}; we complement them
+models fail across many settings \citep{aksu2024gifteval,shchur2026fevbench}; we complement them
 by characterizing the form of the error on one task with an exact
-answer. Work on patching and spectral bias motivates measuring frequency
-in cycles per patch \citep{yu2025biases,das2024timesfm,ansari2024chronos}. Interpretability work on TSFMs studies internal representations
-and interventions \citep{wilinski2025interventions,pandey2025semantics,chemeris2026aionoscope}; we use a focused TimesFM case study to connect phase geometry and causal responses with forecast-level profiles. The distinction
+answer. Work on patching and frequency-dependent design biases motivates
+measuring frequency in cycles per patch \citep{yu2025biases,das2024timesfm,amazon2024chronosbolt}. Interpretability work on TSFMs studies internal representations
+and interventions \citep{wilinski2025interventions,pandey2025semantics,chemeris2026aionoscope,yang2026dynamical}; we use a focused TimesFM case study to connect phase geometry and causal responses with forecast-level profiles. The distinction
 between decodability and causal use is central to probing \citep{belinkov2022probing,huang2025causality}.
 
 Concurrent work, \emph{Foundations without Fundamentals}, identifies a
@@ -465,7 +467,8 @@ All models receive the same 512-sample noiseless context and return a
 32-step median forecast: TimesFM 2.5 uses its point forecast,
 Chronos-Bolt its 0.5 quantile, and Timestral its median output. We apply
 no covariates, clipping, rounding, or differencing. Chronos-Bolt and
-Timestral use 512 samples, shorter than their native maximum contexts.
+Timestral use 512 samples, shorter than their native maximum contexts
+\citep{amazon2024chronosbolt,petralia2026timestral}.
 Batch size is 64, and all other settings are library defaults.
 
 \section{Appendix C. Exact Error

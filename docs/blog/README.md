@@ -19,7 +19,8 @@ expose structure that aggregate metrics conceal.
 
 Time series foundation models (TSFMs) such as TimesFM, Chronos, and Timestral forecast
 zero-shot across domains, and their averages on benchmarks such as GIFT-Eval and fev-bench
-keep improving (Das et al., 2024; Ansari et al., 2024; Aksu et al., 2024). An average
+keep improving (Das et al., 2024; Ansari et al., 2024; Petralia et al., 2026; Aksu et al.,
+2024; Shchur et al., 2026). An average
 records how often a model errs. To see how it errs, we need a task whose correct answer is
 known exactly. Prior work shows that aggregate scores can hide regime-dependent errors,
 spectral blind spots, and failures on synthetic periodic signals (Wang et al., 2026;
@@ -228,10 +229,11 @@ ring; open points are held-out odd phases.
 
 Readout provides a stronger test of persistent information. A ridge reader pooled across
 bands predicts the target phasor from $p_{20}$ and is tested on held-out blocks of ten
-bands. It beats both the model's in-band error and its own shuffle control at 10 of 11
-failing bands; at $b=13.5$, it beats the model but not the shuffle control. Target phasors
-therefore remain linearly accessible in most failing states, although this readout does not
-identify the computation used by the deployed forecast head (Appendix F.2).
+bands. We train a shuffled-target control to test probe selectivity (Hewitt and Liang,
+2019). The pooled reader beats both the model's in-band error and this control at 10 of 11
+failing bands; at $b=13.5$, it beats the model but not the control. Target phasors therefore
+remain linearly accessible in most failing states, although this readout does not identify
+the computation used by the deployed forecast head (Huang and Chang, 2025; Appendix F.2).
 
 The forecast head also remains causally responsive to the ring geometry. We perturb $p_{20}$
 along radial and tangential directions by $\epsilon\in\{0.01,0.05,0.1\}$ times the ring
@@ -256,17 +258,18 @@ where the baseline forecast is miscalibrated.
 
 ## 6. Related Work
 
-Evaluation studies have shown that TSFMs can fail on synthetic periodic signals and that
-aggregate zero-shot scores can hide specific blind spots (Datta Gupta, 2025; Wang et al.,
-2025; Wang et al., 2026). Failure catalogs and benchmarks such as GIFT-Eval and fev-bench
-record where models fail across many settings (Aksu et al., 2024); we complement them by
+Evaluation studies have shown that TSFMs can fail on synthetic periodic and compositional
+tasks and that aggregate zero-shot scores can hide specific blind spots (Datta Gupta, 2025;
+Karaouli et al., 2025; Potosnak et al., 2025; Wang et al., 2025; Wang et al., 2026).
+Failure catalogs and benchmarks such as GIFT-Eval and fev-bench record where models fail
+across many settings (Aksu et al., 2024; Shchur et al., 2026); we complement them by
 characterizing the form of the error on one task with an exact answer. Work on patching and
-spectral bias motivates measuring frequency in cycles per patch (Yu et al., 2025; Das et
-al., 2024; Ansari et al., 2024). Interpretability work on TSFMs studies internal
-representations and interventions (Wiliński et al., 2025; Pandey et al., 2025; Chemeris et
-al., 2026); we use a focused TimesFM case study to connect phase geometry and causal
-responses with forecast-level profiles. The distinction between decodability and causal use
-is central to probing (Belinkov, 2022; Huang and Chang, 2025).
+frequency-dependent design biases motivates measuring frequency in cycles per patch (Yu et
+al., 2025; Das et al., 2024; Chronos-Bolt model card). Interpretability work on TSFMs studies
+internal representations and interventions (Wiliński et al., 2025; Pandey et al., 2025;
+Chemeris et al., 2026; Yang et al., 2026); we use a focused TimesFM case study to connect
+phase geometry and causal responses with forecast-level profiles. The distinction between
+decodability and causal use is central to probing (Belinkov, 2022; Huang and Chang, 2025).
 
 Concurrent work, *Foundations without Fundamentals*, identifies a closely related strain of
 zero-shot failure on basic tasks (Ghoroghchian et al., 2026). Our study differs in

@@ -9,10 +9,15 @@ official model card/repo.
   forecasting.* [arXiv](https://arxiv.org/abs/2310.10688). TimesFM.
 - ★ **2403.07815** Ansari, Stella, Turkmen, Zhang, et al. *Chronos: Learning the language
   of time series.* [arXiv](https://arxiv.org/abs/2403.07815).
+- ★ **2610.37585** Petralia, Gavaudan, Joosen, Goffinet, et al. *Timestral.*
+  [arXiv](https://arxiv.org/abs/2610.37585). Technical report.
 - **2402.02592** Woo, Liu, Kumar, Xiong, et al. *Unified training of universal time series
   forecasting transformers.* [arXiv](https://arxiv.org/abs/2402.02592). Moirai.
 - ★ **2410.10393** Aksu, Woo, Liu, Liu, et al. *GIFT-Eval: A benchmark for general time
   series forecasting model evaluation.* [arXiv](https://arxiv.org/abs/2410.10393).
+- ★ **2509.26468** Shchur, Ansari, Turkmen, Stella, et al. *fev-bench: A realistic
+  benchmark for time series forecasting.* [arXiv](https://arxiv.org/abs/2509.26468).
+  NeurIPS 2026 Evaluations & Datasets Track.
 - ★ **2606.18367** Wang, Sun, Kong, Gao, et al. *Do time series foundation model
   benchmarks hide regime-dependent failures? Evidence from traffic speed forecasting.*
   [arXiv](https://arxiv.org/abs/2606.18367). ICML 2026 workshop.
@@ -46,6 +51,9 @@ official model card/repo.
 
 - ★ **2501.00889** Datta Gupta. *Evaluating time series foundation models on noisy
   periodic time series.* [arXiv](https://arxiv.org/abs/2501.00889).
+- ★ **2510.00742** Karaouli, Coquenet, Fromont, Mermillod, Reyboz. *How foundational are
+  foundation models for time series forecasting?*
+  [arXiv](https://arxiv.org/abs/2510.00742). NeurIPS 2025 BERT2S workshop.
 - ★ **2610.02058** Ghoroghchian, Zhang, Han, Labach, et al. *Foundations without
   fundamentals: Zero-shot blind spots in time series FMs.*
   [arXiv](https://arxiv.org/abs/2610.02058).
@@ -65,8 +73,8 @@ official model card/repo.
 - ★ **2510.19236** Yu, Maddix, Han, Zhang, et al. *Understanding the implicit biases of
   design choices for time series foundation models.*
   [arXiv](https://arxiv.org/abs/2510.19236).
-- ★ **2310.10688** Das et al. See above. Input patch 32, output patch 128, context
-  16,384.
+- ★ **TimesFM 2.5 model card**: input patch 32, output patch 128, context 16,384. The
+  original Das et al. paper describes TimesFM 1.0, not these 2.5 settings.
 - ★ **Model cards** for Chronos-Bolt (input 16, output 64) and Timestral (input 32,
   output 1,024, context 32,768). See above.
 
