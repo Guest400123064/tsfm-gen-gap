@@ -5,6 +5,7 @@
   "within_pca4_beats_e_in_fraction": 1.0,
   "pooled_beats_e_in_fraction": 0.2833333333333333,
   "pooled_failing_beats_e_in_fraction": 1.0,
+  "pooled_failing_beats_model_and_shuffle_fraction": 0.9090909090909091,
   "pooled_working_beats_e_in_fraction": 0.0,
   "failing_n": 11,
   "working_n": 24,

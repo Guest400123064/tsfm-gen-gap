@@ -26,7 +26,7 @@ MODEL_LINESTYLES = {
 MODEL_LABELS = {
     "timesfm": "TimesFM 2.5",
     "bolt": "Chronos-Bolt",
-    "timestral": "Timestral-209M",
+    "timestral": "Timestral",
 }
 BAND_COLORS = {"copy": ACCENT, "rotation": MODEL_COLORS["bolt"]}
 READER_COLORS = {

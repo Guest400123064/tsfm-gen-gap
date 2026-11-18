@@ -217,6 +217,15 @@ def main(argv=None) -> int:
     failing = [cell for cell in cells if cell["nmse_model"] > 0.5]
     working = [cell for cell in cells if cell["nmse_model"] < 0.05]
     pooled_failing_fraction = fraction(failing, "pooled")
+    pooled_failing_joint_fraction = float(
+        np.mean(
+            [
+                cell["pooled"] < cell["e_in_model"]
+                and cell["pooled"] < cell["pooled_shuffle"]
+                for cell in failing
+            ]
+        )
+    )
     pooled_working_fraction = fraction(working, "pooled")
     pooled_failing_median = float(np.median([cell["pooled"] for cell in failing]))
     model_failing_median = float(np.median([cell["e_in_model"] for cell in failing]))
@@ -270,6 +279,9 @@ def main(argv=None) -> int:
             "within_pca4_beats_e_in_fraction": within_pca4_fraction,
             "pooled_beats_e_in_fraction": pooled_fraction,
             "pooled_failing_beats_e_in_fraction": pooled_failing_fraction,
+            "pooled_failing_beats_model_and_shuffle_fraction": (
+                pooled_failing_joint_fraction
+            ),
             "pooled_working_beats_e_in_fraction": pooled_working_fraction,
             "failing_n": len(failing),
             "working_n": len(working),

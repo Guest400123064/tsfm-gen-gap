@@ -37,12 +37,14 @@ sine wave. Failures concentrate where the task is easiest. When a tone
 completes a whole number of cycles per 32-sample patch, the next patch
 exactly repeats the last one. Yet TimesFM 2.5 fails on 9 of 15 such
 tones, and Timestral fails only on them; Chronos-Bolt instead attenuates
-high frequencies. The errors stay at the target frequency, and at
-calibration bands one complex gain per frequency removes 79--98\% of
-held-out in-band error. Each model thus has a distinct gain-phase
-profile that aggregate metrics conceal. The profile is a diagnostic
-fingerprint, not a repair: a two-tone test is only approximately
-additive, and a direct inverse filter is unstable.
+high frequencies. The errors stay at the target frequency. At 6 of
+TimesFM's 11 failing bands, the phase offset is stable across inputs to
+within \(10^\circ\), and one complex gain removes 79--97\% of held-out
+in-band error. Inside TimesFM, a pooled reader beats both the model and
+its shuffle control at 10 of 11 failing bands; radial and tangential
+state perturbations systematically change output amplitude and phase.
+Each model has a distinct gain-phase profile, and these band-resolved
+measurements expose structure that aggregate metrics conceal.
 \end{abstract}
 
 \section{1. Introduction}\label{introduction}
@@ -77,8 +79,15 @@ waveform at a third of its amplitude, shifted by \(36^\circ\). Across
 frequencies, these gains form a gain-phase profile that differs by
 model: scattered notches for TimesFM, low-pass attenuation for
 Chronos-Bolt, and a flat response with dips at copy bands for Timestral.
-The profile requires only forecasts, about a thousand per model, and
-summarizes failure structure that aggregate scores leave hidden.
+
+We then ask what remains inside TimesFM when its forecast fails. A
+reader pooled across bands recovers target information more accurately
+than both the model and a shuffle control at 10 of 11 failing bands.
+The final states retain a substantial first-harmonic phase component,
+and local radial and tangential edits systematically change output
+amplitude and phase. Together with the forecast-only profiles, which
+require about a thousand forecasts per model, these measurements reveal
+failure structure that aggregate scores leave hidden.
 
 \begin{figure}[!htb]
 \centering
@@ -202,69 +211,12 @@ context.
 A controlled grid that varies \(\Delta\) independently of \(b\) appears
 in Appendix E as an out-of-distribution diagnostic.
 
-\section{4. Failure Bands Retain Phase Structure}\label{failure-bands-retain-phase-structure}
+\section{4. How Models Fail}\label{how-models-fail}
 
-Does a failed forecast mean that TimesFM has lost the input phase? We
-examine the last-token state \(p_{20}\) after transformer block 20 at
-each band and fit
-\(h(\phi)=c+a\cos\phi+b'\sin\phi\) on the eight even phases, testing on
-the eight odd phases. At \(b=8\), the states trace an almost exact ring
-(held-out \(R^2=0.999\)). At the badly failing \(b=7\), the ring is
-distorted but still phase-ordered (\(R^2=0.609\); Figure 2). Across all
-60 bands, ring \(R^2\) and NMSE have Spearman correlation
-\(\rho=-0.820\). A failed forecast therefore need not imply an absent
-phase code.
-
-\begin{figure}[!htb]
-\centering
-\includegraphics[width=\columnwidth]{../../experiments/2_representation/figs/ring_examples.png}
-\caption{TimesFM 2.5 phase states at two copy bands. Each panel uses a
-separate two-component PCA of the 16 \(p_{20}\) states. Panels share
-axis limits, but PC directions are not aligned across bands. Filled
-points are even phases used to fit the dashed harmonic ring; open points
-are held-out odd phases.}
-\end{figure}
-
-The forecast head also remains causally responsive to this geometry. We
-perturb \(p_{20}\) along radial and tangential ring directions by
-\(\epsilon\in\{0.01,0.05,0.1\}\) times the ring radius. At \(b=7\),
-radial edits change output log-amplitude and tangent edits change phase,
-with near-unit diagonal and small cross responses at all three scales
-(Table 2). Across 20 tested bands at \(\epsilon=0.05\), median absolute
-diagonal responses are 1.005 and 1.003; 19 bands are near unit, with
-\(b=15\) the exception.
-
-\begin{table}[!htb]
-\centering
-\small
-\begin{tabular}{@{}crrrr@{}}
-\toprule
-& \multicolumn{2}{c}{Radial} & \multicolumn{2}{c}{Tangent} \\
-\cmidrule(lr){2-3}\cmidrule(l){4-5}
-$\epsilon$ & gain & phase & gain & phase \\
-\midrule
-0.01 & 1.006 & -0.017 & 0.012 & 1.009 \\
-0.05 & 1.007 & -0.017 & 0.012 & 1.008 \\
-0.10 & 1.009 & -0.017 & 0.012 & 1.006 \\
-\bottomrule
-\end{tabular}
-\caption{Local response matrix at \(b=7\). Central differences of output
-log-amplitude and phase, normalized by \(\epsilon\); phase is in radians.
-Near-constant diagonal responses across \(\epsilon\) indicate local
-linearity.}
-\end{table}
-
-These local responses do not correct the baseline forecast. Instead,
-they motivate a simple forecast-level test: perhaps a failing band needs
-only a fixed amplitude and phase correction. We therefore fit one
-complex gain per band and test it on held-out phases.
-
-\section{5. How Models Fail}\label{how-models-fail}
-
-\subsection{5.1 Errors stay at the target
+\subsection{4.1 Errors stay at the target
 frequency}\label{errors-stay-at-the-target-frequency}
 
-Table 3 splits each band's error into its in-band and out-of-band parts.
+Table 2 splits each band's error into its in-band and out-of-band parts.
 
 \begin{table}[!htb]
 \centering
@@ -290,32 +242,28 @@ where small leakage is a large fraction of a small error. The models
 place their forecasts at roughly the right frequency and get the
 amplitude and phase wrong.
 
-\subsection{5.2 One complex gain per
+\subsection{4.2 One complex gain per
 frequency}\label{one-complex-gain-per-frequency}
 
-Within the band, a single complex gain per frequency describes most of
-each model's calibration behavior. At the calibration bands, dividing
-the held-out forecast by \(\hat\kappa_b\) removes 79--98\% of the
-in-band error. This is not universal: collapse bands remain, and the
-all-band residual is reported in Appendix C.2.
-
-The gain is consistent across inputs. At \(b=7\), TimesFM has
+Within the band, a single complex gain per frequency describes the
+coherent failures. At \(b=7\), TimesFM has
 \(|\hat\kappa_7|=0.34\) and \(\arg\hat\kappa_7=36^\circ\), and the
 per-phase offsets stay within \(10^\circ\) of that value: whatever the
 initial phase, the model returns the copied waveform at a third of its
 amplitude and shifted by \(36^\circ\). Six of TimesFM's eleven failing
-bands behave this way, with phase spread at most \(10^\circ\); dividing
-their held-out forecasts by \(\hat\kappa_b\) removes 79--97\% of in-band
-error. At four failing bands (\(b=6, 13.5, 14, 15\)) the gain falls to
-0.29 or below and the phase offset varies by \(25^\circ\)--\(64^\circ\)
-across inputs, so the model returns little coherent signal there.
+bands have phase spread at most \(10^\circ\); dividing their held-out
+forecasts by \(\hat\kappa_b\) removes 79--97\% of in-band error. At
+four failing bands (\(b=6, 13.5, 14, 15\)) the gain falls to 0.29 or
+below and the phase offset varies by \(25^\circ\)--\(64^\circ\) across
+inputs, so the model returns little coherent signal there. Appendix C.2
+reports the all-band residual including these collapse bands, and
 Appendix D lists every failing band.
 
-\subsection{5.3 Gain and phase
+\subsection{4.3 Gain and phase
 profiles}\label{gain-and-phase-profiles}
 
 Plotting \(\hat\kappa_b\) across bands gives each model a gain-phase
-profile (Figure 3).
+profile (Figure 2).
 
 \begin{figure}[!htb]
 \centering
@@ -345,9 +293,73 @@ The three profiles differ in shape:
 
 The copy failures from Section 3 thus appear in the profiles as notches
 at integer bands for TimesFM and Timestral, while Chronos-Bolt's
-failures appear as a frequency cutoff. A two-tone test in Appendix C.3
-shows that the profile is only approximately additive: a single-tone
-inverse filter is unstable and is not a repair.
+failures appear as a frequency cutoff.
+
+\section{5. Inside TimesFM}\label{inside-timesfm}
+
+Does a failed forecast mean that TimesFM has lost the phase information
+needed for the target? We examine the last-token state \(p_{20}\) after
+transformer block 20 and fit
+\(h(\phi)=c+a\cos\phi+b'\sin\phi\) on the eight even phases, testing on
+the eight odd phases. At \(b=8\), the states trace an almost exact ring
+(held-out \(R^2=0.999\)). At the badly failing \(b=7\), the trajectory
+is strongly distorted but retains a substantial first-harmonic
+component (\(R^2=0.609\); Figure 3). Across all 60 bands, ring \(R^2\)
+and NMSE have Spearman correlation \(\rho=-0.820\): failing bands tend
+to have more distorted rings.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\columnwidth]{../../experiments/2_representation/figs/ring_examples.png}
+\caption{TimesFM 2.5 phase states at two copy bands. Each panel uses a
+separate two-component PCA of the 16 \(p_{20}\) states. Panels share
+axis limits, but PC directions are not aligned across bands. Filled
+points are even phases used to fit the dashed harmonic ring; open points
+are held-out odd phases.}
+\end{figure}
+
+Readout provides a stronger test of persistent information. A ridge
+reader pooled across bands predicts the target phasor from \(p_{20}\)
+and is tested on held-out blocks of ten bands. It beats both the model's
+in-band error and its own shuffle control at 10 of 11 failing bands;
+at \(b=13.5\), it beats the model but not the shuffle control. Target
+phasors therefore remain linearly accessible in most failing states,
+although this readout does not identify the computation used by the
+deployed forecast head (Appendix F.2).
+
+The forecast head also remains causally responsive to the ring
+geometry. We perturb \(p_{20}\) along radial and tangential directions
+by \(\epsilon\in\{0.01,0.05,0.1\}\) times the ring radius. At \(b=7\),
+radial edits change output log-amplitude and tangent edits change phase,
+with near-unit diagonal and small cross responses at all three scales
+(Table 3). Across 20 tested bands at \(\epsilon=0.05\), median absolute
+diagonal responses are 1.005 and 1.003; 19 bands are near unit, with
+\(b=15\) the exception.
+
+\begin{table}[!htb]
+\centering
+\small
+\begin{tabular}{@{}crrrr@{}}
+\toprule
+& \multicolumn{2}{c}{Radial} & \multicolumn{2}{c}{Tangent} \\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+$\epsilon$ & gain & phase & gain & phase \\
+\midrule
+0.01 & 1.006 & -0.017 & 0.012 & 1.009 \\
+0.05 & 1.007 & -0.017 & 0.012 & 1.008 \\
+0.10 & 1.009 & -0.017 & 0.012 & 1.006 \\
+\bottomrule
+\end{tabular}
+\caption{Local response matrix at \(b=7\). Central differences of output
+log-amplitude and phase, normalized by \(\epsilon\); phase is in radians.
+Near-constant diagonal responses across \(\epsilon\) indicate local
+linearity.}
+\end{table}
+
+These responses provide a local internal counterpart to the gain-phase
+description: small radial and tangential edits alter the two coordinates
+used to fit \(\hat\kappa_b\), even where the baseline forecast is
+miscalibrated.
 
 \section{6. Related Work}\label{related-work}
 
@@ -365,48 +377,47 @@ between decodability and causal use is central to probing \citep{belinkov2022pro
 Concurrent work, \emph{Foundations without Fundamentals}, identifies a
 closely related strain of zero-shot failure on basic tasks
 \citep{ghoroghchian2026blindspots}. Our study differs in resolution: by
-decomposing the residual, we show that both the failure and the
-appropriate gain-phase correction are band-specific.
+decomposing the residual, we show that both the failure and its fitted
+gain-phase description vary by band.
 
 \section{7. Conclusion}\label{conclusion}
 
 Leading TSFMs can fail on a sine-wave continuation whose answer is
-already present in the context. The failures are structured rather than
-undifferentiated: gain-phase profiles separate model-specific error
-patterns, while the TimesFM case study finds distorted but persistent
-phase geometry and intact local causal responses.
+already present in the context. These failures have band-resolved
+structure: gain-phase profiles separate model-specific error patterns,
+while the TimesFM case study finds distorted but persistent phase
+geometry and intact local causal responses.
 
-Why these failures arise remains open. Patch alignment is one hypothesis,
-but not a complete explanation. Architecture, training objectives, the
-frequency content of pretraining data, and interactions among them could
-all produce band-specific behavior. Controlled retraining and
-architectural ablations are needed to distinguish these causes; our
-diagnostics do not identify one.
+Why these failures arise remains open. Patch alignment is one candidate
+mechanism. Architecture, training objectives, the frequency content of
+pretraining data, and interactions among them could all produce
+band-specific behavior. Controlled retraining and architectural
+ablations are needed to distinguish these causes.
 
 The immediate implication is for evaluation. Aggregate real-world
 benchmarks measure average forecast quality, but controlled generative
 tasks expose failure modes that averages hide and provide a precise
-target for studying their causes. Per-frequency residual profiles are a
-cheap step in that direction, not a general repair.
+target for studying their causes. Per-frequency residual profiles offer
+a cheap diagnostic for studying those causes and evaluating candidate
+repairs.
 
 \section{Limitations}\label{limitations}
 
 We study one noiseless function class at fixed amplitude, with a
 512-sample context and a 32-sample horizon. This deliberate control
-limits ecological validity: our results diagnose a specific failure mode,
-not average real-world performance. The in-band split resolves frequency
-only to about \(\pm 0.5\) band. The complex gain \(\hat\kappa_b\) is a
-description fitted with true targets on half the phases; it summarizes
-errors and makes no claim about how the models compute. We have no
-theory that predicts \(\hat\kappa_b\), and the failing threshold of 0.5
-is descriptive.
+limits ecological validity: the task isolates a specific failure mode,
+and average real-world performance lies outside its scope. The in-band
+split resolves frequency only to about \(\pm 0.5\) band. The complex
+gain \(\hat\kappa_b\) is a description fitted with true targets on half
+the phases; it summarizes forecast behavior, while Section 5 examines
+internal responses separately. We have no theory that predicts
+\(\hat\kappa_b\), and the failing threshold of 0.5 is descriptive.
 
 Model coverage is also limited. We evaluate only three patch-based TSFMs,
-and the internal analysis covers a single TimesFM 2.5 checkpoint. We
-cannot separate architecture from training loss or data, or assume that
-the same taxonomy holds for other model families. The two-tone test
-covers 15 band pairs and two amplitude ratios; approximate additivity
-there does not establish a general composite transfer function.
+and the internal analysis covers a single TimesFM 2.5 checkpoint. The
+relative contributions of architecture, training loss, and data remain
+unresolved, and the same taxonomy need not hold for other model
+families.
 
 \bibliography{references}
 
@@ -545,16 +556,8 @@ are the magnitude and angle of the same per-band factor \(\hat\kappa_b\)
 summary}\label{c.2-three-model-complex-gain-summary}
 
 The $\kappa$ diagnostic uses only stored forecasts, so it can be computed for
-all models. Its curves are shown in Figure C1. Chronos-Bolt is low-pass,
-TimesFM has scattered notches, and Timestral is mostly flat with
-isolated notches. The all-band residual below includes collapse bands;
-it is not a claim that one factor explains every failure.
-
-\begin{figure}[!htb]
-\centering
-\includegraphics[width=\columnwidth]{../../experiments/1_residual/figs/kappa.png}
-\caption{Forecast-only frequency response for the three models.}
-\end{figure}
+all models. The all-band residual below includes collapse bands and
+therefore measures the limits of a single-factor description.
 
 \begin{table}[!htb]
 \centering
@@ -565,7 +568,7 @@ model & natural NMSE & failing & cal/part/col \\
 \midrule
 TimesFM 2.5 & 0.284 & 11 & 6/1/4 \\
 Chronos-Bolt & 0.694 & 40 & 4/2/34 \\
-Timestral-209M & 0.055 & 3 & 2/0/1 \\
+Timestral & 0.055 & 3 & 2/0/1 \\
 \bottomrule
 \end{tabular}}
 \caption{Natural continuation and calibration labels.}
@@ -574,54 +577,17 @@ Timestral-209M & 0.055 & 3 & 2/0/1 \\
 \begin{table}[!htb]
 \centering
 \resizebox{\columnwidth}{!}{%
-\begin{tabular}{@{}lrrr@{}}
+\begin{tabular}{@{}lrr@{}}
 \toprule
-model & in-band after $\kappa$ & $E_{\mathrm{out}}$ & all-band share \\
+model & in-band after $\kappa$ & $E_{\mathrm{out}}$ \\
 \midrule
-TimesFM 2.5 & 0.102 & 0.045 & 48\% \\
-Chronos-Bolt & 0.987 & 0.031 & -47\% \\
-Timestral-209M & 0.022 & 0.012 & 38\% \\
+TimesFM 2.5 & 0.102 & 0.045 \\
+Chronos-Bolt & 0.987 & 0.031 \\
+Timestral & 0.022 & 0.012 \\
 \bottomrule
 \end{tabular}}
 \caption{All-band residual after gain correction.}
 \end{table}
-
-
-\subsection{C.3 Two-tone
-superposition}\label{c.3-two-tone-superposition}
-
-We feed two natural tones at bands \(b_1\) and \(b_2\), with amplitude
-ratios 1:1 and 1:0.5 and 16 random phase pairs (480 contexts per model).
-The single-tone $\kappa$ curve predicts each component; we compare that sum
-with the actual joint in-band coefficients. \texttt{e\_super} is the
-residual of this prediction, \texttt{e\_joint} the residual of the
-actual forecast against the ideal target, and \texttt{e\_shuffle} uses $\kappa$
-from random unrelated bands. A plug-in inverse filter is reported as
-\texttt{e\_inverse}.
-
-\begin{table}[!htb]
-\centering
-\resizebox{\columnwidth}{!}{%
-\begin{tabular}{@{}lrrrr@{}}
-
-\toprule
-model & e\_super & e\_joint & e\_shuffle & e\_inverse\tabularnewline
-\midrule
-
-TimesFM 2.5 & 0.090 & 0.624 & 0.466 & 5.099\tabularnewline
-Chronos-Bolt & 0.021 & 0.515 & 0.448 & 2.545\tabularnewline
-Timestral-209M & 0.094 & 0.269 & 0.260 & 0.230\tabularnewline
-\bottomrule
-
-\end{tabular}}
-\caption{Two-tone superposition and inverse-filter controls.}
-\end{table}
-
-Superposition is approximate: $\kappa$ predicts the composite better than the
-ideal target and far better than the shuffle control, but the residual
-is not zero. A direct inverse filter is unstable for TimesFM and
-Chronos-Bolt, so this is not a repair. Single-tone calibration does not
-yet transfer to composite signals; cross-frequency interference remains.
 
 \section{Appendix D. Complex Gain Fitting and Per-Band
 Tables}\label{appendix-d.-complex-gain-fitting-and-per-band-tables}
@@ -794,8 +760,8 @@ and distort at failing bands. Across the 60 bands, \(p_{20}\) ring
 
 \subsection{F.2 Phase readers}\label{f.2-phase-readers}
 
-Readers trained on even phases predict the target phasor \(\hat z\) from
-a state, and we synthesize
+Readers predict the target phasor \(\hat z\) from a state, and we
+synthesize
 
 \[
 \hat y(\tau)=\Re\!\left(\hat z\,e^{i2\pi b\tau/32}\right),
@@ -803,11 +769,15 @@ a state, and we synthesize
 
 comparing reader NMSE with model \(E_{\mathrm{in}}\) because the
 synthesized forecast has no out-of-band energy. Within-band readers
-(ring, PCA2, PCA4), trained separately at each band, beat model
-\(E_{\mathrm{in}}\) at all 60 bands for the best of the three and serve
-as upper bounds. A single ridge reader pooled across bands and tested on
-held-out blocks of 10 bands beats the model at all 11 failing bands; at
-the 24 working bands the model is more precise.
+(ring, PCA2, PCA4) train on even phases and test on odd phases
+separately at each band. The best of the three beats model
+\(E_{\mathrm{in}}\) at all 60 bands and serves as an upper bound. A
+single ridge reader pooled across bands trains on all phases from the
+training bands and is tested on held-out blocks of 10 bands. It beats
+the model at all 11 failing bands, and also beats its own shuffle
+control at 10 of 11. The exception is \(b=13.5\), where reader NMSE is
+1.008 versus 0.489 for the shuffle control. At the 24 working bands the
+model is more precise.
 
 \subsection{F.3 Off-ring filtering}\label{f.3-off-ring-filtering}
 

@@ -28,7 +28,7 @@ def response(
 ) -> dict[str, float]:
     """Gain/phase change relative to the baseline forecast plus target metrics."""
     z = np.asarray([probe.project(row, band) for row in prediction])
-    log_power = np.log(np.maximum(np.abs(z), 1e-12)) - np.log(
+    log_amplitude = np.log(np.maximum(np.abs(z), 1e-12)) - np.log(
         np.maximum(np.abs(z_baseline), 1e-12)
     )
     phase = np.angle(z / z_baseline)
@@ -51,9 +51,9 @@ def response(
         ]
     )
     return {
-        "delta_log_power_mean": float(log_power.mean()),
-        "delta_log_power_std": float(log_power.std()),
-        "delta_log_power_abs_mean": float(np.abs(log_power).mean()),
+        "delta_log_amplitude_mean": float(log_amplitude.mean()),
+        "delta_log_amplitude_std": float(log_amplitude.std()),
+        "delta_log_amplitude_abs_mean": float(np.abs(log_amplitude).mean()),
         "delta_phase_mean": float(phase.mean()),
         "delta_phase_std": float(phase.std()),
         "delta_phase_abs_mean": float(np.abs(phase).mean()),
@@ -258,15 +258,15 @@ def main(argv=None) -> int:
             tangent_plus = response_by_direction["tangent"][f"{eps:g}"]["plus"]
             tangent_minus = response_by_direction["tangent"][f"{eps:g}"]["minus"]
             j_r_gain = (
-                radial_plus["delta_log_power_mean"]
-                - radial_minus["delta_log_power_mean"]
+                radial_plus["delta_log_amplitude_mean"]
+                - radial_minus["delta_log_amplitude_mean"]
             ) / (2 * eps)
             j_r_phase = (
                 radial_plus["delta_phase_mean"] - radial_minus["delta_phase_mean"]
             ) / (2 * eps)
             j_t_gain = (
-                tangent_plus["delta_log_power_mean"]
-                - tangent_minus["delta_log_power_mean"]
+                tangent_plus["delta_log_amplitude_mean"]
+                - tangent_minus["delta_log_amplitude_mean"]
             ) / (2 * eps)
             j_t_phase = (
                 tangent_plus["delta_phase_mean"] - tangent_minus["delta_phase_mean"]

@@ -5,12 +5,13 @@
 Natural-continuation p0 rings are near-exact; p20 ring quality drops at failing bands and
 correlates negatively with NMSE. The best of ring/PCA2/PCA4 beats the model's in-band
 error on all 60 bands, but ring and PCA2 each fail at b=1. A coarse pooled held-out-band
-reader beats the model at 11/11 failing bands (median NMSE 0.330 vs 0.849) and 0/24
-working bands (0.576 vs 0.013): a shared code exists but is coarse and the model is more
-precise where it succeeds. A 20-band intervention is near unit at 19/20 bands, with b15
-exceptional. Off-ring filtering improves all 60 bands and all 11 failing bands, but only
-from 0.284 to 0.279 mean NMSE; the remaining error is consistent with an on-ring
-gain/phase error.
+reader beats the model at 11/11 failing bands (median NMSE 0.330 vs 0.849), and beats both
+the model and its shuffle control at 10/11; b=13.5 is the shuffle-control exception. At
+0/24 working bands it beats the model (0.576 vs 0.013): a shared code exists but is coarse
+and the model is more precise where it succeeds. A 20-band intervention is near unit at
+19/20 bands, with b15 exceptional. Off-ring filtering improves all 60 bands and all 11
+failing bands, but only from 0.284 to 0.279 mean NMSE; the remaining error is consistent
+with an on-ring gain/phase error.
 
 ## What it does
 
@@ -35,8 +36,10 @@ gain/phase error.
 - p0 ring R² is 0.994–0.9996. p20 ranges from 0.384 to 0.999.
 - p20 ring R² vs natural NMSE: ρ = -0.820, block-bootstrap 95% CI [-0.891, -0.660].
 - Best-of-three within-band reader beats model `E_in` on 60/60 bands; ring and PCA2
-  each 59/60. Coarse pooled reader: 11/11 failing, 0/24 working. Branch A (coarse shared
-  code); the 17/60 aggregate reflects the model's precision on working bands.
+  each 59/60. Coarse pooled reader beats the model on 11/11 failing bands and 0/24 working
+  bands. It beats both the model and its shuffle control on 10/11 failing bands; at b=13.5,
+  pooled NMSE is 1.008 versus 0.489 for shuffle. Branch A (coarse shared code); the 17/60
+  aggregate reflects the model's precision on working bands.
 - At ε=0.05, median |radial gain| = 1.005 and |tangent phase| = 1.003; 19/20 bands are
   near unit, but b15 has tangent phase -0.690. Associations are ρ=-0.60/-0.40 and are
   underpowered at n=20.

@@ -51,6 +51,9 @@ def test_reader_counts_and_branch():
     assert summary["p0_within_best_beats_e_in_fraction"] == 1.0
     assert summary["branch"] == "A"
     assert summary["pooled_failing_beats_e_in_fraction"] == 1.0
+    assert summary["pooled_failing_beats_model_and_shuffle_fraction"] == pytest.approx(
+        10 / 11
+    )
     assert summary["pooled_working_beats_e_in_fraction"] == 0.0
     assert summary["failing_n"] == 11
     assert summary["working_n"] == 24
