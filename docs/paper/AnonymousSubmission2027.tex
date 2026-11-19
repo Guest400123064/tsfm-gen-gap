@@ -47,10 +47,10 @@ spots, and failures on simple periodic signals
 \citep{wang2026regime,wang2025frequency,dattagupta2025periodic}. To probe
 beneath those averages, we test TSFMs on continuing a noiseless
 sinusoid. Measuring frequency in cycles per 32-sample patch, integer
-frequencies repeat each patch—reducing continuation to copying—whereas
+frequencies repeat each patch, reducing continuation to copying, whereas
 fractional frequencies advance the phase from patch to patch.
 
-Copying should be the easier regime, yet for TimesFM 2.5 and Timestral
+Copying should be the easier regime. Yet, for TimesFM 2.5 and Timestral,
 it proves disproportionately harder than phase rotation: TimesFM 2.5
 fails mostly on copy bands (including \(b=7\) while succeeding near
 \(b=8\); Figure~1), Timestral fails only on copy bands, and Chronos-Bolt
@@ -59,8 +59,8 @@ degrades broadly across frequencies, worsening toward the high end.
 Decomposing errors in frequency space shows that non-trivial errors lie
 primarily in-band rather than drifting off-frequency. Fitting a single
 complex gain per band across initial phases captures much of this
-in-band distortion—for example, scaling and phase-shifting TimesFM's
-output at \(b=7\)—and reveals distinct spectral signatures across
+in-band distortion, e.g., scaling and phase-shifting TimesFM's
+output at \(b=7\), and reveals distinct spectral signatures across
 models: scattered notches for TimesFM, broad high-frequency attenuation
 for Chronos-Bolt, and integer-band dips for Timestral.
 
