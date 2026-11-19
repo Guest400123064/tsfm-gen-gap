@@ -5,4 +5,5 @@ __pycache__/
 runs/
 *.png
 !experiments/**/figs/*.png
+!docs/paper/Figures/*.png
 .DS_Store

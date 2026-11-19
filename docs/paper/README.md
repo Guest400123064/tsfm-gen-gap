@@ -1,7 +1,8 @@
 # Paper source
 
-`AnonymousSubmission2027.tex` tracks the current draft in `../blog/README.md` and uses
-the existing experiment figures. Build the PDF from this directory with:
+`AnonymousSubmission2027.tex` tracks the current draft in `../blog/README.md`, uses the
+figures copied into `Figures/`, and takes its citations from `aaai2027.bib`. Build the PDF
+from this directory with:
 
 ```bash
 export TEXMFHOME="$PWD/../../.texmf" TEXMFVAR="$PWD/../../.texmf"
