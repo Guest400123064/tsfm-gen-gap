@@ -30,10 +30,10 @@
 \maketitle
 
 \begin{abstract}
-Time series foundation models (TSFMs) achieve strong aggregate benchmark scores, yet these averages obscure how models fail on simple cases. We probe TSFMs on the minimal periodic task: continuing a noiseless sinusoid. Surprisingly, failures concentrate where the task is easiest. When a tone completes an integer number of cycles per patch, forecasting reduces to copying the last patch; yet TimesFM 2.5 fails on 9 of 15 such copy bands and Timestral fails exclusively on them, whereas Chronos-Bolt degrades across the entire tested spectrum, worsening at higher frequencies. Spectral error decomposition shows that residuals stay concentrated at the target frequency and follow distinct per-frequency gain-phase profiles. At 6 of TimesFM's 11 failing bands, a single complex gain removes 79 to 97\% of held-out in-band error. 
+Time series foundation models (TSFMs) achieve strong aggregate benchmark scores, yet these averages obscure how models fail on simple cases. We probe TSFMs on the minimal periodic task: continuing a noiseless sinusoid. Surprisingly, failures concentrate where the task is easiest. When a tone completes an integer number of cycles per patch, forecasting reduces to copying the last patch; yet TimesFM 2.5 fails on 9 of 15 such copy bands and Timestral fails exclusively on them, whereas Chronos-Bolt degrades across most of the tested spectrum, worsening at higher frequencies. Spectral error decomposition shows that residuals stay concentrated at the target frequency and follow distinct per-frequency gain-phase profiles. At 6 of TimesFM's 11 failing bands, a single complex gain removes 79 to 97\% of held-out in-band error.
 Probing TimesFM's internals further reveals that target phase remains
 linearly decodable from final hidden states at 10 of 11 failing bands and  % Taking a note here in case of confusion: it improved failing bands while worsen the working band, so it is not a universal drop-in fix for the head/distored embedding.
-actively governs the forecast head's phase geometry. Band-resolved diagnostics
+the forecast head responds selectively to that phase geometry. Band-resolved diagnostics
 thus expose failure structures that aggregate metrics conceal.
 \end{abstract}
 
@@ -90,7 +90,7 @@ while Chronos-Bolt uses 16-sample patches
 Parameterizing frequency \(b\) in cycles per 32-sample patch and initial
 phase by \(\phi_0\), each sequence is
 \[
-x(t)=\sqrt{2}\,\cos\!\left(\frac{2\pi b\,t}{32}+\phi_0\right),\ t=0,\dots,512 + 32
+x(t)=\sqrt{2}\,\cos\!\left(\frac{2\pi b\,t}{32}+\phi_0\right),\ t=0,\dots,511 + 32
 \]
 where \(\sqrt{2}\) normalizes signal power to unity, \(x(0{:}512)\) forms the
 16-patch context, and \(y(\tau)=x(512+\tau)\) (\(\tau=0,\dots,31\)) is the
@@ -218,7 +218,7 @@ Lowest per-band in-band share & 0.63 & 0.65 & 0.61 \\
 
 If errors were driven by frequency drift or
 spectral leakage, out-of-band energy would dominate; instead, in-band
-error accounts for the vast majority of the error across all three
+error accounts for most of the error across all three
 models whenever \(\mathrm{NMSE}\ge 0.05\). Out-of-band error only
 dominates on nearly solved bands (\(\mathrm{NMSE}\le 0.03\)), where
 residual leakage is a large share of a tiny total error. Thus, models
@@ -254,13 +254,13 @@ model's failure takes a distinct shape:
 \begin{itemize}
 \tightlist
 \item
-  \textbf{TimesFM 2.5} stays near unit gain below \(b=5\) and develops
+  \textbf{TimesFM 2.5} maintains gain above \(0.75\) below \(b=5\) and develops
   sharp notches—most severely at copy bands such as
   \(b=6, 10, 11, 15\)—alongside large phase shifts (reaching \(143^\circ\)
   at \(b=5\)).
 \item
   \textbf{Chronos-Bolt} degrades broadly across the tested range and
-  drops sharply toward high frequencies (staying at or below \(0.03\)
+  drops sharply toward high frequencies (staying at or below \(0.031\)
   above \(b=9.5\) except at \(b=12\)), rather than exhibiting isolated
   copy notches.
 \item
@@ -346,13 +346,14 @@ forecast head is thus selectively sensitive to the ring plane.
 \subsection{5.3 Target phasors survive across held-out blocks}\label{linear-phase-readout}
 
 While Section 4.3 shows that output
-gain-phase error varies by band without a single global output fix, a
+gain-phase error varies sharply by band, a
 separate question is whether target phasor information still survives in
 \(p_{20}\) when forecasts fail. To test this without leakage from
 neighboring frequencies, we use six-fold cross-validation over contiguous
 blocks of ten sorted bands: each fold trains a single ridge reader
 (sharing weights across the remaining 50 bands, with no band or phase
-input) and evaluates on the held-out 10-band block.
+input) and evaluates on the held-out 10-band block. The band is used
+only to synthesize and score the predicted phasor.
 
 Compared against a shuffled-target control \citep{hewitt2019control},
 this cross-block reader beats both the model's in-band error and the
@@ -386,7 +387,7 @@ head sensitivity in a focused TimesFM study.
 Concurrent work, \emph{Foundations without Fundamentals}, likewise
 examines basic zero-shot failures via a suite of unit tests and shows
 that fine-tuning can improve simple forecasting at the cost of degraded
-overall performance \citep{ghoroghchian2026blindspots}. Rather than
+performance on other fundamental patterns \citep{ghoroghchian2026blindspots}. Rather than
 proposing a test suite or fine-tuning trade-off, our contribution is a
 fine-grained structural analysis of the errors themselves—showing how
 residuals decompose by frequency band and how internal phase structure
