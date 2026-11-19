@@ -46,12 +46,15 @@ gains form a gain-phase profile that differs by model: scattered notches for Tim
 low-pass attenuation for Chronos-Bolt, and a flat response with dips at copy bands for
 Timestral.
 
-We then ask what remains inside TimesFM when its forecast fails. A reader pooled across
-bands recovers target information more accurately than both the model and a shuffle control
-at 10 of 11 failing bands. The final states retain a substantial first-harmonic phase
-component, and local radial and tangential edits change output log-amplitude and phase at
-near-unit rates. The forecast-only profiles require about a thousand forecasts per model.
-Together, these measurements reveal failure structure that aggregate scores leave hidden.
+Looking inside TimesFM, we ask whether failure reflects lost information or a faulty
+readout. For each held-out block of ten bands, one linear readout with shared weights is
+fitted on the other 50 bands. It receives only the final hidden state, with no band or phase
+input; the known band is used only to synthesize and score the predicted phasor. This
+readout beats both the model's in-band error and a shuffled-target control at 10 of 11
+failing bands. The final states retain a strong first-harmonic phase component, and local
+radial and tangential edits steer output log-amplitude and phase at near-unit rates. Together
+with the forecast-only profiles, these diagnostics expose rich failure structure that
+aggregate scores leave hidden.
 
 ![Figure 1](../../experiments/0_failure/figs/teaser.png)
 
@@ -225,13 +228,15 @@ two-component PCA of the 16 $p_{20}$ states. Panels share axis limits, but PC di
 are not aligned across bands. Filled points are even phases used to fit the dashed harmonic
 ring; open points are held-out odd phases.
 
-Readout provides a stronger test of persistent information. A ridge reader pooled across
-bands predicts the target phasor from $p_{20}$ and is tested on held-out blocks of ten
-bands. We train a shuffled-target control to test probe selectivity (Hewitt and Liang,
-2019). The pooled reader beats both the model's in-band error and this control at 10 of 11
-failing bands; at $b=13.5$, it beats the model but not the control. Target phasors therefore
-remain linearly accessible in most failing states, although this readout does not identify
-the computation used by the deployed forecast head (Huang and Chang, 2025; Appendix F.2).
+Readout provides a stronger test of persistent information. For each held-out block of ten
+bands, we fit a ridge reader with shared weights on the other 50 bands. It receives $p_{20}$,
+with no band or phase input, and predicts the target phasor; $b$ is used only to synthesize
+and score the waveform. We train a shuffled-target control to test probe selectivity (Hewitt
+and Liang, 2019). The reader beats both the model's in-band error and this control at 10 of
+11 failing bands; at $b=13.5$, it beats the model but not the control. A shared linear
+readout therefore transfers to most failing bands: target phase information remains linearly
+accessible in their states, although this readout does not identify the computation used by
+the deployed forecast head (Huang and Chang, 2025; Appendix F.2).
 
 The forecast head also remains causally responsive to the ring geometry. We perturb $p_{20}$
 along radial and tangential directions by $\epsilon\in\{0.01,0.05,0.1\}$ times the ring
@@ -524,9 +529,9 @@ $$
 comparing reader NMSE with model $E_{\mathrm{in}}$ because the synthesized forecast has no
 out-of-band energy. Within-band readers (ring, PCA2, PCA4) train on even phases and test on
 odd phases separately at each band. The best of the three beats model $E_{\mathrm{in}}$ at
-all 60 bands and serves as an upper bound. For the pooled reader in Section 5, the
+all 60 bands and serves as an upper bound. For the shared reader in Section 5, the
 shuffle-control exception at $b=13.5$ has reader NMSE 1.008 versus 0.489 for the control. At
-the 24 working bands, the model is more precise than the pooled reader.
+the 24 working bands, the model is more precise than the shared reader.
 
 ![Figure F1](../../experiments/2_representation/figs/figure3.png)
 
