@@ -5,15 +5,14 @@
 Time series foundation models (TSFMs) report strong aggregate scores, but these scores do
 not show how the models fail. We profile their errors on the simplest task with an exact
 target: continuing a noiseless sine wave. Failures concentrate where the task is easiest.
-When a tone completes a whole number of cycles per 32-sample patch, the next patch exactly
-repeats the last one. Yet TimesFM 2.5 fails on 9 of 15 such tones, and Timestral fails only
+When a tone completes a whole number of cycles per 32-sample patch, the next patch repeats
+the last one exactly, yet TimesFM 2.5 fails on 9 of 15 such tones and Timestral fails only
 on them; Chronos-Bolt instead attenuates high frequencies. The errors stay at the target
-frequency. At 6 of TimesFM's 11 failing bands, the phase offset is stable across inputs to
-within $10^\circ$, and one complex gain removes 79--97% of held-out in-band error. Inside
-TimesFM, a pooled reader beats both the model and its shuffle control at 10 of 11 failing
-bands; radial and tangential state perturbations systematically change output amplitude and
-phase. Each model has a distinct gain-phase profile, and these band-resolved measurements
-expose structure that aggregate metrics conceal.
+frequency, and each model has a distinct per-frequency gain-phase profile. At 6 of
+TimesFM's 11 failing bands, one complex gain removes 79--97% of held-out in-band error.
+Inside TimesFM, the target phase remains linearly decodable from the final hidden state at
+10 of 11 failing bands, and the forecast head responds to that state's phase geometry.
+Band-resolved measurements thus expose structure that aggregate metrics conceal.
 
 ## 1. Introduction
 
@@ -50,9 +49,9 @@ Timestral.
 We then ask what remains inside TimesFM when its forecast fails. A reader pooled across
 bands recovers target information more accurately than both the model and a shuffle control
 at 10 of 11 failing bands. The final states retain a substantial first-harmonic phase
-component, and local radial and tangential edits systematically change output amplitude and
-phase. Together with the forecast-only profiles, which require about a thousand forecasts
-per model, these measurements reveal failure structure that aggregate scores leave hidden.
+component, and local radial and tangential edits change output log-amplitude and phase at
+near-unit rates. The forecast-only profiles require about a thousand forecasts per model.
+Together, these measurements reveal failure structure that aggregate scores leave hidden.
 
 ![Figure 1](../../experiments/0_failure/figs/teaser.png)
 
@@ -184,8 +183,7 @@ Six of TimesFM's eleven failing bands have phase spread at most $10^\circ$; divi
 held-out forecasts by $\hat\kappa_b$ removes 79--97% of in-band error. At four failing
 bands ($b=6, 13.5, 14, 15$) the gain falls to 0.29 or below and the phase offset varies by
 $25^\circ$--$64^\circ$ across inputs, so the model returns little coherent signal there.
-Appendix C.2 reports the all-band residual including these collapse bands, and Appendix D
-lists every failing band.
+Appendix D lists every failing band and its gain-phase fit.
 
 ### 4.3 Gain and phase profiles
 
@@ -252,9 +250,18 @@ bands are near unit, with $b=15$ the exception.
 and phase, normalized by $\epsilon$; phase is in radians. Near-constant diagonal responses
 across $\epsilon$ indicate local linearity.
 
-These responses provide a local internal counterpart to the gain-phase description: small
-radial and tangential edits alter the two coordinates used to fit $\hat\kappa_b$, even
-where the baseline forecast is miscalibrated.
+If the in-band forecast is approximately $\hat\kappa_b$ times the target, locally linear
+radial and tangent responses are expected to be near unit. Table 3 therefore serves mainly
+as a consistency check on Section 4.2. The direction controls are more informative. At $b=7$
+and $\epsilon=0.05$, radial edits change output log-amplitude by about 0.05 and tangent edits
+change phase by about 0.05; plane-normal and random full-state edits of the same size produce
+mean absolute changes of only 0.002--0.003 in either coordinate (Appendix F.4). The head's
+response is thus selective for the ring plane.
+
+Taken together, TimesFM retains linearly decodable target phase in most failing bands, and
+its head selectively reads the ring plane. These results connect phase retention and
+selective head readout with the band-specific forecast mismatch summarized by $\hat\kappa_b$,
+without localizing its cause to a single component.
 
 ## 6. Related Work
 
@@ -420,18 +427,6 @@ Among TimesFM's eleven failing bands, gain error dominates at seven and phase er
 four; out-of-band error dominates at none. Gain and phase are the magnitude and angle of
 the same per-band factor $\hat\kappa_b$ (Appendix D).
 
-### C.2 Three-model complex-gain summary
-
-The κ diagnostic uses only stored forecasts, so it can be computed for all models. The
-all-band residual below includes collapse bands and therefore measures the limits of a
-single-factor description.
-
-| model | natural NMSE | failing | calib/partial/collapse | in-band after κ | E_out |
-|---|---:|---:|---:|---:|---:|
-| TimesFM 2.5 | 0.284 | 11 | 6/1/4 | 0.102 | 0.045 |
-| Chronos-Bolt | 0.694 | 40 | 4/2/34 | 0.987 | 0.031 |
-| Timestral | 0.055 | 3 | 2/0/1 | 0.022 | 0.012 |
-
 ## Appendix D. Complex Gain Fitting and Per-Band Tables
 
 ### D.1 Fitting
@@ -441,9 +436,9 @@ target phasors over the eight even phases (Section 2.2). Because every target ha
 amplitude, $\hat\kappa_b$ equals the mean of the per-phase ratios $\hat z_k/z_k$ over those
 phases. Phase spread is the standard deviation of $\arg(\hat z_k/z_k)$ around
 $\arg\hat\kappa_b$. The reduction column divides odd-phase forecast phasors by
-$\hat\kappa_b$ and reports the fraction of odd-phase $E_{\mathrm{in}}$ removed. We label a
-band calibration when the reduction is large and the spread is below $15^\circ$, partial
-when only the reduction is large, and collapse otherwise.
+$\hat\kappa_b$ and reports the fraction of odd-phase $E_{\mathrm{in}}$ removed. Among failing
+bands, calibration requires corrected held-out $E_{\mathrm{in}}<0.3$ and phase spread below
+$15^\circ$; partial requires only $E_{\mathrm{in}}<0.3$; all others are collapse.
 
 ### D.2 TimesFM failing bands
 
@@ -499,11 +494,11 @@ at patch boundaries, so these cells are an out-of-distribution diagnostic.
 **Figure E1: Controlled band-advance grids for all three models.** $\log_{10}$ NMSE over 60
 bands and 20 advances. White points mark natural continuation.
 
-## Appendix F. Exploratory Analysis of TimesFM Internals
+## Appendix F. Additional TimesFM Analyses
 
-This appendix records exploratory measurements on TimesFM 2.5 hidden states. We write $p_0$
-for the tokenizer output and $p_N$ for transformer block $N$, using last-token states on
-the 960 natural contexts.
+This appendix adds per-layer geometry, within-band readers, and intervention details to
+Section 5. We write $p_0$ for the tokenizer output and $p_N$ for transformer block $N$, using
+last-token states on the 960 natural contexts.
 
 ### F.1 Phase-ring geometry
 
@@ -513,14 +508,10 @@ $$
 h(\phi)=c+a\cos\phi+b'\sin\phi
 $$
 
-on the eight even phases and evaluate on the eight odd phases. At $p_0$, held-out $R^2$ is
-0.994-0.9996 at every band. At $p_{20}$ it ranges from 0.384 to 0.999; rings stay
-near-exact at working bands and distort at failing bands. Across the 60 bands, $p_{20}$
-ring $R^2$ and NMSE have Spearman correlation
-
-$$
-\rho=-0.820,\qquad 95\%\ \text{block-bootstrap CI }[-0.891,-0.660].
-$$
+on the eight even phases and evaluate on the eight odd phases. The summary figure reports
+these fits across layers. At $p_0$, held-out $R^2$ is 0.994--0.9996 at every band. At
+$p_{20}$ it ranges from 0.384 to 0.999; rings stay near-exact at working bands and distort at
+failing bands.
 
 ### F.2 Phase readers
 
@@ -533,11 +524,9 @@ $$
 comparing reader NMSE with model $E_{\mathrm{in}}$ because the synthesized forecast has no
 out-of-band energy. Within-band readers (ring, PCA2, PCA4) train on even phases and test on
 odd phases separately at each band. The best of the three beats model $E_{\mathrm{in}}$ at
-all 60 bands and serves as an upper bound. A single ridge reader pooled across bands trains
-on all phases from the training bands and is tested on held-out blocks of 10 bands. It beats
-the model at all 11 failing bands, and also beats its own shuffle control at 10 of 11. The
-exception is $b=13.5$, where reader NMSE is 1.008 versus 0.489 for the shuffle control. At
-the 24 working bands the model is more precise.
+all 60 bands and serves as an upper bound. For the pooled reader in Section 5, the
+shuffle-control exception at $b=13.5$ has reader NMSE 1.008 versus 0.489 for the control. At
+the 24 working bands, the model is more precise than the pooled reader.
 
 ![Figure F1](../../experiments/2_representation/figs/figure3.png)
 
@@ -560,10 +549,31 @@ random same-norm control.
 
 ### F.4 Ring-direction interventions
 
-We perturb the $p_{20}$ last token along radial and tangential ring directions at
-$\epsilon\in\{0.01,0.05,0.1\}$ times the ring radius, with random in-plane, random
-full-state, and plane-normal controls. At $\epsilon=0.05$, the 20 tested bands have median
-absolute radial gain 1.005 and median tangent phase response 1.003; 19 of 20 are near unit,
-and $b=15$ has tangent gain $-0.095$ and tangent phase response $-0.690$. These derivatives
-are consistent with a constant per-band $\hat\kappa_b$; small edits move gain and phase at
-unit rate even where the baseline forecast is miscalibrated.
+The table reports the full local response matrices for the 20 tested bands at
+$\epsilon=0.05$, using the directions and central differences defined for Table 3.
+
+| $b$ | Radial gain | Radial phase | Tangent gain | Tangent phase |
+|---:|---:|---:|---:|---:|
+| 0.25 | 1.005 | 0.000 | 0.001 | 1.011 |
+| 1 | 0.984 | -0.007 | 0.003 | 1.003 |
+| 1.75 | 0.994 | 0.001 | -0.001 | 0.999 |
+| 2.5 | 0.995 | -0.001 | 0.000 | 1.002 |
+| 3.25 | 0.996 | 0.003 | -0.002 | 0.996 |
+| 4 | 0.999 | 0.002 | -0.001 | 1.000 |
+| 4.75 | 1.003 | 0.002 | -0.002 | 0.998 |
+| 5.5 | 1.005 | 0.005 | -0.002 | 1.002 |
+| 6.25 | 0.999 | 0.010 | -0.010 | 0.999 |
+| 7 | 1.007 | -0.017 | 0.012 | 1.008 |
+| 7.75 | 1.001 | -0.001 | 0.004 | 1.010 |
+| 8.5 | 1.028 | 0.020 | -0.010 | 1.022 |
+| 9.25 | 1.000 | 0.003 | -0.003 | 0.998 |
+| 10 | 1.031 | 0.007 | 0.012 | 1.063 |
+| 10.75 | 1.006 | 0.002 | 0.002 | 1.006 |
+| 11.5 | 1.091 | 0.027 | -0.083 | 1.077 |
+| 12.25 | 1.026 | -0.010 | 0.011 | 1.019 |
+| 13 | 1.031 | 0.043 | -0.036 | 1.026 |
+| 13.75 | 1.004 | 0.006 | -0.001 | 0.999 |
+| 15 | 1.084 | -0.089 | -0.095 | -0.690 |
+
+**Table F1: Per-band local response matrices at $\epsilon=0.05$.** Gain and phase entries
+are central differences normalized by $\epsilon$; phase is in radians.
