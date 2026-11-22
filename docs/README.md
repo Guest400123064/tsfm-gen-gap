@@ -1,55 +1,16 @@
-> **Note:** This is an earlier narrative. The current draft is
-> [`docs/blog/README.md`](blog/README.md); numerical claims below are superseded by the
-> artifacts under `experiments/`.
-
 # Related work and positioning
 
-**Paper**: *Time Series Foundation Models Generalize with Holes on Circle Rotations*
-(AI4TS @ AAAI-27 workshop; LaTeX source updated to the current draft; PDF not rebuilt).
+**Paper**: *Time Series Foundation Models Struggle to Copy a Sine Wave*
+(AI4TS @ AAAI-27 workshop; LaTeX source and compiled PDF are in [`paper/`](paper/)).
 
-**Scope.** One question: does a time series foundation model learn a context-conditioned
-rotation family on pure tones, or only a small support of it? TimesFM 2.5 is the main
-model. Chronos-Bolt and Timestral form a 19-band behavioral replication.
+**Scope.** Does a time series foundation model learn a context-conditioned rotation family
+on pure tones, or only part of it? TimesFM 2.5 is the main case study; Chronos-Bolt and
+Timestral provide a behavioral comparison over the 60-band sweep.
 
 The full bibliography is in [`references.md`](./references.md); the paper's BibTeX
-database is [`paper/references.bib`](./paper/references.bib). The current draft is
+database is [`paper/aaai2027.bib`](./paper/aaai2027.bib). The Markdown draft is
 [`blog/README.md`](blog/README.md); the experiment map is
-[`../experiments/README.md`](../experiments/README.md). Archived paper sources are under
-[`paper/`](paper/).
-
----
-
-## 0. Superseded claim (provenance only)
-
-TimesFM 2.5 fails on a structured, non-uniform subset of pure-tone next-patch forecasts.
-Frequency and integer status are associated with failure, but neither determines it; the
-failing and working bands are interleaved. The last-block `p20` ring geometry is often
-distorted at failing bands, and ring fit quality tracks retention across the tested
-natural bands. Yet phase, advance, and target-phasor information remain linearly decodable
-under held-out probes, and a fold-safe low-dimensional readout keeps high capacity at
-failing bands. The full-waveform residual has no single signature: most failures are
-gain-dominated, while b5, b6.5, and b13 are phase-dominated.
-
-The forecast head remains locally responsive to fitted-ring directions, with band-dependent
-gain, but bounded two-parameter calibration does not recover the rotation. Phase, advance,
-and target information is already linearly decodable at `p5`, not only at the final block;
-the legacy eight-band intervention is complete, the response is band-specific, and b6
-is not diagonal. The appendix toy learns broad rotations on `{4,8}` but does not transfer
-them across bands; it is a boundary condition for sparse-support training, not a TimesFM
-replica. The defensible claim is descriptive:
-
-1. A band-resolved behavioral failure on a minimal function class.
-2. A controlled per-patch phase-advance stress test that separates rotation from copying
-   at integer bands.
-3. A dissociation between distorted geometry, high decodability, and failed forecasts,
-   plus a residual taxonomy.
-
-We describe structured, non-uniform, partial function-class generalization. We do not
-claim a causal circuit, a repair, a readout-misalignment mechanism, training dynamics, or
-that `p20` frequency coding transfers across held-out bands. The quadratic probe is a
-negative control, not proof that nonlinear information is absent. Continuous intervention
-response does not exclude band-specific lookup mappings. The cross-model census is a
-replication, not a universality claim.
+[`../experiments/README.md`](../experiments/README.md).
 
 ---
 
@@ -114,7 +75,7 @@ narrower contribution.
 
 **Position.** A simple low-pass or aliasing story predicts degradation with frequency.
 The observed failures do not follow that order: b7 fails while the higher b8 works, and
-b5 fails while b5.3 works. An aliasing proxy is an appendix control, not an established
+b5 fails while b5.25 works. An aliasing proxy is an appendix control, not an established
 mechanism. Horizon is always stated as 32 samples, not "one patch".
 
 ---
@@ -203,22 +164,9 @@ nonlinearly or in an unselected subspace.
 - **2609.02893** Yoo and Skapars, probe generalization as subspace selection.
 - **2605.18537** Modell, manifold probes.
 
-**Legacy probe boundaries.** The archived analysis uses `p0` and `p20` last-token
-states. It tests phase, advance, target phasor, and frequency with fixed probe families
-and held-out splits. Quadratic probing is worse than linear at all nine bands and is
-reported as a negative control. The shared linear frequency probe does not transfer to a
-held-out band. This is a probe-level result, not a claim that no transferable frequency
-code exists. `decoding.py` captures `p5`, `p10`, and `p15` as well as `p0` and `p20`, and
-computes an integer nonnatural target summary that removes `Delta=0`. The tokenizer output
-is not linearly informative about advance or the true target; by `p5` both are strongly
-decodable (advance `0.857`--`0.966`, target `0.652`--`0.950`), and `p20` is not higher. The
-copy-controlled integer summary gives mean unweighted target `R^2` of `0.871` at `p5`,
-`0.854` at `p10`, `0.849` at `p15`, and `0.813` at `p20` (`p0` is `-0.110`). Information
-is therefore already present before the final block, but this does not locate where the
-rotation is computed and is not unseen-advance generalization. The local `p20`
-intervention/calibration analyses are in `2_representation`, with a legacy eight-band
-intervention. Decodability is not model use; continuous intervention response does not
-exclude band-specific lookup mappings.
+**Current design.** The paper trains a shared linear readout on `p20`, holding out contiguous
+blocks of ten bands, and pairs it with shuffled-target controls. Decodability is not model
+use; local intervention response does not exclude band-specific lookup mappings.
 
 ---
 
@@ -248,12 +196,12 @@ benchmarks can hide structured failures.
 - *"One model."* TimesFM 2.5 is the main model because a fixed checkpoint makes the
   internals well defined. Chronos-Bolt and Timestral are behavioral replications.
 
-**Suggested framing.** "A strong TSFM generalizes with holes on simple pure-tone
-continuation: some bands work, interleaved others fail, and the pattern is associated
-with frequency and integer status without being determined by either. Its last-block rings
-are distorted at failing bands, yet predictive statistics remain decodable and the head
+**Suggested framing.** "A strong TSFM can fail non-uniformly on simple pure-tone
+continuation: some bands work, neighboring others fail, and the pattern is associated with
+frequency and integer status without being determined by either. Its last-block rings are
+distorted at failing bands, yet predictive phase information remains decodable and the head
 stays locally responsive. The gap is not a simple loss of information; it is partial,
-structured under-implementation of the learned function class."
+structured implementation of the learned function class."
 
 ---
 
@@ -268,9 +216,7 @@ structured under-implementation of the learned function class."
 - Does the toy's support boundary share a mechanism with TimesFM, beyond both being
   sparse-support effects?
 
-These are future work. The current paper does not answer them causally; the local `p20`
-intervention/calibration analyses are in `2_representation`, and the legacy eight-band
-intervention is complete.
+These are future work; the current paper treats them descriptively.
 
 ---
 
@@ -278,9 +224,9 @@ intervention is complete.
 
 - `docs/README.md` (this file) — related work and positioning.
 - `docs/references.md` — bibliography notes.
-- `docs/paper/` — current LaTeX source (`AnonymousSubmission2027.tex`); the current Markdown draft is `docs/blog/README.md`,
-  `references.bib`, and figures.
-- `../README.md` — canonical manuscript, claims, figure map, and reproduce commands.
+- `docs/paper/` — LaTeX source (`AnonymousSubmission2027.tex`), `aaai2027.bib`, figures, and
+  compiled PDF.
+- `docs/blog/README.md` — Markdown draft of the paper.
+- `../README.md` — project introduction, setup, and reproduce commands.
 - `../experiments/README.md` — group order, build order, and conventions.
-- `../.agents/PLAN.md` — experiment design and open items.
 - `../src/gap/` — shared harness; `../experiments/` — numbered experiments.

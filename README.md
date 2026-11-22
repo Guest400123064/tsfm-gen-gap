@@ -3,7 +3,7 @@
 [![tests](https://img.shields.io/badge/tests-pytest-blue.svg)](tests/)
 [![paper](https://img.shields.io/badge/paper-PDF-red.svg)](docs/paper/AnonymousSubmission2027.pdf)
 
-# Generalizing with Holes
+# Time Series Foundation Models Struggle to Copy a Sine Wave
 
 ### a controlled pure-tone probe of time series foundation models
 
