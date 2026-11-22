@@ -5,7 +5,8 @@
 
 # Time Series Foundation Models Struggle to Copy a Sine Wave
 
-### a controlled pure-tone probe of time series foundation models
+Code, experiments, and paper source for studying how time series foundation models fail on
+simple periodic forecasts.
 
 ## Abstract
 
