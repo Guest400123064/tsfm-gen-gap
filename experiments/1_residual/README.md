@@ -20,7 +20,7 @@ and averages each term over the 16 phases. `E_aniso` is signed; it captures the
 non-orthogonality of the 32-sample harmonic basis at fractional bands. It is not an
 energy.
 
-The output schema is `models.<name>.cells`, with one cell per `(b, Δ)`. Every cell
+`decomposition.json` uses `models.<name>.cells`, with one cell per `(b, Δ)`. Every cell
 contains the four component means, `E_total`, and the natural/copy flags.
 
 `scripts/kappa.py` fits one complex factor on the even phases of each failing natural
@@ -44,7 +44,3 @@ Six of the eleven failing natural bands are calibration errors: one complex κ f
 even phases removes 79–97% of held-out in-band error (median 90%). b11 is partial; b6,
 b13.5, b14, and b15 collapse. No shared κ exists across bands. The diagnostic uses true
 band and phase labels and is not a repair.
-
-The old natural/advance residual plots, associations, capacity/decoding joins, and
-`plot.py` were removed when the behavior grid changed. Geometry, probing, and
-intervention are rewritten separately in `2_representation`.

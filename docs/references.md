@@ -1,7 +1,6 @@
 # References
 
-★ = core citation used in `README.md` to position the paper. Links go to arXiv or the
-official model card/repo.
+★ = core citation used in the paper. Links go to arXiv or the official model card/repo.
 
 ## TSFMs, benchmarks, and evaluation
 

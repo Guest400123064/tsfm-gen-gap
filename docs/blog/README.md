@@ -2,48 +2,41 @@
 
 ## Abstract
 
-Time series foundation models (TSFMs) report strong aggregate scores, but these scores do
-not show how the models fail. We profile their errors on the simplest task with an exact
-target: continuing a noiseless sine wave. Failures concentrate where the task is easiest.
-When a tone completes a whole number of cycles per 32-sample patch, the next patch repeats
-the last one exactly, yet TimesFM 2.5 fails on 9 of 15 such tones and Timestral fails only
-on them; Chronos-Bolt instead attenuates high frequencies. The errors stay at the target
-frequency, and each model has a distinct per-frequency gain-phase profile. At 6 of
-TimesFM's 11 failing bands, one complex gain removes 79--97% of held-out in-band error.
-Inside TimesFM, the target phase remains linearly decodable from the final hidden state at
-10 of 11 failing bands, and the forecast head responds to that state's phase geometry.
-Band-resolved measurements thus expose structure that aggregate metrics conceal.
+Time series foundation models (TSFMs) achieve strong aggregate benchmark scores, yet these
+averages obscure how models fail on simple cases. We probe TSFMs on the minimal periodic
+task: continuing a noiseless sinusoid. Surprisingly, failures concentrate where the task is
+easiest. When a tone completes an integer number of cycles per patch, forecasting reduces to
+copying the last patch; yet TimesFM 2.5 fails on 9 of 15 such copy bands and Timestral fails
+exclusively on them, whereas Chronos-Bolt degrades across most of the tested spectrum,
+worsening at higher frequencies. Spectral error decomposition shows that residuals stay
+concentrated at the target frequency and follow distinct per-frequency gain-phase profiles.
+At 6 of TimesFM's 11 failing bands, a single complex gain removes 79--97% of held-out
+in-band error. Probing TimesFM's internals further reveals that target phase remains linearly
+decodable from final hidden states at 10 of 11 failing bands and the forecast head responds
+selectively to that phase geometry. Band-resolved diagnostics thus expose failure structures
+that aggregate metrics conceal.
 
 ## 1. Introduction
 
-Time series foundation models (TSFMs) such as TimesFM, Chronos, and Timestral forecast
-zero-shot across domains, and their averages on benchmarks such as GIFT-Eval and fev-bench
-keep improving (Das et al., 2024; Ansari et al., 2024; Petralia et al., 2026; Aksu et al.,
-2024; Shchur et al., 2026). An average
-records how often a model errs. To see how it errs, we need a task whose correct answer is
-known exactly. Prior work shows that aggregate scores can hide regime-dependent errors,
-spectral blind spots, and failures on synthetic periodic signals (Wang et al., 2026;
-Wang et al., 2025; Datta Gupta, 2025), but does not resolve the error in the frequency
-domain.
+Time series foundation models (TSFMs) show steady gains on zero-shot benchmarks such as
+GIFT-Eval and fev-bench (Das et al., 2024; Ansari et al., 2024; Petralia et al., 2026;
+Aksu et al., 2024; Shchur et al., 2026), yet aggregate scores can mask regime-specific
+errors, spectral blind spots, and failures on simple periodic signals (Wang et al., 2026;
+Wang et al., 2025; Datta Gupta, 2025). To probe beneath those averages, we test TSFMs on
+continuing a noiseless sinusoid. Measuring frequency in cycles per 32-sample patch, integer
+frequencies repeat each patch, reducing continuation to copying, whereas fractional
+frequencies advance the phase from patch to patch.
 
-The simplest such task is continuing a noiseless sine wave. We measure frequency in cycles
-per 32-sample patch. When a tone completes a whole number of cycles per patch, each patch
-repeats the previous one, and the forecast is a copy of the last input patch. At fractional
-bands, each patch is a phase-rotated version of the one before.
+Copying should be the easier regime. Yet, for TimesFM 2.5 and Timestral, it proves
+disproportionately harder than phase rotation: TimesFM 2.5 fails mostly on copy bands
+(including $b=7$ while succeeding near $b=8$; Figure 1), Timestral fails only on copy bands,
+and Chronos-Bolt degrades broadly across frequencies, worsening toward the high end.
 
-One would expect copying to be the easy case. For two of the three models we test, it is
-the hard one. TimesFM 2.5 fails on 9 of 15 copy bands and on 2 of 45 rotation bands; at 7
-cycles per patch its forecast is badly wrong, and at 8 it is nearly exact (Figure 1). Every
-failure of Timestral falls on a copy band. Chronos-Bolt follows a different pattern and
-loses most high frequencies.
-
-To understand these failures, we profile the errors band by band. Projecting a forecast
-onto the target frequency splits its error exactly into an in-band and an out-of-band part,
-and the in-band part dominates wherever the error is non-trivial. Within the band, one
-complex gain per frequency describes the error: at band 7, TimesFM returns the copied
-waveform at a third of its amplitude, shifted by $36^\circ$. Across frequencies, these
-gains form a gain-phase profile that differs by model: scattered notches for TimesFM,
-low-pass attenuation for Chronos-Bolt, and a flat response with dips at copy bands for
+Decomposing errors in frequency space shows that non-trivial errors lie primarily in-band
+rather than drifting off-frequency. Fitting a single complex gain per band across initial
+phases captures much of this in-band distortion, e.g., scaling and phase-shifting TimesFM's
+output at $b=7$, and reveals distinct spectral signatures across models: scattered notches
+for TimesFM, broad high-frequency attenuation for Chronos-Bolt, and integer-band dips for
 Timestral.
 
 Looking inside TimesFM, we ask whether failure reflects lost information or a faulty
@@ -58,9 +51,12 @@ aggregate scores leave hidden.
 
 ![Figure 1](../../experiments/0_failure/figs/teaser.png)
 
-**Figure 1: Copying fails at some bands and succeeds at others.** (a) TimesFM 2.5 NMSE by
-band, logarithmic axis; circles mark $b=7$ and $b=8$, both copy bands. (b, c) Forecasts at
-$b=7$ and $b=8$ with $\phi_0=0$; grey is the analytic target, orange the model.
+**Figure 1: A frequency sweep exposes band-specific failure.** (a) Zero-shot NMSE of
+TimesFM 2.5 across 60 bands; circles mark $b=7$ and $b=8$. A model that generalized across
+this function class should produce a flat, near-zero profile, but the sweep contains many
+sharp notches. (b, c) Forecasts at these two copy bands, where the target is exactly the
+last input patch: $b=7$ fails catastrophically, while $b=8$ is almost exact. A preference
+for lower frequencies cannot explain this reversal, since $b=8$ is the higher frequency.
 
 ## 2. Task and Measurements
 
@@ -203,7 +199,7 @@ The three profiles differ in shape:
   above. The deepest notches sit at copy bands: $|\hat\kappa_b|\le 0.12$ at
   $b=6, 10, 11, 15$. Phase offsets reach $143^\circ$ at $b=5$.
 - **Chronos-Bolt** behaves as a low-pass filter. Its gain stays at or above 0.89 up to
-  $b=2$, becomes irregular between $b=2$ and $b=9$, and is at most 0.03 at every band from
+  $b=2$, becomes irregular between $b=2$ and $b=9$, and is at most 0.031 at every band from
   $b=9.5$ upward except $b=12$.
 - **Timestral** has a flat profile with six dips, and all six fall on copy bands
   ($b=7, 10, 11, 13, 14, 15$). The deepest is $b=15$, with gain 0.16.
@@ -283,17 +279,19 @@ Chemeris et al., 2026; Yang et al., 2026); we use a focused TimesFM case study t
 phase geometry and causal responses with forecast-level profiles. The distinction between
 decodability and causal use is central to probing (Belinkov, 2022; Huang and Chang, 2025).
 
-Concurrent work, *Foundations without Fundamentals*, identifies a closely related strain of
-zero-shot failure on basic tasks (Ghoroghchian et al., 2026). Our study differs in
-resolution: by decomposing the residual, we show that both the failure and its fitted
-gain-phase description vary by band.
+Concurrent work, *Foundations without Fundamentals*, likewise examines basic zero-shot
+failures via a suite of unit tests and shows that fine-tuning can improve simple forecasting
+at the cost of degraded performance on other fundamental patterns (Ghoroghchian et al.,
+2026). Rather than proposing a test suite or fine-tuning trade-off, our contribution is a
+fine-grained structural analysis of the errors themselves---showing how residuals decompose
+by frequency band and how internal phase structure relates to output distortion.
 
 ## 7. Conclusion
 
 Leading TSFMs can fail on a sine-wave continuation whose answer is already present in the
 context. These failures have band-resolved structure: gain-phase profiles separate
 model-specific error patterns, while the TimesFM case study finds distorted but persistent
-phase geometry and intact local causal responses.
+phase geometry and local head responses.
 
 Why these failures arise remains open. Patch alignment is one candidate mechanism.
 Architecture, training objectives, the frequency content of pretraining data, and

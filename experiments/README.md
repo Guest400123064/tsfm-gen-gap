@@ -1,15 +1,15 @@
 # Experiments
 
 Four maintained groups cover behavior, full-waveform residuals, representation and
-intervention, and appendix controls. Every group has a `README.md`, `Makefile`,
+intervention, and supporting controls. Every group has a `README.md`, `Makefile`,
 `scripts/`, and `outputs/`; `figs/` exists only where the group produces figures.
 
 | group | paper section | experiments |
 |---|---|---|
-| `0_failure/` | §3 Behavior | three-model 60-band × 20-advance NMSE sweep |
-| `1_residual/` | Appendix C | exact decomposition, per-band complex κ, and two-tone superposition |
-| `2_representation/` | §4 Geometry, information, use | ring geometry; within/pooled phasor readers; 20-band intervention; ring reprojection |
-| `3_appendix/` | Appendix | spectral sanity; aliasing null; sparse-band toy reproduction |
+| `0_failure/` | §3, Appendix E | three-model 60-band × 20-advance NMSE sweep |
+| `1_residual/` | §4, Appendices C–D | exact decomposition, per-band complex κ, and two-tone superposition |
+| `2_representation/` | §5, Appendix F | ring geometry; within-band and shared phasor readers; 20-band intervention; ring reprojection |
+| `3_appendix/` | not in current paper | spectral sanity check; aliasing null; sparse-band toy |
 
 The build order is:
 
@@ -21,15 +21,11 @@ The build order is:
 `2_representation` additionally reads the frozen `sweep.json` and `decomposition.json`
 for model `E_in`; it is not independent of the first two groups.
 
-The behavior, residual, geometry, and reader artifacts are current. The local
-intervention is a derivative response on the deployed natural path; it is not a circuit
-or a repair. The appendix includes the three-seed toy reproduction. Claims remain bounded:
-readers are trained diagnostics, and local head sensitivity does not establish where the
-rotation is computed.
-
-`_archive/` holds the pre-refactor numbered experiments, superseded groups, and the
-deferred readout/predictor/calibration analysis. It is local reference material and is not
-maintained or run by the new Makefiles.
+The behavior, residual, geometry, and reader artifacts are current. The intervention is a
+local derivative response on the deployed natural path, not a circuit or a repair. Readers
+are trained diagnostics, and local head sensitivity does not establish where the rotation
+is computed. Group 3 is retained as a sanity check; the current paper does not use it as
+evidence.
 
 Conventions:
 

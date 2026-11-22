@@ -1,13 +1,13 @@
-# Group 3 — appendix controls
+# Group 3 — supporting controls
 
 ## TLDR
 
-Appendix controls that support the main text without carrying its claim: a patch-spectrum
-sanity check, a rectangular-window aliasing null, and a sparse-band `SimTFM` toy
-reproduction. The redesigned toy trains on broad rotations rather than copy. Across three
-seeds it learns those rotations at the two training bands but does not transfer them to
-held-out bands. It is a sparse-support boundary condition, not a reproduction of TimesFM's
-interleaved failures. The old window-sweep toy numbers and maintained DFT toy are withdrawn.
+Supporting controls for the pure-tone study: a patch-spectrum sanity check, a
+rectangular-window aliasing null, and a sparse-band `SimTFM` toy reproduction. The toy
+trains on broad rotations rather than copy. Across three seeds it learns those rotations
+at the two training bands but does not transfer them to held-out bands. It is a
+sparse-support boundary condition, not a reproduction of TimesFM's interleaved failures.
+These controls are not used as evidence in the current paper.
 
 ## What it does
 
@@ -19,8 +19,8 @@ interleaved failures. The old window-sweep toy numbers and maintained DFT toy ar
   random phases and broad per-patch phase advances, then evaluated on natural and
   controlled continuations.
 
-The DFT-feature control (`dft.py`, `dft.json`, `dft.png`) has been removed from the
-maintained experiment. `_archive/` is local reference only and is not used as evidence.
+The maintained workflow contains only these three controls; no DFT-feature model is part
+of the current experiment.
 
 ## Toy design
 
