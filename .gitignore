@@ -7,3 +7,7 @@ runs/
 !experiments/**/figs/*.png
 !docs/paper/Figures/*.png
 .DS_Store
+.texmf/
+*.aux
+*.bbl
+*.blg

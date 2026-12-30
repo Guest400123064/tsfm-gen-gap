@@ -15,6 +15,11 @@
 \usepackage{algorithm}
 \usepackage{algorithmic}
 
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{longtable}
+\usepackage{array}
+
 %
 % These are recommended to typeset listings but not required. See the subsubsection on listing. Remove this block if you don't have listings in your paper.
 \usepackage{newfloat}
@@ -90,22 +95,23 @@
 % nouns, adverbs, adjectives should be capitalized, including both words in hyphenated terms, while
 % articles, conjunctions, and prepositions are lower case unless they
 % directly follow a colon or long dash
-\title{AAAI Press Formatting Instructions \\for Authors Using \LaTeX{} --- A Guide}
+\title{Time Series Foundation Models Struggle to Copy a Sine Wave}
 \author{
     %Authors
     % All authors must be in the same font size and format.
-    Written by AAAI Press Staff\textsuperscript{\rm 1}\thanks{With help from the AAAI Publications Committee.}\\
-    AAAI Style Contributions by Peter Patel Schneider,
-    Sunil Issar,\\
-    J. Scott Penberthy,
-    George Ferguson,
-    Hans Guesgen,
-    Francisco Cruz\equalcontrib\corresponding,
-    Marc Pujol-Gonzalez\equalcontrib\corresponding
+    Yuxuan Wang\textsuperscript{\rm 1},
+    Qingren Yao\textsuperscript{\rm 2},
+    Yuqi Nie\textsuperscript{\rm 3},
+    Yichen Li\textsuperscript{\rm 4},
+    Yaxuan Kong\textsuperscript{\rm 5}
 }
 \affiliations{
     %Afiliations
-    \textsuperscript{\rm 1}Association for the Advancement of Artificial Intelligence\\
+    \textsuperscript{\rm 1}Capital One
+    \textsuperscript{\rm 2}Eindhoven University of Technology
+    \textsuperscript{\rm 3}Princeton University\\
+    \textsuperscript{\rm 4}FinHorizons Foundation
+    \textsuperscript{\rm 5}University of Oxford\\
     % If you have multiple authors and multiple affiliations
     % use superscripts in text and roman font to identify them.
     % For example,
@@ -116,10 +122,8 @@
     % Hans Guesgen\textsuperscript{\rm 5}
     % Note that the comma should be placed after the superscript
 
-    1101 Pennsylvania Ave, NW Suite 300\\
-    Washington, DC 20004 USA\\
     % email address must be in roman text type, not monospace or sans serif
-    proceedings-questions@aaai.org
+    yuxuan.wang@capitalone.com, q.yao@tue.nl, ynie@princeton.edu\\ yichen.li@finhorizons.org, yaxuan.kong@eng.ox.ac.uk
 %
 % See more examples next
 }
@@ -155,667 +159,784 @@
 \fi
 
 
+\setcounter{secnumdepth}{0}
+\providecommand{\tightlist}{\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\pdfmapfile{+newtx.map}
+
 \begin{document}
 
 \maketitle
 
 \begin{abstract}
-AAAI creates proceedings, working notes, and technical reports directly from electronic source furnished by the authors. To ensure that all papers in the publication have a uniform appearance, authors must adhere to the following instructions.
+Time series foundation models (TSFMs) achieve strong aggregate benchmark scores, yet these averages obscure how models fail on simple cases. We probe TSFMs on the minimal periodic task: continuing a noiseless sinusoid. Surprisingly, failures concentrate where the task is easiest. When a tone completes an integer number of cycles per patch, forecasting reduces to copying the last patch; yet TimesFM 2.5 fails on 9 of 15 such copy bands and Timestral fails exclusively on them, whereas Chronos-Bolt degrades across most of the tested spectrum, worsening at higher frequencies. Spectral error decomposition shows that residuals stay concentrated at the target frequency and follow distinct per-frequency gain-phase profiles. At 6 of TimesFM's 11 failing bands, a single complex gain removes 79\% to 97\% of held-out in-band error. Probing TimesFM's internals further reveals that target phase remains linearly decodable from final hidden states at 10 of 11 failing bands and the forecast head responds selectively to that phase geometry. Band-resolved diagnostics thus expose failure structures that aggregate metrics conceal.
+% Taking a note here in case of confusion: it improved failing bands while worsen the working band, so it is not a universal drop-in fix for the head/distored embedding.
 \end{abstract}
 
-% Uncomment the following to link to your code, datasets, an extended version or similar.
-% You must keep this block between (not within) the abstract and the main body of the paper.
-\begin{links}
-    \link{Code}{https://aaai.org/example/code}
-    \link{Datasets}{https://aaai.org/example/datasets}
-    \link{Extended version}{https://aaai.org/example/extended-version}
-\end{links}
+\section{1. Introduction}\label{introduction}
 
-\section{Introduction}
-Congratulations on having a paper selected for inclusion in an AAAI Press proceedings or technical report! This document details the requirements necessary to get your accepted paper published using PDF\LaTeX{}. If you are using Microsoft Word, instructions are provided in a different document. AAAI Press does not support any other formatting software.
+Time series foundation models (TSFMs) show steady gains on zero-shot
+benchmarks such as GIFT-Eval and fev-bench
+\citep{das2024timesfm,ansari2024chronos,petralia2026timestral,aksu2024gifteval,shchur2026fevbench},
+yet aggregate scores can mask regime-specific errors, spectral blind
+spots, and failures on simple periodic signals
+\citep{wang2026regime,wang2025frequency,dattagupta2025periodic}. To probe
+beneath those averages, we test TSFMs on continuing a noiseless
+sinusoid. Measuring frequency in cycles per 32-sample patch, integer
+frequencies repeat each patch, reducing continuation to copying, whereas
+fractional frequencies advance the phase from patch to patch.
 
-The instructions herein are provided as a general guide for experienced \LaTeX{} users. If you do not know how to use \LaTeX{}, please obtain assistance locally. AAAI cannot provide you with support and the accompanying style files are \textbf{not} guaranteed to work. If the results you obtain are not in accordance with the specifications you received, you must correct your source file to achieve the correct result.
+Copying should be the easier regime. Yet, for TimesFM 2.5 and Timestral,
+it proves disproportionately harder than phase rotation: TimesFM 2.5
+fails mostly on copy bands (including \(b=7\) while succeeding near
+\(b=8\); Figure~1), Timestral fails only on copy bands, and Chronos-Bolt
+degrades broadly across frequencies, worsening toward the high end.
 
-These instructions are generic. Consequently, they do not include specific dates, page charges, and so forth. Please consult your specific written conference instructions for details regarding your submission. Please review the entire document for specific instructions that might apply to your particular situation. All authors must comply with the following:
+Decomposing errors in frequency space shows that non-trivial errors lie
+primarily in-band rather than drifting off-frequency. Fitting a single
+complex gain per band across initial phases captures much of this
+in-band distortion, e.g., scaling and phase-shifting TimesFM's
+output at \(b=7\), and reveals distinct spectral signatures across
+models: scattered notches for TimesFM, broad high-frequency attenuation
+for Chronos-Bolt, and integer-band dips for Timestral.
 
-\begin{itemize}
-\item You must use the 2027 AAAI Press \LaTeX{} style file and the aaai2027.bst bibliography style files, which are located in the 2027 AAAI Author Kit (aaai2027.sty, aaai2027.bst).
-\item You must complete, sign, and return by the deadline the AAAI copyright form (unless directed by AAAI Press to use the AAAI Distribution License instead).
-\item You must read and format your paper source and PDF according to the formatting instructions for authors.
-\item You must submit your electronic files and abstract using our electronic submission form \textbf{on time.}
-\item You must pay any required page or formatting charges to AAAI Press so that they are received by the deadline.
-\item You must check your paper before submitting it, ensuring that it compiles without error, and complies with the guidelines found in the AAAI Author Kit.
-\end{itemize}
+Inside TimesFM, failed forecasts do not mean target phase information is
+lost: a cross-block linear reader recovers target phasors better than the
+model and a shuffle control on 10 of 11 failing bands, while final-layer
+states retain first-harmonic phase structure and respond locally to
+radial and tangential edits. Together, these findings uncover structured
+failure modes that aggregate benchmarks overlook.
 
-\section{Copyright}
-All papers submitted for publication by AAAI Press must be accompanied by a valid signed copyright form. They must also contain the AAAI copyright notice at the bottom of the first page of the paper. There are no exceptions to these requirements. If you fail to provide us with a signed copyright form or disable the copyright notice, we will be unable to publish your paper. There are \textbf{no exceptions} to this policy. You will find a PDF version of the AAAI copyright form in the AAAI AuthorKit. Please see the specific instructions for your conference for submission details.
-
-\section{Formatting Requirements in Brief}
-We need source and PDF files that can be used in a variety of ways and can be output on a variety of devices. The design and appearance of the paper is strictly governed by the aaai style file (aaai2027.sty).
-\textbf{You must not make any changes to the aaai style file, nor use any commands, packages, style files, or macros within your own paper that alter that design, including, but not limited to spacing, floats, margins, fonts, font size, and appearance.} AAAI imposes requirements on your source and PDF files that must be followed. Most of these requirements are based on our efforts to standardize conference manuscript properties and layout. All papers submitted to AAAI for publication will be recompiled for standardization purposes. Consequently, every paper submission must comply with the following requirements:
-
-\begin{itemize}
-\item Your .tex file must compile in PDF\LaTeX{} --- (you may not include .ps or .eps figure files.)
-\item All fonts must be embedded in the PDF file --- including your figures.
-\item Modifications to the style file, whether directly or via commands in your document may not ever be made, most especially when made in an effort to avoid extra page charges or make your paper fit in a specific number of pages.
-\item No type 3 fonts may be used (even in illustrations).
-\item You may not alter the spacing above and below captions, figures, headings, and subheadings.
-\item You may not alter the font sizes of text elements, footnotes, heading elements, captions, or title information (for references and mathematics, please see the limited exceptions provided herein).
-\item You may not alter the line spacing of text.
-\item Your title must follow Title Case capitalization rules (not sentence case).
-\item \LaTeX{} documents must use the Times-like serif text font provided automatically by the aaai2027 style file. You may not use Computer Modern or Palatino for the text of your paper, and you must not load \texttt{times} or any other text-font package in your preamble---the style file manages the text font automatically.
-\item Your source must not require use of fonts for non-Roman alphabets within the text itself. If your paper includes symbols in other languages (such as, but not limited to, Arabic, Chinese, Hebrew, Japanese, Thai, Russian and other Cyrillic languages), you must restrict their use to bit-mapped figures. Fonts that require non-English language support (CID and Identity-H) must be converted to outlines or removed from the document (even if they are in a graphics file embedded in the document).
-\item Two-column format in AAAI style is required for all papers.
-\item The paper size for final submission must be US letter without exception.
-\item The source file must exactly match the PDF.
-\item The document margins may not be exceeded (no content should overflow into the margins or gutter).
-\item The number of pages and the file size must be as specified for your event.
-\item No document may be password protected.
-\item Neither the PDFs nor the source may contain any embedded links or bookmarks (no hyperref or navigator packages).
-\item Your source and PDF must not have any page numbers, footers, or headers (no pagestyle commands).
-\item Your PDF must conform to PDF version 1.5 or higher.
-\item Your \LaTeX{} sources archive must not contain unnecessary files (figures, extra .tex files, etc.).
-\item Your graphics must be sized appropriately outside of \LaTeX{} (do not use the ``clip" or ``trim'' command) .
-\end{itemize}
-
-If you do not follow these requirements, your paper will be returned to you to correct the deficiencies.
-
-\section{What Files to Submit}
-You must submit the following items to ensure that your paper is published:
-\begin{itemize}
-\item A fully-compliant PDF file.
-\item Your \LaTeX{} source file submitted as a \textbf{single} .tex file (do not use the ``input" command to include sections of your paper --- every section must be in the single source file). (The only allowable exception is .bib file, which should be included separately).
-\item The bibliography (.bib) file(s).
-\item Your source must compile on our system, which includes only standard \LaTeX{} 2020 TeXLive support files.
-\item Only the graphics files used in compiling paper.
-\item The \LaTeX{}-generated files (e.g. .aux,  .bbl file, PDF, etc.).
-\end{itemize}
-
-Your \LaTeX{} source will be reviewed and recompiled on our system (if it does not compile, your paper will be returned to you). \textbf{Do not submit your source in multiple text files.} Your single \LaTeX{} source file must include all your text, your bibliography (formatted using aaai2027.bst), and any custom macros.
-
-Your files should work without any supporting files (other than the program itself) on any computer with a standard \LaTeX{} distribution.
-
-\textbf{Do not send files that are not actually used in the paper.} Avoid including any files not needed for compiling your paper, including, for example, this instructions file, unused graphics files, style files, additional material sent for the purpose of the paper review, intermediate build files and so forth.
-
-\textbf{Obsolete style files.} The commands for some common packages (such as some used for algorithms), may have changed. Please be certain that you are not compiling your paper using old or obsolete style files.
-
-\textbf{Final Archive.} Place your source files in a single archive which should be compressed using .zip. The final file size may not exceed 10 MB.
-Name your source file with the last (family) name of the first author, even if that is not you.
-
-
-\section{Using \LaTeX{} to Format Your Paper}
-
-The latest version of the AAAI style file is available on AAAI's website. Download this file and place it in the \TeX\ search path. Placing it in the same directory as the paper should also work. You must download the latest version of the complete AAAI Author Kit so that you will have the latest instruction set and style file.
-
-\subsection{Document Preamble}
-
-In the \LaTeX{} source for your paper, you \textbf{must} place the following lines as shown in the example in this subsection. Add or subtract author and address lines as necessary, and uncomment the portions that apply to you. In most instances, this is all you need to do to format your paper correctly. The aaai2027 style file automatically loads all required text fonts (\texttt{newtxtext} for serif, \texttt{helvet} for sans-serif, \texttt{courier} for monospaced); do not add \textbackslash usepackage\{times\}, \textbackslash usepackage\{helvet\}, \textbackslash usepackage\{courier\}, or any other font package, as doing so will conflict with the style.
-
-Leave the setcounter for section number depth commented out and set at 0 unless you want to add section numbers to your paper. If you do add section numbers, you must uncomment this line and change the number to 1 (for section numbers), or 2 (for section and subsection numbers). The style file will not work properly with numbering of subsubsections, so do not use a number higher than 2.
-
-\subsubsection{The Following Must Appear in Your Preamble}
-\begin{quote}
-\begin{scriptsize}\begin{verbatim}
-\documentclass[letterpaper]{article}
-% DO NOT CHANGE THIS
-\usepackage{aaai2027} % DO NOT CHANGE THIS
-\usepackage[hyphens]{url} % DO NOT CHANGE THIS
-\usepackage{graphicx} % DO NOT CHANGE THIS
-\urlstyle{rm} % DO NOT CHANGE THIS
-\def\UrlFont{\rm} % DO NOT CHANGE THIS
-\usepackage{natbib}  % DO NOT CHANGE THIS
-\usepackage{caption}  % DO NOT CHANGE THIS
-\frenchspacing % DO NOT CHANGE THIS
-%
-% Keep the \pdfinfo as shown here. There's no need
-% for you to add the /Title and /Author tags.
-\pdfinfo{
-/TemplateVersion (2027.1)
-}
-\end{verbatim}\end{scriptsize}
-\end{quote}
-
-\subsection{Preparing Your Paper}
-
-After the preamble above, you should prepare your paper as follows:
-\begin{quote}
-\begin{scriptsize}\begin{verbatim}
-\begin{document}
-\maketitle
-\begin{abstract}
-%...
-\end{abstract}\end{verbatim}\end{scriptsize}
-\end{quote}
-
-\noindent If you want to add links to the paper's code, dataset(s), and extended version or similar this is the place to add them, within a \emph{links} environment:
-\begin{quote}%
-\begin{scriptsize}\begin{verbatim}
-\begin{links}
-  \link{Code}{https://aaai.org/example/guidelines}
-  \link{Datasets}{https://aaai.org/example/datasets}
-  \link{Extended version}{https://aaai.org/example}
-\end{links}\end{verbatim}\end{scriptsize}
-\end{quote}
-\noindent Make sure that you do not de-anonymize yourself with these links if you are preparing an anonymous submission.
-
-\noindent You should then continue with the body of your paper. Your paper must conclude with the references, which should be inserted as follows:
-\begin{quote}
-\begin{scriptsize}\begin{verbatim}
-% References and End of Paper
-% These lines must be placed at the end of your paper
-\bibliography{Bibliography-File}
-\end{document}
-\end{verbatim}\end{scriptsize}
-\end{quote}
-
-\subsection{Commands and Packages That May Not Be Used}
-\begin{table*}[t]
+\begin{figure}[!htb]
 \centering
-
-\begin{tabular}{llll}
-  \toprule
-  \textbackslash abovecaption &
-  \textbackslash abovedisplay &
-  \textbackslash addevensidemargin &
-  \textbackslash addsidemargin \\
-  \textbackslash addtolength &
-  \textbackslash baselinestretch &
-  \textbackslash belowcaption &
-  \textbackslash belowdisplay \\
-  \textbackslash break &
-  \textbackslash clearpage &
-  \textbackslash clip &
-  \textbackslash columnsep \\
-  \textbackslash float &
-  \textbackslash linespread &
-  \textbackslash newpage &
-  \textbackslash pagebreak \\
-  \textbackslash setlength &
-  \textbackslash textheight &
-  \textbackslash tiny &
-  \textbackslash topmargin \\
-  \textbackslash trim &
-  \textbackslash vskip\{- &
-  \textbackslash vspace\{- \\
-  \bottomrule
-\end{tabular}
-\caption{Commands that must not be used}
-\label{table1}
-\end{table*}
-
-\begin{table}[t]
-\centering
-\begin{tabular}{llll}
-  \toprule
-    authblk & babel & balance & cjk \\
-    epsf & epsfig & euler & float \\
-    fullpage & geometry & graphics & hyperref \\
-    layout & lmodern & navigator & pdfcomment \\
-    pgfplots & psfig & pstricks & t1enc \\
-    times & titlesec & tocbibind & ulem \\
-  \bottomrule
-\end{tabular}
-\caption{LaTeX style packages that must not be used.}
-\label{table2}
-\end{table}
-
-There are a number of packages, commands, scripts, and macros that are incompatible with aaai2027.sty. The common ones are listed in tables \ref{table1} and \ref{table2}. Generally, if a command, package, script, or macro alters float spacings, margins, fonts, sizing, linespacing, or the presentation of the references and citations, it is unacceptable. Note that negative vskip and vspace may not be used except in certain rare occurrences, and may never be used around tables, figures, captions, sections, subsections, subsubsections, or references.
-
-
-\subsection{Page Breaks}
-For your final camera ready copy, you must not use any page break commands. References must flow directly after the text without breaks. Note that some conferences require references to be on a separate page during the review process. AAAI Press, however, does not require this condition for the final paper.
-
-
-\subsection{Paper Size, Margins, and Column Width}
-Papers must be formatted to print in two-column format on 8.5 x 11 inch US letter-sized paper. The margins must be exactly as follows:
-\begin{itemize}
-\item Top margin: 1.25 inches (first page), .75 inches (others)
-\item Left margin: .75 inches
-\item Right margin: .75 inches
-\item Bottom margin: 1.25 inches
-\end{itemize}
-
-
-The default paper size in most installations of \LaTeX{} is A4. However, because we require that your electronic paper be formatted in US letter size, the aaai2027.sty style file enforces US letter page size automatically. Please note that using any other package to alter page size (such as, but not limited to the Geometry package) will result in your final paper being returned to you for correction.
-
-
-\subsubsection{Column Width and Margins.}
-To ensure maximum readability, your paper must include two columns. Each column should be 3.3 inches wide (slightly more than 3.25 inches), with a .375 inch (.952 cm) gutter of white space between the two columns. The aaai2027.sty file will automatically create these columns for you.
-
-\subsection{Overlength Papers}
-If your paper is too long and you resort to formatting tricks to make it fit, it is quite likely that it will be returned to you. The best way to retain readability if the paper is overlength is to cut text, figures, or tables. There are a few acceptable ways to reduce paper size that don't affect readability. First, turn on \textbackslash frenchspacing, which will reduce the space after periods. Next, move all your figures and tables to the top of the page. Consider removing less important portions of a figure. If you use \textbackslash centering instead of \textbackslash begin\{center\} in your figure environment, you can also buy some space. For mathematical environments, you may reduce fontsize {\bf but not below 6.5 point}.
-
-
-Commands that alter page layout are forbidden. These include \textbackslash columnsep,  \textbackslash float, \textbackslash topmargin, \textbackslash topskip, \textbackslash textheight, \textbackslash textwidth, \textbackslash oddsidemargin, and \textbackslash evensizemargin (this list is not exhaustive). If you alter page layout, you will be required to pay the page fee. Other commands that are questionable and may cause your paper to be rejected include \textbackslash parindent, and \textbackslash parskip. Commands that alter the space between sections are forbidden. The title sec package is not allowed. Regardless of the above, if your paper is obviously ``squeezed" it is not going to to be accepted. Options for reducing the length of a paper include reducing the size of your graphics, cutting text, or paying the extra page charge (if it is offered).
-
-
-\subsection{Type Font and Size}
-Your paper must be formatted using the Times-like serif text font provided automatically by the aaai2027 style file (\texttt{newtxtext}). We will not accept papers formatted using Computer Modern or Palatino or some other text typeface. Do not load \texttt{times}, \texttt{helvet}, \texttt{courier}, or any other font package in your preamble; the style file loads all three automatically. Sans-serif text, when used, is Helvetica (\texttt{helvet}); monospaced text is Courier (\texttt{courier}). Use Symbol, Lucida, or Computer Modern for \textit{mathematics only.}
-
-Do not use type 3 fonts for any portion of your paper, including graphics. Type 3 bitmapped fonts are designed for fixed resolution printers. Most print at 300 dpi even if the printer resolution is 1200 dpi or higher. They also often cause high resolution imagesetter devices to crash. Consequently, AAAI will not accept electronic files containing obsolete type 3 fonts. Files containing those fonts (even in graphics) will be rejected. (Authors using blackboard symbols must avoid packages that use type 3 fonts.)
-
-Fortunately, the aaai2027 style file --- which loads \texttt{newtxtext}, \texttt{helvet}, and \texttt{courier} --- embeds Type~1 outlines automatically under PDF\LaTeX{}. Computer Modern used for mathematics is also fine: current TeX Live and MiKTeX distributions include cm-super and Latin Modern Type~1 fonts by default, so no manual font installation is required.
-
-If you are unsure whether your paper contains Type~3 fonts, open the PDF in a viewer such as Adobe Acrobat Reader and inspect the font list (File $>$ Properties $>$ Fonts). Each embedded font should be listed as ``Type~1,'' ``TrueType,'' or ``OpenType'' --- not ``Type~3.'' The same inspection applies to embedded figures: export them from your illustration tool as PDF or high-resolution PNG/JPEG rather than EPS or PostScript.
-
-The default size for your type must be ten-point with twelve-point leading (line spacing). Start all pages (except the first) directly under the top margin. (See the next section for instructions on formatting the title page.) Indent ten points when beginning a new paragraph, unless the paragraph begins directly below a heading or subheading.
-
-\subsubsection{Nonroman Fonts.}
-If your paper includes symbols in other languages (such as, but not limited to, Arabic, Chinese, Hebrew, Japanese, Thai, Russian and other Cyrillic languages), you must restrict their use to bit-mapped figures.
-
-\subsection{Title and Authors}
-Your title must appear centered over both text columns in sixteen-point bold type (twenty-four point leading). The title must be written in Title Case according to the Chicago Manual of Style rules. The rules are a bit involved, but in general verbs (including short verbs like be, is, using, and go), nouns, adverbs, adjectives, and pronouns should be capitalized, (including both words in hyphenated terms), while articles, conjunctions, and prepositions are lower case unless they directly follow a colon or long dash. You can use the online tool \url{https://titlecaseconverter.com/} to double-check the proper capitalization (select the "Chicago" style and mark the "Show explanations" checkbox).
-
-Author's names should appear below the title of the paper, centered in twelve-point type (with fifteen point leading), along with affiliation(s) and complete address(es) (including electronic mail address if available) in nine-point roman type (the twelve point leading). You should begin the two-column format when you come to the abstract.
-
-\subsubsection{Formatting Author Information.}
-Author information has to be set according to the following specification depending if you have one or more than one affiliation. You may not use a table nor may you employ the \texttt{authorblk.sty} package. For one or several authors from the same institution, please separate them with commas and write all affiliation directly below (one affiliation per line) using the macros \textbackslash author and \textbackslash affiliations:
-
-\begin{quote}\begin{scriptsize}\begin{verbatim}
-\author{
-    Author 1, ..., Author n\\
-}
-\affiliations {
-    Address line\\
-    ... \\
-    Address line\\
-}
-\end{verbatim}\end{scriptsize}\end{quote}
-
-
-\noindent For authors from multiple institutions, use \textbackslash textsuperscript \{\textbackslash rm x\} to link authors to their affiliations. Ensure there are no spaces between the author name and the superscript. The comma should be placed after the superscript.
-
-\begin{quote}\begin{scriptsize}\begin{verbatim}
-\author{
-    AuthorOne\equalcontrib\textsuperscript{\rm 1,\rm 2},
-    AuthorTwo\equalcontrib\textsuperscript{\rm 2},
-    AuthorThree\textsuperscript{\rm 3},\\
-    AuthorFour\textsuperscript{\rm 4},\\
-    AuthorFive\textsuperscript{\rm 5}
-}
-\affiliations {
-    \textsuperscript{\rm 1}AffiliationOne,\\
-    \textsuperscript{\rm 2}AffiliationTwo,\\
-    \textsuperscript{\rm 3}AffiliationThree,\\
-    \textsuperscript{\rm 4}AffiliationFour,\\
-    \textsuperscript{\rm 5}AffiliationFive\\
-    \{email, email\}@affiliation.com,
-    email@affiliation.com,
-    email@affiliation.com,
-    email@affiliation.com
-}
-\end{verbatim}\end{scriptsize}\end{quote}
-
-You can indicate that some authors contributed equally using the \textbackslash equalcontrib command. This will add a marker after the author names and a footnote on the first page.
-
-Similarly, you can mark author(s) as corresponding author(s) with the \textbackslash corresponding command within the \textbackslash author environment.
-
-Note that you may want to  break the author list for better visualization. You can achieve this using a simple line break (\textbackslash  \textbackslash).
-
-\subsection{\LaTeX{} Copyright Notice}
-If you use aaai2027.sty in camera-ready mode the copyright notice is inserted automatically and may not be disabled. In submission mode the copyright disclaimer is automatically suppressed.
-
-\subsection{Credits}
-Any credits to a sponsoring agency should appear in the acknowledgments section, unless the agency requires different placement. If it is necessary to include this information on the front page, use
-\textbackslash thanks in either the \textbackslash author or \textbackslash title commands.
-For example:
-\begin{quote}
-\begin{small}
-\textbackslash title\{Very Important Results in AI\textbackslash thanks\{This work is
- supported by everybody.\}\}
-\end{small}
-\end{quote}
-Multiple \textbackslash thanks commands can be given. Each will result in a separate footnote indication in the author or title with the corresponding text at the bottom of the first column of the document. Note that the \textbackslash thanks command is fragile. You will need to use \textbackslash protect.
-
-Please do not include \textbackslash pubnote commands in your document.
-
-\subsection{Abstract}
-Follow the example commands in this document for creation of your abstract. The command \textbackslash begin\{abstract\} will automatically indent the text block. Please do not indent it further. {Do not include references in your abstract!}
-
-\subsection{Page Numbers}
-
-Do not print any page numbers on your paper. The use of \textbackslash pagestyle is forbidden.
-
-\subsection{Text}
-The main body of the paper must be formatted in black, ten-point Times Roman with twelve-point leading (line spacing). You may not reduce font size or the linespacing. Commands that alter font size or line spacing (including, but not limited to baselinestretch, baselineshift, linespread, and others) are expressly forbidden. In addition, you may not use color in the text.
-
-\subsection{Citations}
-Citations within the text should include the author's last name and year, for example (Newell 1980). Append lower-case letters to the year in cases of ambiguity. Multiple authors should be treated as follows: (Feigenbaum and Engelmore 1988) or (Ford, Hayes, and Glymour 1992). In the case of four or more authors, list only the first author, followed by et al. (Ford et al. 1997).
-
-\subsection{Extracts}
-Long quotations and extracts should be indented ten points from the left and right margins.
-
-\begin{quote}
-This is an example of an extract or quotation. Note the indent on both sides. Quotation marks are not necessary if you offset the text in a block like this, and properly identify and cite the quotation in the text.
-
-\end{quote}
-
-\subsection{Footnotes}
-Use footnotes judiciously, taking into account that they interrupt the reading of the text. When required, they should be consecutively numbered throughout with superscript Arabic numbers. Footnotes should appear at the bottom of the page, separated from the text by a blank line space and a thin, half-point rule.
-
-\subsection{Headings and Sections}
-When necessary, headings should be used to separate major sections of your paper. Remember, you are writing a short paper, not a lengthy book! An overabundance of headings will tend to make your paper look more like an outline than a paper. The aaai2027.sty package will create headings for you. Do not alter their size nor their spacing above or below.
-
-\subsubsection{Section Numbers.}
-The use of section numbers in AAAI Press papers is optional. To use section numbers in \LaTeX{}, uncomment the setcounter line in your document preamble and change the 0 to a 1. Section numbers should not be used in short poster papers and/or extended abstracts.
-
-\subsubsection{Section Headings.}
-Sections must appear in the following order:
-\begin{enumerate}
-\item Main content sections
-\item Content Appendices (optional).  These appendices are considered part of the main paper, count towards page limits and and are subject to the same formatting and review requirements.
-\item Ethical Statement (optional, unnumbered)
-\item Acknowledgments (optional, unnumbered)
-\item References (unnumbered)
-\item Supplementary Material / Technical Appendices (only if permitted by the conference). Policies regarding supplementary material vary across conferences: some require technical appendices to be submitted as separate documents, some permit them at submission time but do not publish them in the proceedings, and others do not allow them at all. Consult the conference website for the applicable instructions.
-\end{enumerate}
-
-\subsubsection{Content Appendices.}
-Content appendices must appear after the main content. If your main sections are numbered, appendix sections must use letters instead of arabic numerals. In \LaTeX{} you can use the \texttt{\textbackslash appendix} command to achieve this effect and then use \texttt{\textbackslash section\{Heading\}} normally for your appendix sections.
-
-\subsubsection{Ethical Statement.}
-You can write a statement about the potential ethical impact of your work, including its broad societal implications, both positive and negative. If included, such statement must be written in an unnumbered section titled \emph{Ethical Statement}.
-
-\subsubsection{Acknowledgments.}
-The acknowledgments section, if included, appears right before the references and is headed ``Acknowledgments". It must not be numbered even if other sections are (use \texttt{\textbackslash section*\{Acknowledgments\}} in \LaTeX{}). This section includes acknowledgments of help from associates and colleagues, credits to sponsoring agencies, financial support, and permission to publish. Please acknowledge other contributors, grant support, and so forth, in this section. Do not put acknowledgments in a footnote on the first page. If your grant agency requires acknowledgment of the grant on page 1, limit the footnote to the required statement, and put the remaining acknowledgments at the back. Please try to limit acknowledgments to no more than three sentences.
-
-\subsubsection{References.}
-The references section should be labeled ``References" and must appear at the very end of the paper (don't end the paper with references, and then put a figure by itself on the last page). A sample list of references is given later on in these instructions. Please use a consistent format for references. Poorly prepared or sloppy references reflect badly on the quality of your paper and your research. Please prepare complete and accurate citations.
-
-\subsection{Illustrations and Figures}
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=0.9\columnwidth]{Figures/figure1} % Reduce the figure size so that it is slightly narrower than the column. Don't use precise values for figure width.This setup will avoid overfull boxes.
-\caption{Using the trim and clip commands produces fragile layers that can result in disasters (like this one from an actual paper) when the color space is corrected or the PDF combined with others for the final proceedings. Crop your figures properly in a graphics program -- not in LaTeX.}
-\label{fig1}
+\includegraphics[width=\columnwidth]{Figures/teaser.png}
+\caption{A frequency sweep exposes band-specific failure. (a) Zero-shot NMSE of TimesFM 2.5 across 60 bands; circles mark (b=7) and (b=8). A model that generalized across this function class should produce a flat, near-zero profile, but the sweep contains many sharp notches. (b, c) Forecasts at these two copy bands, where the target is exactly the last input patch: (b=7) fails catastrophically, while (b=8) is almost exact. A preference for lower frequencies cannot explain this reversal, since (b=8) is the higher frequency.}
 \end{figure}
 
-\begin{figure*}[t]
+\section{2. Task and Measurements}\label{task-and-measurements}
+
+\subsection{2.1 Pure-tone
+continuation}\label{pure-tone-continuation}
+
+We evaluate models on continuing a unit-power noiseless sinusoid wave over a
+32-step horizon given a 512-step context. We take 32 samples as our reference
+patch length because TimesFM 2.5 and Timestral operate on 32-sample patches,
+while Chronos-Bolt uses 16-sample patches
+\citep{google2025timesfm25,petralia2026timestral,amazon2024chronosbolt}.
+Parameterizing frequency \(b\) in cycles per 32-sample patch and initial
+phase by \(\phi_0\), each sequence is
+\[
+x(t)=\sqrt{2}\,\cos\!\left(\frac{2\pi b\,t}{32}+\phi_0\right),\ t=0,\dots,511 + 32
+\]
+where \(\sqrt{2}\) normalizes signal power to unity, \(x(0{:}512)\) forms the
+16-patch context, and \(y(\tau)=x(512+\tau)\) (\(\tau=0,\dots,31\)) is the
+target patch.
+
+From one 32-sample patch to the next, the phase advances by
+\(\Delta=2\pi b \pmod{2\pi}\). At integer \(b\) (\(\Delta=0\)), the target
+simply repeats the final input patch (\emph{copy bands}), whereas at
+fractional \(b\) it is a phase-rotated version (\emph{rotation bands});
+Chronos-Bolt's 16-sample patches repeat exactly only at even \(b\). We sweep
+60 bands, \(b\in\{0.25,0.5,\dots,15\}\), across 16 uniform initial phases,
+\(\phi_0=2\pi k/16\), yielding 960 contexts per model, and compare against a
+task-aware analytical reference that solves every context to machine
+precision (Appendix A).
+
+\subsection{2.2 Spectral error decomposition}\label{error-measurements}
+
+We measure forecast accuracy by normalized mean squared error (NMSE),
+expressing error energy as a fraction of signal power:
+\[
+\mathrm{NMSE}=\frac{\lVert \hat y-y\rVert^2}{\lVert y\rVert^2},
+\]
+and average across the 16 initial phases to obtain the band-level NMSE.
+
+\paragraph{In-band and out-of-band error.}
+Let \(\Phi_b\in\mathbb{R}^{32\times 2}\) have columns
+\(\cos(2\pi b\tau/32)\) and \(\sin(2\pi b\tau/32)\), and let
+\(P_b=\Phi_b\Phi_b^{\dagger}\) be the orthogonal projection onto the
+target frequency subspace. Since \(P_b y=y\) and \(I-P_b\) is orthogonal
+to \(P_b\), the Pythagorean theorem splits NMSE exactly into in-band and
+out-of-band components:
+
+\[
+\begin{aligned}
+\mathrm{NMSE}&=E_{\mathrm{in}}+E_{\mathrm{out}}\\
+E_{\mathrm{in}}&=\frac{\lVert P_b\hat y-y\rVert^2}{\lVert y\rVert^2}\\
+E_{\mathrm{out}}&=\frac{\lVert (I-P_b)\hat y\rVert^2}{\lVert y\rVert^2}
+\end{aligned}
+\]
+
+Because a 32-sample window resolves frequency to roughly \(\pm 0.5\)
+band, ``in-band'' captures energy near the target frequency within this
+resolution (Appendix~C).
+
+\paragraph{Complex gain.}
+To characterize the in-band error structure, we map the two-dimensional
+band coefficients \(c=\Phi_b^{\dagger}y\) and
+\(\hat c=\Phi_b^{\dagger}\hat y\) to complex scalars
+\(z=c_{\cos}-i\,c_{\sin}\) and
+\(\hat z=\hat c_{\cos}-i\,\hat c_{\sin}\). For each band, we fit a single
+complex gain \(\hat\kappa_b\) across the eight even initial phases via
+least squares,
+\[
+\hat\kappa_b=\frac{\sum_{k\ \mathrm{even}}\hat z_k\,\bar z_k}
+{\sum_{k\ \mathrm{even}}|z_k|^2},
+\]
+and evaluate it on the eight held-out odd phases. Here
+\(|\hat\kappa_b|\) measures amplitude scaling and \(\arg\hat\kappa_b\)
+measures phase shift; if a model's in-band behavior at band \(b\) is
+purely linear and phase-equivariant, \(\hat z_k \approx \hat\kappa_b z_k\)
+for all phases. We quantify how well this holds by the held-out error
+reduction: dividing odd-phase forecasts by \(\hat\kappa_b\) and comparing
+the resulting \(E_{\mathrm{in}}\) against the uncorrected baseline
+(full per-band results in Appendix~D).
+
+\section{3. Copying is Hard for TSFMs}\label{where-models-fail}
+
+We define a band as failing when its NMSE exceeds \(0.5\); this
+descriptive threshold aligns with the median trends in Table~\ref{tab:copy-vs-rot}.
+
+\begin{table}[!htb]
 \centering
-\includegraphics[width=0.8\textwidth]{Figures/figure2} % Reduce the figure size so that it is slightly narrower than the column.
-\caption{Adjusting the bounding box instead of actually removing the unwanted data resulted multiple layers in this paper. It also needlessly increased the PDF size. In this case, the size of the unwanted layer doubled the paper's size, and produced the following surprising results in final production. Crop your figures properly in a graphics program. Don't just alter the bounding box.}
-\label{fig2}
-\end{figure*}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lccc@{}}
+\toprule
+& TimesFM 2.5 & Chronos-Bolt & Timestral\tabularnewline
+\midrule
+Failing copy bands (of 15) & \textbf{9} & 9 & \textbf{3}\tabularnewline
+Failing rotation bands (of 45) & 2 & 31 & 0\tabularnewline
+Median NMSE, copy bands & 0.674 & 0.889 & 0.117\tabularnewline
+Median NMSE, rotation bands & 0.072 & 0.954 & 0.0014\tabularnewline
+Copy band worse than both neighbors & 11/15 & 7/15 &
+14/15\tabularnewline
+\bottomrule
+\end{tabular}}
+\caption{Copy versus rotation bands under natural continuation (16 initial phases per band). ``Neighbors'' denote rotation bands at \(b\pm 0.25\).}\label{tab:copy-vs-rot}
+\end{table}
 
-% Using the \centering command instead of \begin{center} ... \end{center} will save space
-% Positioning your figure at the top of the page will save space and make the paper more readable
-% Using 0.95\columnwidth in conjunction with the
+Copying is disproportionately harder than phase rotation for TimesFM 2.5
+and Timestral. TimesFM 2.5 fails on most copy bands while almost never
+failing on rotation bands, with a median copy-band NMSE nearly an order
+of magnitude higher than on rotation bands; Timestral's failures occur
+exclusively on copy bands, which beat out both \(b \pm 0.25\) neighbors
+on 14 of 15 bands. Chronos-Bolt breaks down broadly across both regimes,
+with error severity increasing toward higher frequencies. Because the
+task-aware analytical reference solves every context cleanly, these
+failures are not caused by ambiguity in the signal itself.
 
+Appendix~E presents a controlled grid varying \(\Delta\) independently of
+\(b\) as an out-of-distribution check.
 
-Your paper must compile in PDF\LaTeX{}. Consequently, all your figures must be .jpg, .png, or .pdf. You may not use the .gif (the resolution is too low), .ps, or .eps file format for your figures.
+\section{4. Models Fail in Distinct Spectral Ways}\label{how-models-fail}
 
-Figures, drawings, tables, and photographs should be placed throughout the paper on the page (or the subsequent page) where they are first discussed. Do not group them together at the end of the paper. If placed at the top of the paper, illustrations may run across both columns. Figures must not invade the top, bottom, or side margin areas. Figures must be inserted using the \textbackslash usepackage\{graphicx\}. Number figures sequentially, for example, figure 1, and so on. Do not use minipage to group figures.
+\subsection{4.1 Errors concentrate in-band}\label{errors-stay-at-the-target-frequency}
 
-If you normally create your figures using pgfplots, note that pgfplots itself must not be used in your paper source (see Table~\ref{table2}). Pre-generate your figures externally, export them as PDF files, and import them with \textbackslash includegraphics. Bounding and trim boxes created by pgfplots are fragile and tend to create issues.
+Table~\ref{tab:inband-share} decomposes non-trivial errors into in-band
+and out-of-band components.
 
-When you include your figures, you must crop them \textbf{outside} of \LaTeX{}. The command \textbackslash includegraphics*[clip=true, viewport 0 0 10 10]{...} might result in a PDF that looks great, but the image is not really cropped, so \textbf{this is forbidden}. The full image can reappear (and obscure whatever it is overlapping) when page numbers are applied or color space is standardized. Figures \ref{fig1}, and \ref{fig2} display some unwanted results that often occur.
+\begin{table}[!htb]
+\centering
+\small
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lccc@{}}
+\toprule
+& TimesFM 2.5 & Chronos-Bolt & Timestral \\
+\midrule
+Bands with NMSE $\ge 0.05$ & 36 & 54 & 8 \\
+Bands with $E_{\mathrm{in}}>E_{\mathrm{out}}$ & 36/36 & 54/54 & 8/8 \\
+In-band share of total error & 0.84 & 0.96 & 0.79 \\
+Lowest per-band in-band share & 0.63 & 0.65 & 0.61 \\
+\bottomrule
+\end{tabular}}
+\caption{In-band error dominates whenever errors are non-trivial. Shares pool over bands with \(\mathrm{NMSE}\ge 0.05\).}\label{tab:inband-share}
+\end{table}
 
-All figures must be in .jpg, .png, or .pdf format before submission. Pre-convert any EPS or PostScript illustrations using tools such as \texttt{epstopdf} (for EPS to PDF) or \texttt{ps2pdf} (for PostScript to PDF) outside of \LaTeX{}, and verify the resulting PDF for correct bounding boxes.
+If errors were driven by frequency drift or
+spectral leakage, out-of-band energy would dominate; instead, in-band
+error accounts for most of the error across all three
+models whenever \(\mathrm{NMSE}\ge 0.05\). Out-of-band error only
+dominates on nearly solved bands (\(\mathrm{NMSE}\le 0.03\)), where
+residual leakage is a large share of a tiny total error. Thus, models
+generally lock onto the right frequency and fail on amplitude, phase, or
+output strength.
 
-\subsubsection {Figure Captions.}The illustration number and caption must appear \textit{under} the illustration. Labels and other text with the actual illustration must be at least nine-point type. However, the font and size of figure captions must be 10 point roman. Do not make them smaller, bold, or italic. (Individual words may be italicized if the context requires differentiation.)
+\subsection{4.2 One complex gain captures coherent errors}\label{one-complex-gain-per-frequency}
 
-\subsection{Tables}
+Within a given band, errors across initial phases often share a coherent
+linear structure. At \(b=7\), for example, TimesFM has
+\(|\hat\kappa_7|=0.34\) and \(\arg\hat\kappa_7=36^\circ\) with phase
+spread within \(10^\circ\) across initial phases, meaning it outputs a
+scaled, phase-shifted version of the wave regardless of starting phase.
+Across six of TimesFM's eleven failing bands with tight phase spread
+(at most \(10^\circ\)), dividing held-out forecasts by \(\hat\kappa_b\)
+eliminates 79\% to 97\% of in-band error. Conversely, where phase spread
+widens substantially (\(25^\circ\text{--}64^\circ\) at \(b=6, 13.5, 14, 15\),
+with gain \(\le 0.29\)), output coherence breaks down. Full per-band
+fits appear in Appendix~D.
 
-Tables should be presented in 10 point roman type. If necessary, they may be altered to 9 point type. You must not use \texttt{\textbackslash resizebox} or other commands that resize the entire table to make it smaller, because you can't control the final font size this way.
-If your table is too large you can use \texttt{\textbackslash setlength\{\textbackslash tabcolsep\}\{1mm\}} to compress the columns a bit or you can adapt the content (e.g.: reduce the decimal precision when presenting numbers, use shortened column titles, make some column double-line to get it narrower). (Note: \texttt{\textbackslash setlength\{\textbackslash tabcolsep\}} is a permitted exception to the general \texttt{\textbackslash setlength} ban in Table~\ref{table1}.)
+\subsection{4.3 Model-specific failure signatures}\label{gain-and-phase-profiles}
 
-Tables that do not fit in a single column must be placed across double columns. If your table won't fit within the margins even when spanning both columns and using the above techniques, you must split it in two separate tables.
+Plotting \(\hat\kappa_b\) across frequency turns per-band behavior into a
+diagnostic profile (Figure~\ref{fig:kappa-profiles}), showing that each
+model's failure takes a distinct shape:
 
-\subsubsection {Table Captions.} The number and caption for your table must appear \textit{under} (not above) the table.  Additionally, the font and size of table captions must be 10 point roman and must be placed beneath the figure. Do not make them smaller, bold, or italic. (Individual words may be italicized if the context requires differentiation.)
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\columnwidth]{Figures/kappa.png}
+\caption{Gain and phase profiles across frequency for all three models.}\label{fig:kappa-profiles}
+\end{figure}
 
+\begin{itemize}
+\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}
+\item
+  \textbf{TimesFM 2.5} maintains gain above \(0.75\) below \(b=5\) and develops
+  sharp notches—most severely at copy bands such as
+  \(b=6, 10, 11, 15\)—alongside large phase shifts (reaching \(143^\circ\)
+  at \(b=5\)).
+\item
+  \textbf{Chronos-Bolt} degrades broadly across the tested range and
+  drops sharply toward high frequencies (staying at or below \(0.031\)
+  above \(b=9.5\) except at \(b=12\)), rather than exhibiting isolated
+  copy notches.
+\item
+  \textbf{Timestral} remains largely flat across frequencies but shows
+  clear dips concentrated on copy bands (deepest at \(b=15\), gain
+  \(0.16\)).
+\end{itemize}
 
+In short, each model fails in its own way: isolated copy notches for
+TimesFM and Timestral, versus broad high-frequency degradation for
+Chronos-Bolt.
 
-\subsubsection{Low-Resolution Bitmaps.}
-You may not use low-resolution (such as 72 dpi) screen-dumps and GIF files---these files contain so few pixels that they are always blurry, and illegible when printed. If they are color, they will become an indecipherable mess when converted to black and white. This is always the case with gif files, which should never be used. The resolution of screen dumps can be increased by reducing the print size of the original file while retaining the same number of pixels. You can also enlarge files by manipulating them in software such as PhotoShop. Your figures should be 300 dpi when incorporated into your document.
+\section{5. Inside TimesFM}\label{inside-timesfm}
 
-\subsubsection{\LaTeX{} Overflow.}
-\LaTeX{} users please beware: \LaTeX{} will sometimes put portions of the figure or table or an equation in the margin. If this happens, you need to make the figure or table span both columns. If absolutely necessary, you may reduce the figure, or reformat the equation, or reconfigure the table.{ \bf Check your log file!} You must fix any overflow into the margin (that means no overfull boxes in \LaTeX{}). \textbf{Nothing is permitted to intrude into the margin or gutter.}
+\subsection{5.1 Hidden states form a distorted ring}\label{phase-ring-geometry}
 
+To see whether failed forecasts reflect a loss of phase structure in the
+model, we inspect the last-token hidden state \(p_{20}\) after
+transformer block 20. Fitting the first-harmonic model
+\(h(\phi)=c+a\cos\phi+s\sin\phi\) on the eight even initial phases and
+evaluating on the eight odd phases reveals a clear geometric signature:
+at \(b=8\) (nearly exact forecast), the states trace an almost exact
+2D ring (held-out \(R^2=0.999\)), whereas at the failing \(b=7\) the
+ring is markedly distorted while still retaining a first-harmonic
+component (\(R^2=0.609\); Figure~\ref{fig:ring-examples}). Across all 60
+bands, ring \(R^2\) correlates negatively with NMSE (Spearman
+\(\rho=-0.820\)), so worse forecasts generally coincide with more
+distorted rings.
 
-\subsubsection{Using Color.}
-Use of color should be limited to figures and minor text details (it is ok to colorize one word, but not an entire sentence). It must be WCAG 2.0 compliant. (That is, the contrast ratio must be greater than 4.5:1 no matter the font size.) It may never be used for any portion of the text of your paper. The archival version of your paper may be printed in grayscale. The web version should be readable by persons with disabilities. Consequently, because conversion to grayscale can cause undesirable effects (red changes to black, yellow can disappear, and so forth), we strongly suggest you test the figures in your document when converted to grayscale. Also, you should be mindful of readers who may happen to have trouble distinguishing colors. Hence, your paper must be decipherable without using color for distinction.
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\columnwidth]{Figures/ring_examples.png}
+\caption{TimesFM 2.5 \(p_{20}\) states at two copy bands under separate
+two-component PCAs per panel (shared axis limits, unaligned PC
+axes). Filled markers denote even phases used to fit the dashed ring;
+open markers denote held-out odd phases.}\label{fig:ring-examples}
+\end{figure}
 
-\subsubsection{Drawings.}
-We suggest you use computer drawing software (such as Adobe Illustrator or, (if unavoidable), the drawing tools in Microsoft Word) to create your illustrations. Do not use Microsoft Publisher. These illustrations will look best if all line widths are uniform (half- to two-point in size), and you do not create labels over shaded areas. Shading should be 133 lines per inch if possible. Use Times Roman or Helvetica for all figure call-outs. \textbf{Do not use hairline width lines} --- be sure that the stroke width of all lines is at least .5 pt. Zero point lines will print on a laser printer, but will completely disappear on the high-resolution devices used by our printers.
+\subsection{5.2 Local edits steer forecast amplitude and phase}\label{local-radial-tangent-edits}
 
-\subsubsection{Photographs and Images.}
-Photographs and other images should be in grayscale (color photographs will not reproduce well; for example, red tones will reproduce as black, yellow may turn to white, and so forth) and set to a minimum of 300 dpi. Do not prescreen images.
+Next, we test whether the forecast head causally tracks local geometry
+within the ring plane by nudging \(p_{20}\) along radial and tangential
+directions by \(\epsilon\in\{0.01,0.05,0.1\}\) times the ring radius.
+At \(b=7\), radial edits primarily shift output log-amplitude and
+tangential edits shift output phase, with near-unit diagonal responses
+and small off-diagonal terms across scales
+(Table~\ref{tab:local-response}). Across 20 tested bands at
+\(\epsilon=0.05\), median absolute diagonal responses are \(1.005\) and
+\(1.003\) (near-unit on 19 of 20 bands, with \(b=15\) as the
+exception).
 
-\subsubsection{Resizing Graphics.}
-Resize your graphics \textbf{before} you include them with LaTeX. You may \textbf{not} use trim or clip options as part of your \textbackslash includegraphics command. Resize the media box of your PDF using a graphics program instead.
+\begin{table}[!htb]
+\centering
+\small
+\begin{tabular}{@{}crrrr@{}}
+\toprule
+& \multicolumn{2}{c}{Radial} & \multicolumn{2}{c}{Tangent} \\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+$\epsilon$ & gain & phase & gain & phase \\
+\midrule
+0.01 & 1.006 & -0.017 & 0.012 & 1.009 \\
+0.05 & 1.007 & -0.017 & 0.012 & 1.008 \\
+0.10 & 1.009 & -0.017 & 0.012 & 1.006 \\
+\bottomrule
+\end{tabular}
+\caption{Local response matrix at \(b=7\) (central differences of output
+log-amplitude and phase normalized by \(\epsilon\); phase in radians).
+Stable diagonal values across \(\epsilon\) indicate local linearity.}\label{tab:local-response}
+\end{table}
 
-\subsubsection{Fonts in Your Illustrations.}
-You must embed all fonts in your graphics before including them in your LaTeX document.
+Because an in-band forecast scaled by \(\hat\kappa_b\) naturally yields
+near-unit local derivatives along these directions,
+Table~\ref{tab:local-response} serves as a consistency check on
+Section 4.2. Directional controls
+provide stronger evidence of selectivity: at \(b=7\) and
+\(\epsilon=0.05\), radial and tangential edits produce roughly \(0.05\)
+shifts in log-amplitude and phase, whereas same-norm perturbations
+along the plane normal or full-state random directions yield only
+\(0.002\text{--}0.003\) mean absolute change (Appendix~F.4). The
+forecast head is thus selectively sensitive to the ring plane.
 
-\subsubsection{Algorithms.}
-Algorithms and/or programs are a special kind of figures. Like all illustrations, they should appear floated to the top (preferably) or bottom of the page. However, their caption should appear in the header, left-justified and enclosed between horizontal lines, as shown in Algorithm~\ref{alg:algorithm}. The algorithm body should be terminated with another horizontal line. It is up to the authors to decide whether to show line numbers or not, how to format comments, etc.
+\subsection{5.3 Target phasors survive across held-out blocks}\label{linear-phase-readout}
 
-In \LaTeX{} algorithms may be typeset using the {\tt algorithm} and {\tt algorithmic} packages, but you can also use one of the many other packages for the task.
+While Section 4.3 shows that output
+gain-phase error varies sharply by band, a
+separate question is whether target phasor information still survives in
+\(p_{20}\) when forecasts fail. To test this without leakage from
+neighboring frequencies, we use six-fold cross-validation over contiguous
+blocks of ten sorted bands: each fold trains a single ridge reader
+(sharing weights across the remaining 50 bands, with no band or phase
+input) and evaluates on the held-out 10-band block. The band is used
+only to synthesize and score the predicted phasor.
 
-\begin{algorithm}[tb]
-\caption{Example algorithm}
-\label{alg:algorithm}
-\textbf{Input}: Your algorithm's input\\
-\textbf{Parameter}: Optional list of parameters\\
-\textbf{Output}: Your algorithm's output
-\begin{algorithmic}[1] %[1] enables line numbers
-\STATE Let $t=0$.
-\WHILE{condition}
-\STATE Do some action.
-\IF {conditional}
-\STATE Perform task A.
-\ELSE
-\STATE Perform task B.
-\ENDIF
-\ENDWHILE
-\STATE \textbf{return} solution
-\end{algorithmic}
-\end{algorithm}
+Compared against a shuffled-target control \citep{hewitt2019control},
+this cross-block reader beats both the model's in-band error and the
+control on 10 of 11 failing bands (falling short of the control only at
+\(b=13.5\), where it still beats the forecast). Thus, target phasor
+information generally persists linearly in \(p_{20}\) during forecast
+failures, even though linear decodability alone does not establish the
+exact mechanism used by the deployed forecast head
+\citep{huang2025causality} (Appendix~F.2). Overall, these results link
+internal phase retention and ring-plane sensitivity to band-specific
+forecast errors without attributing the failure to a single component.
 
-\subsubsection{Listings.}
-Listings are much like algorithms and programs. They should also appear floated to the top (preferably) or bottom of the page. Listing captions should appear in the header, left-justified and enclosed between horizontal lines as shown in Listing~\ref{lst:listing}. Terminate the body with another horizontal line and avoid any background color. Line numbers, if included, must appear within the text column.
+\section{6. Related Work}\label{related-work}
 
-\begin{listing}[tb]%
-\caption{Example listing {\tt quicksort.hs}}%
-\label{lst:listing}%
-\begin{lstlisting}[language=Haskell]
-quicksort :: Ord a => [a] -> [a]
-quicksort []     = []
-quicksort (p:xs) = (quicksort lesser) ++ [p] ++ (quicksort greater)
-	where
-		lesser  = filter (< p) xs
-		greater = filter (>= p) xs
-\end{lstlisting}
-\end{listing}
+Prior evaluations show that TSFMs can fail on synthetic periodic and
+compositional tasks and that aggregate zero-shot metrics obscure specific
+blind spots \citep{dattagupta2025periodic,karaouli2025foundational,potosnak2025compositional,wang2025frequency,wang2026regime}.
+While benchmarks and failure catalogs such as GIFT-Eval and fev-bench
+map out where errors occur broadly \citep{aksu2024gifteval,shchur2026fevbench},
+we focus on characterizing the structure of errors on a clean task with
+an exact continuation. Studies on patching and frequency-dependent
+inductive biases motivate measuring frequency in cycles per patch
+\citep{yu2025biases,das2024timesfm,amazon2024chronosbolt}. Meanwhile,
+recent interpretability work probes TSFM representations and causal
+interventions \citep{wilinski2025interventions,pandey2025semantics,chemeris2026aionoscope,yang2026dynamical},
+alongside broader methodological work distinguishing decodability from
+causal use \citep{belinkov2022probing,huang2025causality}; we bridge
+forecast-level spectral profiles with internal phase geometry and local
+head sensitivity in a focused TimesFM study.
 
-\subsection{References}
-The AAAI style includes a set of definitions for use in formatting references with BibTeX. These definitions make the bibliography style fairly close to the ones  specified in the Reference Examples appendix below. To use these definitions, you also need the BibTeX style file ``aaai2027.bst," available in the AAAI Author Kit on the AAAI web site. Then, at the end of your paper but before \textbackslash end{document}, you need to put the following lines:
+Concurrent work, \emph{Foundations without Fundamentals}, likewise
+examines basic zero-shot failures via a suite of unit tests and shows
+that fine-tuning can improve simple forecasting at the cost of degraded
+performance on other fundamental patterns \citep{ghoroghchian2026blindspots}. Rather than
+proposing a test suite or fine-tuning trade-off, our contribution is a
+fine-grained structural analysis of the errors themselves, showing how
+residuals decompose by frequency band and how internal phase structure
+relates to output distortion.
 
-\begin{quote}
-\begin{small}
-\textbackslash bibliography\{bibfile1,bibfile2,...\}
-\end{small}
-\end{quote}
+\section{7. Conclusion}\label{conclusion}
 
-Please note that the aaai2027.sty class already sets the bibliographystyle for you, so you do not have to place any \textbackslash bibliographystyle command in the document yourselves. The aaai2027.sty file is incompatible with the hyperref and navigator packages. If you use either, your references will be garbled and your paper will be returned to you.
+TSFMs can fail on noiseless sinusoid continuation even when the target
+pattern is fully determined by the context. These errors are structured
+rather than arbitrary: spectral decomposition reveals model-specific
+gain-phase profiles, while our TimesFM analysis finds distorted yet
+persistent phase geometry and intact local head responses.
 
-References may be the same size as surrounding text.
-However, in this section (only), you may reduce the size to {\em \textbackslash small} (9pt) if your paper exceeds the allowable number of pages. Making it any smaller than 9 point with 10 point linespacing, however, is not allowed.
+Why these band-specific failures arise remains open, with patch
+alignment, architecture, training objectives, and pretraining frequency
+mix all plausible contributors that require controlled ablations to
+untangle. Practically, band-resolved residual profiling offers a
+lightweight diagnostic that complements aggregate benchmarks and helps
+assess candidate fixes without relying solely on coarse averages.
 
-The list of files in the \textbackslash bibliography command should be the names of your BibTeX source files (that is, the .bib files referenced in your paper).
+\section{Limitations}\label{limitations}
 
-The following commands are available for your use in citing references:
-\begin{quote}
-{\em \textbackslash cite:} Cites the given reference(s) with a full citation. This appears as ``(Author Year)'' for one reference, or ``(Author Year; Author Year)'' for multiple references.\smallskip\\
-{\em \textbackslash shortcite:} Cites the given reference(s) with just the year. This appears as ``(Year)'' for one reference, or ``(Year; Year)'' for multiple references.\smallskip\\
-{\em \textbackslash citeauthor:} Cites the given reference(s) with just the author name(s) and no parentheses.\smallskip\\
-{\em \textbackslash citeyear:} Cites the given reference(s) with just the date(s) and no parentheses.
-\end{quote}
-You may also use any of the \emph{natbib} citation commands.
+Our setup focuses on a single noiseless sinusoidal class at unit power,
+evaluated with a fixed 512-sample context and 32-sample horizon. While
+this controlled design isolates spectral failure modes, it sacrifices
+ecological validity and does not measure average performance on complex,
+noisy real-world series. Methodologically, a 32-sample horizon resolves
+frequency only to roughly \(\pm 0.5\) band, the \(\mathrm{NMSE} > 0.5\)
+failure cutoff is descriptive, and \(\hat\kappa_b\) is a descriptive
+summary fitted using ground-truth targets on half the phases rather than
+a predictive theory of when or why notches occur.
 
-
-\section{Proofreading Your PDF}
-Please check all the pages of your PDF file. The most commonly forgotten element is the acknowledgments --- especially the correct grant number. Authors also commonly forget to add the metadata to the source, use the wrong reference style file, or don't follow the capitalization rules or comma placement for their author-title information properly. A final common problem is text (especially equations) that runs into the margin. You will need to fix these common errors before submitting your file.
-
-\section{Improperly Formatted Files }
-In the past, AAAI has corrected improperly formatted files submitted by the authors. Unfortunately, this has become an increasingly burdensome expense that we can no longer absorb). Consequently, if your file is improperly formatted, it will be returned to you for correction.
-
-\section{Naming Your Electronic File}
-We require that you name your \LaTeX{} source file with the last name (family name) of the first author so that it can easily be differentiated from other submissions. Complete file-naming instructions will be provided to you in the submission instructions.
-
-\section{Submitting Your Electronic Files to AAAI}
-Instructions on paper submittal will be provided to you in your acceptance letter.
-
-\section{Inquiries}
-If you have any questions about the preparation or submission of your paper as instructed in this document, please contact AAAI Press at the address given below. If you have technical questions about implementation of the aaai style file, please contact an expert at your site. We do not provide technical support for \LaTeX{} or any other software package. To avoid problems, please keep your paper simple, and do not incorporate complicated macros and style files.
-
-\begin{quote}
-\noindent AAAI Press\\
-1101 Pennsylvania Ave, NW Suite 300\\
-Washington, DC 20004 USA\\
-\textit{Telephone:} 1-202-360-4062\\
-\textit{E-mail:} See the submission instructions for your particular conference or event.
-\end{quote}
-
-\section{Additional Resources}
-\LaTeX{} is a difficult program to master. If you encounter issues producing correct PDF output, please consult your TeX distribution documentation (TeX Live or MiKTeX) and ensure you are using an up-to-date PDF\LaTeX{} workflow. Most compilation and font issues can be resolved by updating your distribution and avoiding deprecated packages.
-
-\appendix
-\section{Reference Examples}
-\label{sec:reference_examples}
-
-Formatted bibliographies should look like the following examples. You should use BibTeX to generate the references. Missing fields are unacceptable when compiling references, and usually indicate that you are using the wrong type of entry (BibTeX class).
-
-\paragraph{Book with multiple authors} Use the \texttt{@book} class.\\[.2em]
-\nocite{em:86}
-%%BIBENTRY-BEGIN:em:86|.%%
-Engelmore, R.; and Morgan, A., eds. 1986.
-\newblock \emph{Blackboard Systems}.
-\newblock Reading, Mass.: Addison-Wesley.
-%%BIBENTRY-END:em:86%%
-
-\paragraph{Journal and magazine articles} Use the \texttt{@article} class.\\[.2em]
-\nocite{r:80}
-%%BIBENTRY-BEGIN:r:80|.\\[.2em]%%
-Robinson, A.~L. 1980.
-\newblock New Ways to Make Microcircuits Smaller.
-\newblock \emph{Science}, 208(4447): 1019--1022.\\[.2em]
-%%BIBENTRY-END:r:80%%
-\nocite{hcr:83}
-%%BIBENTRY-BEGIN:hcr:83|.%%
-Hasling, D.~W.; Clancey, W.~J.; and Rennels, G. 1984.
-\newblock Strategic explanations for a diagnostic consultation system.
-\newblock \emph{International Journal of Man-Machine Studies}, 20(1): 3--19.
-%%BIBENTRY-END:hcr:83%%
-
-\paragraph{Proceedings paper published by a society, press or publisher} Use the \texttt{@inproceedings} class. You may abbreviate the \emph{booktitle} field, but make sure that the conference edition is clear.\\[.2em]
-\nocite{c:84}
-%%BIBENTRY-BEGIN:c:84|.\\[.2em]%%
-Clancey, W.~J. 1984.
-\newblock {Classification Problem Solving}.
-\newblock In \emph{Proceedings of the Fourth National Conference on Artificial
-  Intelligence}, 45--54. Menlo Park, Calif.: AAAI Press.\\[.2em]
-%%BIBENTRY-END:c:84%%
-\nocite{c:83}
-%%BIBENTRY-BEGIN:c:83|.%%
-Clancey, W.~J. 1983.
-\newblock {Communication, Simulation, and Intelligent Agents: Implications of
-  Personal Intelligent Machines for Medical Education}.
-\newblock In \emph{Proceedings of the Eighth International Joint Conference on
-  Artificial Intelligence {(IJCAI-83)}}, 556--560. Menlo Park, Calif: {IJCAI
-  Organization}.
-%%BIBENTRY-END:c:83%%
-
-\paragraph{University technical report} Use the \texttt{@techreport} class.\\[.2em]
-\nocite{r:86}
-%%BIBENTRY-BEGIN:r:86|.%%
-Rice, J. 1986.
-\newblock {Poligon: A System for Parallel Problem Solving}.
-\newblock Technical Report KSL-86-19, Dept.\ of Computer Science, Stanford
-  Univ.
-%%BIBENTRY-END:r:86%%
-
-\paragraph{Dissertation or thesis} Use the \texttt{@phdthesis} class.\\[.2em]
-\nocite{c:79}
-%%BIBENTRY-BEGIN:c:79|.%%
-Clancey, W.~J. 1979.
-\newblock \emph{{Transfer of Rule-Based Expertise through a Tutorial
-  Dialogue}}.
-\newblock {Ph.D.} diss., Dept.\ of Computer Science, Stanford Univ., Stanford,
-  Calif.
-%%BIBENTRY-END:c:79%%
-
-\paragraph{Forthcoming publication} Use the \texttt{@misc} class with a \texttt{note="Forthcoming"} annotation.
-\begin{quote}
-\begin{footnotesize}
-\begin{verbatim}
-@misc(key,
-  [...]
-  note="Forthcoming",
-)
-\end{verbatim}
-\end{footnotesize}
-\end{quote}
-\nocite{c:21}
-%%BIBENTRY-BEGIN:c:21|.%%
-Clancey, W.~J. 2021.
-\newblock {The Engineering of Qualitative Models}.
-\newblock Forthcoming.
-%%BIBENTRY-END:c:21%%
-
-\paragraph{ArXiv paper} Fetch the BibTeX entry from the ``Export Bibtex Citation" link in the arXiv website. Notice it uses the \texttt{@misc} class instead of the \texttt{@article} one, and that it includes the \texttt{eprint} and \texttt{archivePrefix} keys.
-\begin{quote}
-\begin{footnotesize}
-\begin{verbatim}
-@misc(key,
-  [...]
-  eprint="xxxx.yyyy",
-  archivePrefix="arXiv",
-)
-\end{verbatim}
-\end{footnotesize}
-\end{quote}
-\nocite{c:22}
-%%BIBENTRY-BEGIN:c:22|.%%
-Vaswani, A.; Shazeer, N.; Parmar, N.; Uszkoreit, J.; Jones, L.; Gomez, A.~N.;
-  Kaiser, L.; and Polosukhin, I. 2023.
-\newblock Attention Is All You Need.
-\newblock arXiv:1706.03762.
-%%BIBENTRY-END:c:22%%
-
-\paragraph{Website or online resource} Use the \texttt{@misc} class. Add the url in the \texttt{howpublished} field and the date of access in the \texttt{note} field:
-\begin{quote}
-\begin{footnotesize}
-\begin{verbatim}
-@misc(key,
-  [...]
-  howpublished="\url{http://...}",
-  note="Accessed: YYYY-mm-dd",
-)
-\end{verbatim}
-\end{footnotesize}
-\end{quote}
-\nocite{c:23}
-%%BIBENTRY-BEGIN:c:23|.%%
-{NASA}. 2015.
-\newblock Pluto: The 'Other' Red Planet.
-\newblock \url{https://www.nasa.gov/nh/pluto-the-other-red-planet}.
-\newblock Accessed: 2018-12-06.
-%%BIBENTRY-END:c:23%%
-
-\section*{Acknowledgments}
-AAAI is especially grateful to Peter Patel Schneider for his work in implementing the original aaai.sty file, liberally using the ideas of other style hackers, including Barbara Beeton. We also acknowledge with thanks the work of George Ferguson for his guide to using the style and BibTeX files --- which has been incorporated into this document --- and Hans Guesgen, who provided several timely modifications, as well as the many others who have, from time to time, sent in suggestions on improvements to the AAAI style. We are especially grateful to Francisco Cruz, Marc Pujol-Gonzalez, and Mico Loretan for the improvements to the Bib\TeX{} and \LaTeX{} files made in 2020.
-
-The preparation of the \LaTeX{} and Bib\TeX{} files that implement these instructions was supported by Schlumberger Palo Alto Research, AT\&T Bell Laboratories, Morgan Kaufmann Publishers, The Live Oak Press, LLC, and AAAI Press. Bibliography style changes were added by Sunil Issar. \verb+\+pubnote was added by J. Scott Penberthy. George Ferguson added support for printing the AAAI copyright slug. Additional changes to aaai2027.sty and aaai2027.bst have been made by Francisco Cruz, Marc Pujol-Gonzalez, and Mico Loretan.
-
-\bigskip
-\noindent Thank you for reading these instructions carefully. We look forward to receiving your electronic files!
+Model and mechanistic scope are likewise bounded. We evaluate three
+patch-based TSFMs and restrict our internal analysis to a single
+TimesFM 2.5 checkpoint; other architectures or tokenization schemes may
+exhibit different error taxonomies. Finally, although our diagnostics
+characterize what fails and how internal states behave, disentangling
+the causal roles of architecture, pretraining data, and training
+objectives remains open for controlled ablations.
 
 \bibliography{aaai2027}
 
-% Check whether the conference requires a reproducibility checklist to be included in the paper.
-% If so, you can uncomment the following line and ajust the path to include it.
-% \input{ReproducibilityChecklist.tex}
+\clearpage
+\section{Appendix A. Task Details and Analytical
+Reference}\label{appendix-a.-task-details-and-analytical-reference}
+
+\subsection{A.1 Patch-relative
+frequency}\label{a.1-patch-relative-frequency}
+
+Let \(f\) be frequency in cycles per sample and \(P=32\) the patch
+length, so \(b=Pf\). At patch boundaries \(t=jP\) the phase is
+\(\phi_0+2\pi jb\), and the per-patch advance is
+\(\Delta=2\pi b \pmod{2\pi}\). Integer \(b\) gives \(\Delta=0\), so
+natural continuation is copying; fractional \(b\) gives a rotation.
+Appendix E varies \(\Delta\) at fixed \(b\).
+
+A 32-sample patch at fractional \(b\) holds a non-integer number of
+cycles, so cosine and sine at neighboring bands are correlated over the
+window. We therefore use the least-squares projection
+\(\Phi_b^{\dagger}\), which recovers the exact coefficients when the
+candidate band equals the signal band and reduces to the orthogonal
+harmonic projection at integer \(b\).
+
+\subsection{A.2 Task-aware analytical
+reference}\label{a.2-task-aware-analytical-reference}
+
+The reference estimates the band from the context, projects the final
+patches at that band, estimates the per-patch advance from their
+phasors, and applies the rotation
+
+\[
+z_{T+1}=e^{i\hat{\Delta}} z_T.
+\]
+
+It receives neither \(b\) nor \(\Delta\) and searches the 60 candidate
+bands. It knows the noiseless single-tone family, so it measures what an
+explicit program with the matching structural prior achieves; its error
+is at machine precision on every context.
+
+\section{Appendix B. Inference
+Protocol}\label{appendix-b.-inference-protocol}
+
+All models receive the same 512-sample noiseless context and return a
+32-step median forecast: TimesFM 2.5 uses its point forecast,
+Chronos-Bolt its 0.5 quantile, and Timestral its median output. We apply
+no covariates, clipping, rounding, or differencing. Chronos-Bolt and
+Timestral use 512 samples, shorter than their native maximum contexts
+\citep{amazon2024chronosbolt,petralia2026timestral}.
+Batch size is 64, and all other settings are library defaults.
+
+\section{Appendix C. Exact Error
+Decomposition}\label{appendix-c.-exact-error-decomposition}
+
+Let \(H=32\) be the target length. For band \(b\), collect the harmonic
+basis
+
+\[
+\phi_b(\tau)=
+\begin{bmatrix}
+\cos(2\pi b\tau/32)\\
+\sin(2\pi b\tau/32)
+\end{bmatrix},
+\qquad \tau=0,\dots,H-1,
+\]
+
+in \(\Phi\in\mathbb{R}^{H\times 2}\). The target satisfies \(y=\Phi c\).
+With
+
+\[
+G=\Phi^\top\Phi,
+\qquad
+P=\Phi G^{-1}\Phi^\top,
+\]
+
+write \(\hat c=\Phi^\dagger\hat y\) and \(\hat y=P\hat y+(I-P)\hat y\).
+Since \(Py=y\) and \((I-P)\hat y\perp P\hat y\),
+
+\[
+\begin{aligned}
+E_{\mathrm{total}}
+&=\frac{\lVert\hat y-y\rVert^2}{\lVert y\rVert^2}
+=\frac{\lVert P\hat y-y\rVert^2}{\lVert y\rVert^2}
++\frac{\lVert(I-P)\hat y\rVert^2}{\lVert y\rVert^2}\\
+&=E_{\mathrm{in}}+E_{\mathrm{out}},
+\end{aligned}
+\]
+
+with
+
+\[
+E_{\mathrm{in}}
+=\frac{(\hat c-c)^\top G(\hat c-c)}{c^\top G c},
+\qquad
+E_{\mathrm{out}}
+=\frac{\lVert(I-P)\hat y\rVert^2}{c^\top G c}.
+\]
+
+With phasors \(z=c_{\cos}-ic_{\sin}\),
+\(\hat z=\hat c_{\cos}-i\hat c_{\sin}\), and the per-forecast ratio
+\(\kappa=\hat z/z\) with \(g=|\kappa|\) and \(\psi=\arg\kappa\),
+
+\[
+\begin{aligned}
+E_{\mathrm{gain}}&=(g-1)^2,
+&
+E_{\mathrm{phase}}&=2g(1-\cos\psi),\\
+|\kappa-1|^2&=E_{\mathrm{gain}}+E_{\mathrm{phase}}.
+\end{aligned}
+\]
+
+The signed remainder
+
+\[
+\begin{aligned}
+E_{\mathrm{aniso}}
+&=E_{\mathrm{in}}-E_{\mathrm{gain}}-E_{\mathrm{phase}}\\
+&=\frac{(\hat c-c)^\top G(\hat c-c)}{c^\top G c}
+-\frac{|\hat z-z|^2}{|z|^2}.
+\end{aligned}
+\]
+
+vanishes at integer \(b\), where \(G=(H/2)I\). At fractional \(b\),
+\(G\) has off-diagonal terms from window leakage, and
+\(E_{\mathrm{aniso}}\) can take either sign. The identity
+\(E_{\mathrm{total}}=E_{\mathrm{gain}}+E_{\mathrm{phase}}+E_{\mathrm{aniso}}+E_{\mathrm{out}}\)
+holds exactly for every forecast.
+
+\subsection{C.1 Empirical checks}\label{c.1-empirical-checks}
+
+Among TimesFM's eleven failing bands, gain error dominates at seven and
+phase error at four; out-of-band error dominates at none. Gain and phase
+are the magnitude and angle of the same per-band factor \(\hat\kappa_b\)
+(Appendix D).
+
+\section{Appendix D. Complex Gain Fitting and Per-Band
+Tables}\label{appendix-d.-complex-gain-fitting-and-per-band-tables}
+
+\subsection{D.1 Fitting}\label{d.1-fitting}
+
+For each model and band, \(\hat\kappa_b\) is the complex least-squares
+ratio of forecast to target phasors over the eight even phases (Section
+2.2). Because every target has the same amplitude, \(\hat\kappa_b\)
+equals the mean of the per-phase ratios \(\hat z_k/z_k\) over those
+phases. Phase spread is the standard deviation of \(\arg(\hat z_k/z_k)\)
+around \(\arg\hat\kappa_b\). The reduction column divides odd-phase
+forecast phasors by \(\hat\kappa_b\) and reports the fraction of
+odd-phase \(E_{\mathrm{in}}\) removed. Among failing bands, calibration
+requires corrected held-out \(E_{\mathrm{in}}<0.3\) and phase spread
+below \(15^\circ\); partial requires only \(E_{\mathrm{in}}<0.3\);
+all others are collapse.
+
+\subsection{D.2 TimesFM failing
+bands}\label{d.2-timesfm-failing-bands}
+
+\begin{table}[!htb]
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}rrrrrr@{}}
+\toprule
+$b$ & NMSE & $E_{\mathrm{out}}$ & $E_{\mathrm{in}}$ & after $\hat\kappa_b$ & reduction \\
+\midrule
+5 & 2.07 & 0.35 & 1.72 & 0.05 & 97\% \\
+6 & 1.10 & 0.14 & 0.96 & 2.53 & -162\% \\
+7 & 0.67 & 0.11 & 0.57 & 0.05 & 90\% \\
+9 & 0.51 & 0.13 & 0.38 & 0.08 & 79\% \\
+9.75 & 0.59 & 0.08 & 0.50 & 0.06 & 89\% \\
+10 & 0.88 & 0.04 & 0.85 & 0.03 & 96\% \\
+11 & 0.92 & 0.07 & 0.85 & 0.22 & 75\% \\
+13 & 0.98 & 0.11 & 0.88 & 0.06 & 93\% \\
+13.5 & 1.29 & 0.10 & 1.18 & 0.49 & 58\% \\
+14 & 1.00 & 0.20 & 0.81 & 0.59 & 28\% \\
+15 & 1.51 & 0.56 & 0.95 & 1.25 & -31\% \\
+\bottomrule
+\end{tabular}}
+\caption{Per-band error decomposition for TimesFM's failing bands.}
+\end{table}
+
+\begin{table}[!htb]
+\centering
+\scriptsize
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}rrrrl@{}}
+\toprule
+$b$ & $|\hat\kappa_b|$ & $\arg\hat\kappa_b$ & spread & label \\
+\midrule
+5 & 0.36 & 143$^\circ$ & 4$^\circ$ & calibration \\
+6 & 0.05 & 61$^\circ$ & 55$^\circ$ & collapse \\
+7 & 0.34 & 36$^\circ$ & 10$^\circ$ & calibration \\
+9 & 0.62 & 33$^\circ$ & 7$^\circ$ & calibration \\
+9.75 & 0.45 & -40$^\circ$ & 8$^\circ$ & calibration \\
+10 & 0.08 & 6$^\circ$ & 6$^\circ$ & calibration \\
+11 & 0.12 & -44$^\circ$ & 18$^\circ$ & partial \\
+13 & 0.45 & -66$^\circ$ & 6$^\circ$ & calibration \\
+13.5 & 0.29 & 99$^\circ$ & 25$^\circ$ & collapse \\
+14 & 0.18 & -46$^\circ$ & 26$^\circ$ & collapse \\
+15 & 0.06 & 62$^\circ$ & 64$^\circ$ & collapse \\
+\bottomrule
+\end{tabular}}
+\caption{Fitted gain and phase for TimesFM's failing bands.}
+\end{table}
+
+
+At collapse bands the gain is small, so dividing by it amplifies the
+remaining phase-dependent error; negative reductions reflect that
+amplification.
+
+\subsection{D.3 Labels across
+models}\label{d.3-labels-across-models}
+
+\begin{table}[!htb]
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lcccc@{}}
+
+\toprule
+model & failing bands & calibration & partial & collapse\tabularnewline
+\midrule
+
+TimesFM 2.5 & 11 & 6 & 1 & 4\tabularnewline
+Chronos-Bolt & 40 & 4 & 2 & 34\tabularnewline
+Timestral & 3 & 2 & 0 & 1\tabularnewline
+\bottomrule
+
+\end{tabular}}
+\caption{Calibration labels across models.}
+\end{table}
+
+Most of Chronos-Bolt's failures are collapse bands above
+\(b\approx 9.5\), where its gain is near zero.
+
+\section{Appendix E. Controlled Phase-Advance
+Grid}\label{appendix-e.-controlled-phase-advance-grid}
+
+To separate band from advance, we also evaluate tones whose per-patch
+advance is set independently of the band,
+
+\[
+\begin{aligned}
+x_j(\tau)&=\sqrt{2}\,\cos\!\left(\frac{2\pi b\tau}{32}+\phi_0+j\Delta\right),\\
+j&=0,\dots,15,\qquad \tau=0,\dots,31,
+\end{aligned}
+\]
+
+with 20 advances \(\Delta\in\{0,0.1\pi,\dots,1.9\pi\}\) at each of the
+60 bands. Natural continuation is the case
+\(\Delta=2\pi b \pmod{2\pi}\). Other advances introduce phase jumps at
+patch boundaries, so these cells are an out-of-distribution diagnostic.
+
+\begin{table}[!htb]
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+corpus & TimesFM 2.5 & Chronos-Bolt & Timestral & reference \\
+\midrule
+Full grid (natural and controlled) & 0.701 & 0.878 & 0.136 & 0.000 \\
+Integer bands, controlled advances & 0.683 & 0.889 & 0.061 & 0.000 \\
+\bottomrule
+\end{tabular}}
+\caption{Controlled phase-advance grid.}
+\end{table}
+
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\columnwidth]{Figures/appendix_heatmaps.png}
+\caption{Controlled band-advance grids for all three models.}
+\end{figure}
+
+\section{Appendix F. Additional TimesFM
+Analyses}\label{appendix-f.-additional-timesfm-analyses}
+
+This appendix adds per-layer geometry, within-band readers, and
+intervention details to Section 5. We write \(p_0\) for the tokenizer
+output and \(p_N\) for transformer block \(N\), using last-token states
+on the 960 natural contexts.
+
+\subsection{F.1 Phase-ring geometry}\label{f.1-phase-ring-geometry}
+
+A pure tone traces a circle as its phase varies. At each band we fit
+
+\[
+h(\phi)=c+a\cos\phi+b'\sin\phi
+\]
+
+on the eight even phases and evaluate on the eight odd phases. The
+summary figure reports these fits across layers. At \(p_0\), held-out
+\(R^2\) is 0.994--0.9996 at every band. At \(p_{20}\) it ranges from
+0.384 to 0.999; rings stay near-exact at working bands and distort at
+failing bands.
+
+\subsection{F.2 Phase readers}\label{f.2-phase-readers}
+
+Readers predict the target phasor \(\hat z\) from a state, and we
+synthesize
+
+\[
+\hat y(\tau)=\Re\!\left(\hat z\,e^{i2\pi b\tau/32}\right),
+\]
+
+comparing reader NMSE with model \(E_{\mathrm{in}}\) because the
+synthesized forecast has no out-of-band energy. Within-band readers
+(ring, PCA2, PCA4) train on even phases and test on odd phases
+separately at each band. The best of the three beats model
+\(E_{\mathrm{in}}\) at all 60 bands and serves as an upper bound. For
+the pooled reader in Section 5, the shuffle-control exception at
+\(b=13.5\) has reader NMSE 1.008 versus 0.489 for the control. At the
+24 working bands, the model is more precise than the pooled reader.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\columnwidth]{Figures/figure3.png}
+\caption{Geometry and readers. (a) Held-out ring \(R^2\) by band and
+layer. (b) \(p_{20}\) ring \(R^2\) against model NMSE; orange marks
+copy bands and blue rotation bands. (c) Reader NMSE against model
+\(E_{\mathrm{in}}\); the dashed line is \(y=x\).}
+\end{figure}
+
+\subsection{F.3 Off-ring filtering}\label{f.3-off-ring-filtering}
+
+We fit the ring on all 16 phases, replace each \(p_{20}\) state by its
+fitted value at its own phase, and rerun the forecast head. Mean NMSE
+moves from 0.284 to 0.279, and the largest improvement at a failing band
+is 0.024. Moving each state by a random direction of the same norm
+raises mean NMSE to 0.329. The head responds to edits of this size, and
+the off-ring component lies mostly in directions it barely reads.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\columnwidth]{Figures/reprojection.png}
+\caption{Off-ring filtering. Baseline against filtered NMSE; grey
+crosses are the random same-norm control.}
+\end{figure}
+
+\subsection{F.4 Ring-direction
+interventions}\label{f.4-ring-direction-interventions}
+
+The table reports the full local response matrices for the 20 tested
+bands at \(\epsilon=0.05\), using the directions and central differences
+defined for Table 3.
+
+\begin{table}[!htb]
+\centering
+\small
+\begin{tabular}{@{}rrrrr@{}}
+\toprule
+& \multicolumn{2}{c}{Radial} & \multicolumn{2}{c}{Tangent} \\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+$b$ & gain & phase & gain & phase \\
+\midrule
+0.25 & 1.005 & 0.000 & 0.001 & 1.011 \\
+1 & 0.984 & -0.007 & 0.003 & 1.003 \\
+1.75 & 0.994 & 0.001 & -0.001 & 0.999 \\
+2.5 & 0.995 & -0.001 & 0.000 & 1.002 \\
+3.25 & 0.996 & 0.003 & -0.002 & 0.996 \\
+4 & 0.999 & 0.002 & -0.001 & 1.000 \\
+4.75 & 1.003 & 0.002 & -0.002 & 0.998 \\
+5.5 & 1.005 & 0.005 & -0.002 & 1.002 \\
+6.25 & 0.999 & 0.010 & -0.010 & 0.999 \\
+7 & 1.007 & -0.017 & 0.012 & 1.008 \\
+7.75 & 1.001 & -0.001 & 0.004 & 1.010 \\
+8.5 & 1.028 & 0.020 & -0.010 & 1.022 \\
+9.25 & 1.000 & 0.003 & -0.003 & 0.998 \\
+10 & 1.031 & 0.007 & 0.012 & 1.063 \\
+10.75 & 1.006 & 0.002 & 0.002 & 1.006 \\
+11.5 & 1.091 & 0.027 & -0.083 & 1.077 \\
+12.25 & 1.026 & -0.010 & 0.011 & 1.019 \\
+13 & 1.031 & 0.043 & -0.036 & 1.026 \\
+13.75 & 1.004 & 0.006 & -0.001 & 0.999 \\
+15 & 1.084 & -0.089 & -0.095 & -0.690 \\
+\bottomrule
+\end{tabular}
+\caption{Per-band local response matrices at \(\epsilon=0.05\). Gain
+and phase entries are central differences normalized by \(\epsilon\);
+phase is in radians.}
+\end{table}
 
 \end{document}

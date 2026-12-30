@@ -1,7 +1,7 @@
 [![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/downloads/release/python-3120/)
 [![uv](https://img.shields.io/badge/package%20manager-uv-6E56CF.svg)](https://docs.astral.sh/uv/)
 [![tests](https://img.shields.io/badge/tests-pytest-blue.svg)](tests/)
-[![paper](https://img.shields.io/badge/paper-PDF-red.svg)](docs/paper/AnonymousSubmission2027.pdf)
+[![paper](https://img.shields.io/badge/paper-PDF-red.svg)](docs/paper/CameraReady2027.pdf)
 
 # Time Series Foundation Models Struggle to Copy a Sine Wave
 
@@ -10,18 +10,19 @@ simple periodic forecasts.
 
 ## Abstract
 
-Time series foundation models report strong aggregate scores, but those averages do not
-show how the models fail. We study the simplest forecasting task with an exact target:
-continuing a unit-power, noiseless sinusoid. At integer frequencies, the next 32-sample
-patch exactly repeats the previous one, so continuation reduces to copying. Yet TimesFM 2.5
-fails on 9 of 15 such copy bands, Timestral fails only on them, and Chronos-Bolt degrades
-most strongly at high frequencies.
-
-Projecting forecasts onto the target frequency shows that non-trivial errors remain in-band,
-and a single complex gain per band captures much of the distortion. Inside TimesFM 2.5, a
-shared linear readout recovers the target phase on 10 of 11 failing bands, and the forecast
-head responds selectively to the fitted phase ring. These band-resolved measurements expose
-failure structure that aggregate benchmarks conceal.
+Time series foundation models (TSFMs) achieve strong aggregate benchmark scores, yet these
+averages obscure how models fail on simple cases. We probe TSFMs on the minimal periodic
+task: continuing a noiseless sinusoid. Surprisingly, failures concentrate where the task is
+easiest. When a tone completes an integer number of cycles per patch, forecasting reduces
+to copying the last patch; yet TimesFM 2.5 fails on 9 of 15 such copy bands and Timestral
+fails exclusively on them, whereas Chronos-Bolt degrades across most of the tested
+spectrum, worsening at higher frequencies. Spectral error decomposition shows that
+residuals stay concentrated at the target frequency and follow distinct per-frequency
+gain-phase profiles. At 6 of TimesFM's 11 failing bands, a single complex gain removes 79%
+to 97% of held-out in-band error. Probing TimesFM's internals further reveals that target
+phase remains linearly decodable from final hidden states at 10 of 11 failing bands and
+the forecast head responds selectively to that phase geometry. Band-resolved diagnostics
+thus expose failure structures that aggregate metrics conceal.
 
 ## Install
 
@@ -55,14 +56,15 @@ Each group writes JSON/NPZ artifacts under `outputs/` and figures under `figs/`.
 downloads the three model checkpoints; the later groups read earlier artifacts. Group 3 is
 independent of the model runs.
 
-To rebuild the paper:
+To rebuild the camera-ready paper:
 
 ```bash
 cd docs/paper
-pdflatex AnonymousSubmission2027
-bibtex AnonymousSubmission2027
-pdflatex AnonymousSubmission2027
-pdflatex AnonymousSubmission2027
+export TEXMFHOME="$PWD/../../.texmf" TEXMFVAR="$PWD/../../.texmf"
+pdflatex CameraReady2027
+bibtex CameraReady2027
+pdflatex CameraReady2027
+pdflatex CameraReady2027
 ```
 
 ## What is here
@@ -76,8 +78,8 @@ pdflatex AnonymousSubmission2027
   off-ring filtering for TimesFM 2.5.
 - `experiments/3_appendix/` — spectral sanity checks, an aliasing null, and a sparse-band
   toy model.
-- `docs/paper/` — AAAI workshop source, bibliography, figures, and compiled PDF.
-- `docs/blog/README.md` — Markdown version of the paper.
+- `docs/paper/` — AAAI workshop camera-ready (`CameraReady2027.tex`) and submission
+  (`AnonymousSubmission2027.tex`) source, bibliography, figures, and compiled PDFs.
 - `docs/references.md` — literature map and citation notes.
 - `tests/` — unit tests plus checks for the numerical claims in the paper.
 

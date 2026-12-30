@@ -1,15 +1,15 @@
 # Related work and positioning
 
 **Paper**: *Time Series Foundation Models Struggle to Copy a Sine Wave*
-(AI4TS @ AAAI-27 workshop; LaTeX source and compiled PDF are in [`paper/`](paper/)).
+(AI4TS @ AAAI-27 workshop; camera-ready LaTeX source and compiled PDF are in
+[`paper/`](paper/) as `CameraReady2027.*`).
 
 **Scope.** Does a time series foundation model learn a context-conditioned rotation family
 on pure tones, or only part of it? TimesFM 2.5 is the main case study; Chronos-Bolt and
 Timestral provide a behavioral comparison over the 60-band sweep.
 
 The full bibliography is in [`references.md`](./references.md); the paper's BibTeX
-database is [`paper/aaai2027.bib`](./paper/aaai2027.bib). The Markdown draft is
-[`blog/README.md`](blog/README.md); the experiment map is
+database is [`paper/aaai2027.bib`](./paper/aaai2027.bib). The experiment map is
 [`../experiments/README.md`](../experiments/README.md).
 
 ---
@@ -224,9 +224,8 @@ These are future work; the current paper treats them descriptively.
 
 - `docs/README.md` (this file) — related work and positioning.
 - `docs/references.md` — bibliography notes.
-- `docs/paper/` — LaTeX source (`AnonymousSubmission2027.tex`), `aaai2027.bib`, figures, and
-  compiled PDF.
-- `docs/blog/README.md` — Markdown draft of the paper.
+- `docs/paper/` — LaTeX camera-ready source (`CameraReady2027.tex`) and submission source
+  (`AnonymousSubmission2027.tex`), `aaai2027.bib`, figures, and compiled PDFs.
 - `../README.md` — project introduction, setup, and reproduce commands.
 - `../experiments/README.md` — group order, build order, and conventions.
 - `../src/gap/` — shared harness; `../experiments/` — numbered experiments.

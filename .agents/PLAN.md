@@ -1,5 +1,11 @@
 # PLAN — §4 refresh: geometry, information, and use
 
+> Historical pre-submission working note (November 2026). References below to
+> `docs/blog/README.md`, superseded README banners, and early claim targets (e.g., probe
+> wins at all failing bands, later corrected to 10 of 11) are outdated. Current sources of
+> truth are `docs/paper/CameraReady2027.tex`, the root `README.md`, and
+> `experiments/README.md` plus the group READMEs.
+
 ## Status
 
 - `0_failure/` is current: 60 bands, 20 advances, 16 phases, three models, NMSE, raw

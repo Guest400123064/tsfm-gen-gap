@@ -1,5 +1,10 @@
 # REVIEW — claims vs artifacts
 
+> Historical audit snapshot from 2026-11-08 against commit `8b5697c`, kept for provenance
+> only. Many items below were resolved after this review (the LaTeX draft is no longer a
+> placeholder, and `docs/blog/` is no longer maintained). See
+> `docs/paper/CameraReady2027.tex` and the current READMEs for current status.
+
 **Date:** 2026-11-08
 **Scope:** current [README.md](../README.md), [PLAN.md](PLAN.md), the four maintained
 experiment groups, [docs/README.md](../docs/README.md), and the paper source.
